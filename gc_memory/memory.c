@@ -1410,10 +1410,24 @@ void write_rsp_memd()
 		read_nomemd();
 }
 
+/* Idle-poll skip: libdragon's display_get()/kirq_wait() loop polls SP_STATUS (__rsp_check_assert) until the VI interrupt frees
+ * a framebuffer. The RSP runs synchronously here, so nothing the loop reads can change before the next scheduled event; after
+ * FF7_IDLE_THRESH SP_STATUS reads with no SP register write / event in between, jump Count to the next event instead of
+ * burning emulated CPU time on the spin. Count is only guest-visible time. */
+unsigned int ff7_idle_n, ff7_idle_skips;
+#ifndef FF7_IDLE_THRESH
+#define FF7_IDLE_THRESH 8
+#endif
 void read_rsp_reg()
 {
 	if(*address_low == 0x1C)
 		sp_register.sp_semaphore_reg = 1;
+#ifndef FF7_NOIDLE
+	if(*address_low == 0x10 && ++ff7_idle_n >= FF7_IDLE_THRESH) {
+		ff7_idle_n = 0;
+		if ((int)((unsigned int)Count - r4300.next_interrupt) < 0) { Count = r4300.next_interrupt; ff7_idle_skips++; }
+	}
+#endif
 	word = *(readrspreg[*address_low]);
 }
 
@@ -1452,6 +1466,7 @@ void read_rsp_regd()
 
 void write_rsp_reg()
 {
+	ff7_idle_n = 0;
 	switch(*address_low)
 	{
 		case 0x10:
