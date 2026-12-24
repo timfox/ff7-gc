@@ -383,7 +383,7 @@ void RDP_Init()
 typedef void (*RDPCmdFunc)( u32 w0, u32 w1 );
 static RDPCmdFunc RDP_lle[64];
 static BOOL RDP_lleFrameOpen = FALSE;
-unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped;
+unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped, RDP_lleTris;
 
 static void RDP_LLEInit()
 {
@@ -431,6 +431,118 @@ static u32 RDP_CmdLength( u32 op )
 		return len;
 	}
 	return 8;
+}
+
+
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+// Decode one RDP triangle command (op 0x08..0x0F) and draw it.
+static inline f32 _rdpS16_16( u32 hi, u32 lo, int shift )
+{
+	// hi/lo hold two 16-bit fields each; extract field at 'shift' (16 or 0)
+	s32 v = (s32)(((((hi >> shift) & 0xFFFF) << 16)) | ((lo >> shift) & 0xFFFF));
+	return (f32)v / 65536.0f;
+}
+
+static void RDP_LLETriangle( u32 op, const u32 *c )
+{
+	u32 off = 8;	// words
+	const u32 *sh = (op & 4) ? &c[off] : NULL; if (op & 4) off += 16;
+	const u32 *tx = (op & 2) ? &c[off] : NULL; if (op & 2) off += 16;
+	const u32 *zz = (op & 1) ? &c[off] : NULL;
+
+	u32 tile = (c[0] >> 16) & 7;
+	s32 yl = (s32)((c[0] & 0x3FFF) << 18) >> 18;
+	s32 ym = (s32)(((c[1] >> 16) & 0x3FFF) << 18) >> 18;
+	s32 yh = (s32)((c[1] & 0x3FFF) << 18) >> 18;
+	f32 xl = (s32)c[2] / 65536.0f, dxldy = (s32)c[3] / 65536.0f;
+	f32 xh = (s32)c[4] / 65536.0f, dxhdy = (s32)c[5] / 65536.0f;
+	f32 xm = (s32)c[6] / 65536.0f; (void)xm;
+	f32 Yh = yh / 4.0f, Ym = ym / 4.0f, Yl = yl / 4.0f;
+
+	f32 X[3], Y[3], Z[3];
+	X[0] = xh;                          Y[0] = Yh;
+	X[1] = xl;                          Y[1] = Ym;
+	X[2] = xh + dxhdy * (Yl - Yh);      Y[2] = Yl;
+	(void)dxldy;
+
+	// attribute evaluation at the 3 vertices: base + dAde*(y-yh) + dAdx*(x - (xh + dxhdy*(y-yh)))
+	f32 dy[3], dx[3];
+	for (int i = 0; i < 3; i++)
+	{
+		dy[i] = Y[i] - Yh;
+		dx[i] = X[i] - (xh + dxhdy * dy[i]);
+	}
+	f32 col[3][4] = { {1,1,1,1}, {1,1,1,1}, {1,1,1,1} };
+	if (sh)
+	{
+		for (int ch = 0; ch < 4; ch++)
+		{
+			int sft = (ch & 1) ? 0 : 16;
+			int w = ch >> 1;
+			f32 base = _rdpS16_16( sh[0 + w], sh[4 + w], sft );
+			f32 dadx = _rdpS16_16( sh[2 + w], sh[6 + w], sft );
+			f32 dade = _rdpS16_16( sh[8 + w], sh[12 + w], sft );
+			for (int i = 0; i < 3; i++)
+			{
+				f32 v = (base + dade * dy[i] + dadx * dx[i]) / 255.0f;
+				col[i][ch] = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+			}
+		}
+	}
+	f32 S[3] = {0,0,0}, T[3] = {0,0,0};
+	if (tx)
+	{
+		f32 sb = _rdpS16_16( tx[0], tx[4], 16 ), tb = _rdpS16_16( tx[0], tx[4], 0 );
+		f32 wb = _rdpS16_16( tx[1], tx[5], 16 );
+		f32 dsdx = _rdpS16_16( tx[2], tx[6], 16 ), dtdx = _rdpS16_16( tx[2], tx[6], 0 );
+		f32 dwdx = _rdpS16_16( tx[3], tx[7], 16 );
+		f32 dsde = _rdpS16_16( tx[8], tx[12], 16 ), dtde = _rdpS16_16( tx[8], tx[12], 0 );
+		f32 dwde = _rdpS16_16( tx[9], tx[13], 16 );
+		for (int i = 0; i < 3; i++)
+		{
+			f32 sv = sb + dsde * dy[i] + dsdx * dx[i];
+			f32 tv = tb + dtde * dy[i] + dtdx * dx[i];
+			f32 wv = wb + dwde * dy[i] + dwdx * dx[i];
+			f32 k = (wv > 1.0f) ? (32768.0f / wv) : 1.0f;
+			S[i] = sv * k / 32.0f;
+			T[i] = tv * k / 32.0f;
+		}
+	}
+	for (int i = 0; i < 3; i++) Z[i] = 0.0f;
+	if (zz)
+	{
+		f32 z0 = (s32)zz[0] / 65536.0f, dzdx = (s32)zz[1] / 65536.0f, dzde = (s32)zz[2] / 65536.0f;
+		for (int i = 0; i < 3; i++)
+		{
+			f32 zf = (z0 + dzde * dy[i] + dzdx * dx[i]) / 32768.0f;
+			if (zf < 0.0f) zf = 0.0f; if (zf > 1.0f) zf = 1.0f;
+			Z[i] = zf - 1.0f;	// GX ortho clip Z is [-1,0]; this sign gives a correct-looking depth order on 05_t3d_01_model (measured by screenshot)
+		}
+	}
+
+	// bind the tile like a texrect does
+	gDPTile *tileOrg0 = gSP.textureTile[0], *tileOrg1 = gSP.textureTile[1];
+	gSP.textureTile[0] = &gDP.tiles[tile];
+	gSP.textureTile[1] = &gDP.tiles[(tile + 1) & 7];
+	gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
+	gSP.changed |= CHANGED_TEXTURE;
+	u32 gm = gSP.geometryMode;
+	if (zz) gSP.geometryMode |= G_ZBUFFER; else gSP.geometryMode &= ~G_ZBUFFER;
+	if (gDP.textureMode == TEXTUREMODE_NORMAL) gDP.textureMode = TEXTUREMODE_TEXRECT;
+	gDP.changed |= CHANGED_RENDERMODE;
+
+#ifdef FF7_DIAG
+	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
+#endif
+	OGL_DrawRDPTriangle( X, Y, Z, col, S, T, tx != NULL );
+
+	gSP.geometryMode = gm;
+	gSP.textureTile[0] = tileOrg0; gSP.textureTile[1] = tileOrg1;
+	gDP.changed |= CHANGED_TILE | CHANGED_RENDERMODE;
+	gSP.changed |= CHANGED_TEXTURE;
+	RDP_lleTris++;
 }
 
 static void RDP_LLEBeginFrame()
@@ -505,7 +617,8 @@ BOOL RDP_ProcessList()
 		}
 		else if (op >= 0x08 && op <= 0x0F)
 		{
-			RDP_lleSkipped++;	// triangles: Stage 2
+			RDP_LLEBeginFrame();
+			RDP_LLETriangle( op, (const u32*)&mem[cur] );
 		}
 		else
 		{

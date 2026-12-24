@@ -353,7 +353,7 @@ EXPORT void CALL ProcessRDPList(void)
 		// SYNC_FULL completed: raise the DP interrupt
 		// the DP interrupt was scheduled by gDPFullSync (delayed, see rdp_raise_dp_int_delayed)
 #ifdef FF7_DIAG
-		{ static unsigned int n; if (n++ < 40 || (n & 63) == 0) ff7_diag_printf("RDP SYNC_FULL #%u: cmds=%u frames=%u tris_skipped=%u", n, RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped); }
+		{ static unsigned int n; if (n++ < 40 || (n & 63) == 0) ff7_diag_printf("RDP SYNC_FULL #%u: cmds=%u frames=%u tris=%u", n, RDP_lleCmds, RDP_lleFrames, RDP_lleTris); }
 #endif
 	}
 }

@@ -210,6 +210,9 @@ bool OGL_Start();
 void OGL_Stop();
 void OGL_AddTriangle( SPVertex *vertices, int v0, int v1, int v2 );
 void OGL_DrawTriangles();
+#ifdef __GX__
+void OGL_DrawRDPTriangle( const f32 *x, const f32 *y, const f32 *z, const f32 (*col)[4], const f32 *s, const f32 *t, bool tex );
+#endif
 void OGL_DrawLine( SPVertex *vertices, int v0, int v1, float width );
 void OGL_DrawRect( int ulx, int uly, int lrx, int lry, float *color );
 void OGL_DrawTexturedRect( float ulx, float uly, float lrx, float lry, float uls, float ult, float lrs, float lrt, bool flip, const float *colorOverride = NULL );

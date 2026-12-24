@@ -86,8 +86,8 @@ void ff7_diag_sp_status(unsigned long w)
 
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt)
 {
-	static unsigned int n;
-	if (ff7_diag_gate(n++, 48, 1024))
+	static unsigned int n, ni;
+	if (ff7_diag_gate(n++, 48, 1024) || ((mem & 0x1000) && ni++ < 300))
 		ff7_diag_printf("SP DMA %s %s%04lx <-> rdram=%06lx len=0x%lx x%lu", to_rsp ? "RDRAM->RSP" : "RSP->RDRAM",
 			(mem & 0x1000) ? "IMEM+" : "DMEM+", mem & 0xFFF, dram, len, cnt);
 }
