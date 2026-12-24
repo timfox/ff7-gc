@@ -3048,13 +3048,17 @@ static int ERET(MIPS_instr mips){
 #endif
 }
 
+static int COP0_CO_NOP(MIPS_instr mips){
+	return CONVERT_SUCCESS;
+}
+
 static int (*gen_tlb[64])(MIPS_instr) =
 {
    NI  , TLBR, TLBWI, NI, NI, NI, TLBWR, NI,
    TLBP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    ERET, NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI,
+   COP0_CO_NOP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI
