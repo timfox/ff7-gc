@@ -3048,13 +3048,17 @@ static int ERET(MIPS_instr mips){
 #endif
 }
 
+static int COP0_CO_NOP(MIPS_instr mips){
+	return CONVERT_SUCCESS;
+}
+
 static int (*gen_tlb[64])(MIPS_instr) =
 {
    NI  , TLBR, TLBWI, NI, NI, NI, TLBWR, NI,
    TLBP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    ERET, NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI,
+   COP0_CO_NOP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI
@@ -3226,9 +3230,9 @@ static int (*gen_cop0[32])(MIPS_instr) =
 {
    MFC0, NI, NI, NI, MTC0, NI, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI,
-   TLB , NI, NI, NI, NI  , NI, NI, NI,
-   NI  , NI, NI, NI, NI  , NI, NI, NI
-};
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB,
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB
+};  /* rs 0x10..0x1F: CO bit set, dispatch on funct */
 
 static int COP0(MIPS_instr mips){
 #ifdef INTERPRET_COP0

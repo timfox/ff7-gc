@@ -1,6 +1,7 @@
 # FF7_DIAG=1 make ... enables OSReport diagnostics (main/ff7_diag.c)
 ifdef FF7_DIAG
 CXXFLAGS += -DFF7_DIAG
+CFLAGS += -DFF7_DIAG
 endif
 # FF7_TEST_AUTORETURN=1: test-only build that returns to the menu 20 s after a ROM starts (no pad needed)
 ifdef FF7_TEST_AUTORETURN

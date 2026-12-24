@@ -251,6 +251,11 @@ int init_memory()
    
 	//init RDRAM
 	for (i=0; i<(MEM_SIZE/4); i++) rdram[i]=0;
+	// osBootFlags as left by the IPL2: TV type NTSC, cart boot, cold reset, RDRAM size.
+	rdram[0x300/4] = 1;
+	rdram[0x308/4] = 0xB0000000;
+	rdram[0x314/4] = 0x00000000;
+	rdram[0x318/4] = MEM_SIZE;
 
 	for (i=0; i<MEM_TBL_SIZE; i++)
 	{
@@ -458,6 +463,16 @@ int init_memory()
 	rwmem[0x8470] = rw_ri;
 	rwmem[0xa470] = rw_ri;
 	memset(&ri_register, 0, sizeof(RI_register));
+	// Register state the N64 IPL1/IPL2 leaves behind. IPL3 images that follow the
+	// libdragon convention treat RI_SELECT == 0 as a cold boot and run a full RDRAM
+	// chip-by-chip init (rdram_init) against the real RI/RDRAM register protocol,
+	// which this emulator does not model: it returns 0 bytes of RAM and IPL3 then
+	// loads stage 2 below address 0 (measured: PI DMA to rdram=0x7ffff818).
+	// RI_SELECT != 0 selects the warm-boot path, which simply probes the RAM size.
+	ri_register.ri_mode   = 0x0000000E;
+	ri_register.ri_config = 0x00000040;
+	ri_register.ri_select = 0x00000014;
+	ri_register.ri_refresh = 0x00063634;
 	readri[0x0] = &ri_register.ri_mode;
 	readri[0x4] = &ri_register.ri_config;
 	readri[0x8] = &ri_register.ri_current_load;
@@ -548,8 +563,27 @@ void free_memory()
 {
 }
 
+/* MI repeat (init) mode: next RDRAM store repeats its 8 bytes over init_length+1 bytes */
+static int mi_repeat_len = 0;
+
+static void mi_repeat_store(void)
+{
+	if (mi_repeat_len) {
+		unsigned int off = address & MEMMASK, i, n = mi_repeat_len;
+		mi_repeat_len = 0;
+		MI_register.mi_init_mode_reg &= ~0x80;
+		off &= ~7u;
+		for (i = 8; i < n && off + i < (unsigned)(MEMMASK + 1); i++)
+			rdramb[off + i] = rdramb[off + (i & 7)];
+	}
+}
+
 static void update_MI_init_mode_reg()
 {
+	if ((MI_register.w_mi_init_mode_reg & 0x100) && !(MI_register.w_mi_init_mode_reg & 0x80))
+		mi_repeat_len = (MI_register.w_mi_init_mode_reg & 0x7F) + 1;
+	else if (MI_register.w_mi_init_mode_reg & 0x80)
+		mi_repeat_len = 0;
 	MI_register.mi_init_mode_reg &= ~0x7F; // init_length
 	MI_register.mi_init_mode_reg |= MI_register.w_mi_init_mode_reg & 0x7F;
 	if (MI_register.w_mi_init_mode_reg & 0x80) // clear init_mode
@@ -1055,6 +1089,7 @@ void write_rdramd()
 {
    *((unsigned long *)(rdramb + (address & MEMMASK))) = dword >> 32;
    *((unsigned long *)(rdramb + (address & MEMMASK) + 4 )) = dword & 0xFFFFFFFF;
+   mi_repeat_store();
 }
 
 void write_rdramFB()
