@@ -67,6 +67,78 @@ VECTOR_OPERATION res_M(v16 vs, v16 vt)
 #endif
 }
 
+#ifndef ARCH_MIN_SSE2
+/*
+ * VMULQ, VMACQ, VRNDP and VRNDN exist on the retail RSP (hardware-tested semantics as in current accurate
+ * emulators); libdragon's MPEG-1 IDCT ucode uses all four. They were "reserved" here (result 0, accumulator
+ * untouched), which garbled every decoded video frame.
+ */
+static i16 vu_sclamp16(i64 x) { return (i16)(x < -32768 ? -32768 : (x > 32767 ? 32767 : x)); }
+
+VECTOR_OPERATION VMULQ(v16 vs, v16 vt)
+{
+    register unsigned int i;
+    for (i = 0; i < N; i++) {
+        i32 product = (i32)vs[i] * (i32)vt[i];
+        if (product < 0)
+            product += 31;
+        VACC_H[i] = (i16)(product >> 16);
+        VACC_M[i] = (i16)product;
+        VACC_L[i] = 0;
+        V_result[i] = vu_sclamp16(product >> 1) & ~15;
+    }
+}
+
+VECTOR_OPERATION VMACQ(v16 vs, v16 vt)
+{
+    register unsigned int i;
+    for (i = 0; i < N; i++) {
+        i32 product = (i32)(((u32)(u16)VACC_H[i] << 16) | (u16)VACC_M[i]);
+        if (product < 0 && !(product & (1 << 5)))
+            product += 32;
+        else if (product >= 32 && !(product & (1 << 5)))
+            product -= 32;
+        VACC_H[i] = (i16)(product >> 16);
+        VACC_M[i] = (i16)product;
+        V_result[i] = vu_sclamp16(product >> 1) & ~15;
+    }
+    if (vs == vt) return;
+}
+
+/* VRNDP (positive) / VRNDN (negative): add vt (<<16 when the vs register number is odd) to the 48-bit
+ * accumulator if it is >= 0 / < 0; result = clamp(acc >> 16). */
+static void vu_rnd(v16 vt, int positive)
+{
+    register unsigned int i;
+    const int shift = (inst_word >> 11) & 1;
+    for (i = 0; i < N; i++) {
+        i64 product = (i64)vt[i];
+        i64 acc = ((i64)VACC_H[i] << 32) | ((i64)(u16)VACC_M[i] << 16) | (u16)VACC_L[i];
+        if (shift)
+            product <<= 16;
+        if (positive ? (acc >= 0) : (acc < 0)) {
+            acc += product;
+            acc = (i64)((u64)acc << 16) >> 16; /* wrap to 48 bits */
+        }
+        VACC_H[i] = (i16)(acc >> 32);
+        VACC_M[i] = (i16)(acc >> 16);
+        VACC_L[i] = (i16)acc;
+        V_result[i] = vu_sclamp16(acc >> 16);
+    }
+}
+VECTOR_OPERATION VMULI(v16 vs, v16 vt) { vu_rnd(vt, 1); if (vs == vt) return; }
+VECTOR_OPERATION VMACI(v16 vs, v16 vt) { vu_rnd(vt, 0); if (vs == vt) return; }
+#define VU_MULQ VMULQ
+#define VU_MACQ VMACQ
+#define VU_RNDP VMULI
+#define VU_RNDN VMACI
+#else
+#define VU_MULQ res_M
+#define VU_MACQ res_M
+#define VU_RNDP res_M
+#define VU_RNDN res_M
+#endif
+
 /*
  * Op-code-accurate matrix of all the known RSP vector operations.
  * To do:  Either remove VMACQ, or add VRNDP, VRNDN, and VMULQ.
@@ -74,8 +146,8 @@ VECTOR_OPERATION res_M(v16 vs, v16 vt)
  * Note that these are not our literal function names, just macro names.
  */
 VECTOR_OPERATION (*COP2_C2[8 * 8])(v16, v16) = {
-    VMULF  ,VMULU  ,res_M  ,res_M  ,VMUDL  ,VMUDM  ,VMUDN  ,VMUDH  , /* 000 */
-    VMACF  ,VMACU  ,res_M  ,res_M  ,VMADL  ,VMADM  ,VMADN  ,VMADH  , /* 001 */
+    VMULF  ,VMULU  ,VU_RNDP,VU_MULQ,VMUDL  ,VMUDM  ,VMUDN  ,VMUDH  , /* 000 */
+    VMACF  ,VMACU  ,VU_RNDN,VU_MACQ,VMADL  ,VMADM  ,VMADN  ,VMADH  , /* 001 */
     VADD   ,VSUB   ,res_V  ,VABS   ,VADDC  ,VSUBC  ,res_V  ,res_V  , /* 010 */
     res_V  ,res_V  ,res_V  ,res_V  ,res_V  ,VSAW   ,res_V  ,res_V  , /* 011 */
     VLT    ,VEQ    ,VNE    ,VGE    ,VCL    ,VCH    ,VCR    ,VMRG   , /* 100 */

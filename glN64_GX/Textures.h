@@ -33,6 +33,7 @@ struct CachedTexture
 	u8			GXtexfmt;
 	u32			GXrealWidth, GXrealHeight;	// Actual dimensions of GX texture
 	u8			max_level;					// Highest mip level held, 0 for a single-level texture
+	u8			lleMip;						// low-level RDP mip levels requested when it was loaded
 	u32			VIcount;
 #endif // __GX__
 

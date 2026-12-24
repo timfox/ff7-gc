@@ -61,6 +61,9 @@ extern "C" {
 #include "Combiner.h"
 #include "VI.h"
 #include "RDP.h"
+#ifdef __GX__
+#include "TEV_combiner.h"
+#endif
 
 #ifndef GL_BGR
 #define GL_BGR GL_BGR_EXT
@@ -2009,13 +2012,54 @@ extern "C" void ff7_diag_printf(const char* fmt, ...);
 // Draw one low-level RDP triangle (already converted to screen space, texel units).
 // Texcoords are affine per vertex (perspective-divided at the vertices).
 // A run of consecutive RDP triangles shares all GX/combiner/texture state: set it up once (Begin), emit vertices (Emit), restore (End).
-static bool rdpTriTex = false, rdpTriRun = false;
+static bool rdpTriTex = false, rdpTriRun = false, rdpTriFog = false;
+static u8 rdpTriFogStage;
+
+// RDP fog blender in cycle 1, IN*SHADE_A + FOG*(1-SHADE_A) (libdragon RDPQ_FOG_STANDARD). The generic blend
+// table treated it as IN*A + MEM*(1-A), so fogged geometry faded to the background (99_testscene went black
+// in the distance instead of white). Apply it in the spare last TEV stage: C0 = fog colour, RASA = shade
+// alpha (the vertex alpha of an LLE triangle), then let cycle 2 decide whether to blend with memory.
+static void OGL_RDPTriFogBegin()
+{
+	rdpTriFog = false;
+	// In 2-cycle mode the RDP always evaluates the cycle-0 blender; FORCE_BLEND only gates the final cycle
+	// (1-cycle: the fog equation is the final cycle, so it needs FORCE_BLEND).
+	if (gDP.otherMode.cycleType > G_CYC_2CYCLE) return;
+	if (gDP.otherMode.cycleType == G_CYC_1CYCLE && !gDP.otherMode.forceBlender) return;
+	if (!(gDP.otherMode.c1_m1a == 0 && gDP.otherMode.c1_m1b == 2 && gDP.otherMode.c1_m2a == 3 && gDP.otherMode.c1_m2b == 0)) return;
+	if (combiner.current == NULL || combiner.current->compiled == NULL) return;
+	rdpTriFog = true;
+	rdpTriFogStage = ((TEVCombiner*)combiner.current->compiled)->numTevStages;
+	GXColor fc = { GXcastf32u8(gDP.fogColor.r), GXcastf32u8(gDP.fogColor.g), GXcastf32u8(gDP.fogColor.b), 255 };
+	GX_SetTevColor(GX_TEVREG0, fc);
+	GX_SetTevOrder(rdpTriFogStage, GX_TEXMAP2, GX_TEXMAP2, GX_COLOR0A0);
+	GX_SetTevColorIn(rdpTriFogStage, GX_CC_C0, GX_CC_CPREV, GX_CC_RASA, GX_CC_ZERO);
+	GX_SetTevColorOp(rdpTriFogStage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+	GX_SetTevAlphaIn(rdpTriFogStage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
+	GX_SetTevAlphaOp(rdpTriFogStage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+	// 2-cycle: cycle 2 is either the standard alpha blend with memory or a pass-through
+	if (gDP.otherMode.cycleType == G_CYC_2CYCLE && gDP.otherMode.forceBlender && gDP.otherMode.c2_m1a == 0 && gDP.otherMode.c2_m1b == 0 &&
+	    gDP.otherMode.c2_m2a == 1 && gDP.otherMode.c2_m2b == 0)
+		GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+	else
+		GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+}
+
+static void OGL_RDPTriFogEnd()
+{
+	if (!rdpTriFog) return;
+	rdpTriFog = false;
+	GX_SetTevOp(rdpTriFogStage, GX_PASSCLR);
+	GX_SetTevOrder(rdpTriFogStage, GX_TEXMAP2, GX_TEXMAP2, GX_COLORNULL);
+	gDP.changed |= CHANGED_RENDERMODE;	// the next OGL_UpdateStates() puts the normal blend mode back
+}
 void OGL_RDPTriRunBegin( bool tex )
 {
 	OGL.GXrenderTexRect = true;
 	OGL_UpdateStates();
 	gSP.changed |= CHANGED_COLORBUFFER;	// OGL_UpdateStates() clears it; the VI must still present this frame
 	GX_SetFog(GX_FOG_NONE, 0.1f, 1.0f, 0.0f, 1.0f, (GXColor){0, 0, 0, 255});
+	OGL_RDPTriFogBegin();
 
 	float ulx1 = max(OGL.GXorigX + gDP.scissor.ulx * OGL.GXscaleX, 0);
 	float uly1 = max(OGL.GXorigY + gDP.scissor.uly * OGL.GXscaleY, 0);
@@ -2036,8 +2080,11 @@ void OGL_RDPTriRunBegin( bool tex )
 		GX_InitTexObj(&cache.current[0]->GXtex, cache.current[0]->GXtexture, (u16) cache.current[0]->realWidth,
 			(u16) cache.current[0]->realHeight, cache.current[0]->GXtexfmt,
 			(cache.current[0]->clampS) ? GX_CLAMP : GX_REPEAT,
-			(cache.current[0]->clampT) ? GX_CLAMP : GX_REPEAT, GX_FALSE);
-		GX_InitTexObjLOD(&cache.current[0]->GXtex, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_TRUE, GX_TRUE, GX_ANISO_1);
+			(cache.current[0]->clampT) ? GX_CLAMP : GX_REPEAT, (cache.current[0]->max_level > 0) ? GX_TRUE : GX_FALSE);
+		if (cache.current[0]->max_level > 0)	// low-level RDP mipmapping (texture LOD on, triangle level field)
+			GX_InitTexObjLOD(&cache.current[0]->GXtex, GX_LIN_MIP_LIN, GX_LINEAR, 0.0f, (f32)cache.current[0]->max_level, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+		else
+			GX_InitTexObjLOD(&cache.current[0]->GXtex, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_TRUE, GX_TRUE, GX_ANISO_1);
 		GX_LoadTexObj(&cache.current[0]->GXtex, GX_TEXMAP0);
 	}
 
@@ -2062,7 +2109,7 @@ void OGL_RDPTriRunBegin( bool tex )
 	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX1, GX_TEX_ST, GX_F32, 0);
 	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX2, GX_TEX_ST, GX_F32, 0);
 #ifdef FF7_DIAG
-	{ static unsigned int nd; if (nd++ < 6) ff7_diag_printf("TRIDRAW scissor=%.0f,%.0f-%.0f,%.0f gx=%.0f,%.0f %.0fx%.0f usesT0=%d tex=%p vcol=%d alpha=%d blend: mode=%08x mux=%08x tile fmt=%d siz=%d line=%d tmem=%d texW=%d texH=%d gxfmt=%d img=%08x tex0=%08x", gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, (double)OGL.GXorigX, (double)OGL.GXorigY, (double)OGL.GXwidth, (double)OGL.GXheight, (int)combiner.usesT0, cache.current[0]->GXtexture, (int)combiner.vertex.color, (int)combiner.vertex.alpha, (unsigned)gDP.otherMode.h, (unsigned)gDP.combine.mux, (int)gSP.textureTile[0]->format, (int)gSP.textureTile[0]->size, (int)gSP.textureTile[0]->line, (int)gSP.textureTile[0]->tmem, (int)cache.current[0]->realWidth, (int)cache.current[0]->realHeight, (int)cache.current[0]->GXtexfmt, (unsigned)gDP.textureImage.address, cache.current[0]->GXtexture ? *(unsigned*)cache.current[0]->GXtexture : 0); ff7_diag_printf("TRIDRAW2 usesT1=%d t1=%dx%d fmt=%d tile1: fmt=%d siz=%d line=%d", (int)combiner.usesT1, (int)cache.current[1]->realWidth, (int)cache.current[1]->realHeight, (int)cache.current[1]->GXtexfmt, (int)gSP.textureTile[1]->format, (int)gSP.textureTile[1]->size, (int)gSP.textureTile[1]->line); }
+	{ static unsigned int nd; if (nd++ < 6) ff7_diag_printf("TRIDRAW scissor=%.0f,%.0f-%.0f,%.0f gx=%.0f,%.0f %.0fx%.0f usesT0=%d tex=%p vcol=%d alpha=%d blend: mode=%08x mux=%08x tile fmt=%d siz=%d line=%d tmem=%d texW=%d texH=%d gxfmt=%d img=%08x tex0=%08x", gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, (double)OGL.GXorigX, (double)OGL.GXorigY, (double)OGL.GXwidth, (double)OGL.GXheight, (int)combiner.usesT0, cache.current[0]->GXtexture, (int)combiner.vertex.color, (int)combiner.vertex.alpha, (unsigned)gDP.otherMode.h, (unsigned)gDP.combine.mux, (int)gSP.textureTile[0]->format, (int)gSP.textureTile[0]->size, (int)gSP.textureTile[0]->line, (int)gSP.textureTile[0]->tmem, (int)cache.current[0]->realWidth, (int)cache.current[0]->realHeight, (int)cache.current[0]->GXtexfmt, (unsigned)gDP.textureImage.address, cache.current[0]->GXtexture ? *(unsigned*)cache.current[0]->GXtexture : 0); ff7_diag_printf("TRIDRAW3 maxlvl=%d lod=%d det=%d l=%08x fog=%d", (int)cache.current[0]->max_level, (int)gDP.otherMode.textureLOD, (int)gDP.otherMode.textureDetail, (unsigned)gDP.otherMode.l, (int)rdpTriFog); ff7_diag_printf("TRIDRAW2 usesT1=%d t1=%dx%d fmt=%d tile1: fmt=%d siz=%d line=%d", (int)combiner.usesT1, (int)cache.current[1]->realWidth, (int)cache.current[1]->realHeight, (int)cache.current[1]->GXtexfmt, (int)gSP.textureTile[1]->format, (int)gSP.textureTile[1]->size, (int)gSP.textureTile[1]->line); }
 #endif
 }
 
@@ -2095,6 +2142,7 @@ void OGL_RDPTriRunEnd()
 {
 	if (!rdpTriRun) return;
 	rdpTriRun = false;
+	OGL_RDPTriFogEnd();
 	OGL.GXrenderTexRect = false;
 	GX_SetFog(OGL.GXfogType, OGL.GXfogStartZ, OGL.GXfogEndZ, -1.0f, 1.0f, OGL.GXfogColor);
 	OGL.GXupdateMtx = true;
