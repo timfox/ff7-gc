@@ -74,6 +74,9 @@ private:
 	void openedNow();
 	void loadingWindow(Graphics& gfx, float a);
 	void setLoadingInfo(int part);
+	void menuSoundPlay();
+	void menuSoundSuspend();
+	void menuSoundResume();
 
 	Mode mode;
 	bool scanned, sdOk, dvdOk, thumbsLoaded, fontReady;

@@ -733,23 +733,25 @@ void FF7Menu::draw(Graphics& g, bool customBg)
 	g.setDepth(0.0f);
 	if (!busy && pendingLaunch < 0) {
 		unsigned long long now = nowMs();
+		bool moved = false;
 		if (mode == MODE_CREDITS) {
 			if (p.b || p.a) { mode = MODE_MAIN; openedNow(); screenT0 = now - 400; }
 		} else if (!inCmd) {
-			if (p.up) sel = (sel + 3) % 4;
-			if (p.down) sel = (sel + 1) % 4;
-			if (p.right) inCmd = true;
+			if (p.up) { sel = (sel + 3) % 4; moved = true; }
+			if (p.down) { sel = (sel + 1) % 4; moved = true; }
+			if (p.right) { inCmd = true; moved = true; }
 			if (p.left) { /* nothing left of the parts window */ }
 			if (p.a) {
 				if (slots[sel].present) requestLaunch(sel);
 				else { shakeSlot = sel; shakeT0 = now; FM_LOG("ff7menu: slot %d empty - refused", sel + 1); }
 			}
 		} else {
-			if (p.up) cmdSel = (cmdSel + CMD_COUNT - 1) % CMD_COUNT;
-			if (p.down) cmdSel = (cmdSel + 1) % CMD_COUNT;
-			if (p.left || p.b) inCmd = false;
+			if (p.up) { cmdSel = (cmdSel + CMD_COUNT - 1) % CMD_COUNT; moved = true; }
+			if (p.down) { cmdSel = (cmdSel + 1) % CMD_COUNT; moved = true; }
+			if (p.left || p.b) { if (inCmd) moved = true; inCmd = false; }
 			if (p.a) activate(cmdSel);
 		}
+		if (moved) menuSoundPlay();
 	}
 	drawScene(g, customBg);
 	lastT = nowMs();
@@ -794,6 +796,100 @@ void FF7Menu::stockFrame(Graphics& g)
 
 // ---------------------------------------------------------------- launching
 
+
+// ---------------------------------------------------------------- menu select sound (cursor moves)
+// External file "ff7menu_select.pcm": 16-byte header 'F','7','S','1', u16 rate, u16 channels(1|2), u32 frames, u32 reserved,
+// then 16-bit big-endian PCM. SD first (next to the menu art), then the disc. Missing file = silent, no error.
+#include <aesndlib.h>
+namespace {
+	AESNDPB* msVoice = NULL;
+	u8* msData = NULL;          // sample buffer (32-byte aligned), kept while in the menu
+	u32 msLen = 0, msRate = 32000, msFmt = VOICE_STEREO16;
+	int msState = 0;            // 0 not tried, 1 loaded, 2 missing
+	bool msSuspended = false;   // true between a ROM launch and the return to the menu
+
+	bool msValid(const u8* d, u32 len)
+	{
+		if (len < 16 || memcmp(d, "F7S1", 4)) return false;
+		u16 rate = *(const u16*)(d + 4), ch = *(const u16*)(d + 6);
+		u32 frames = *(const u32*)(d + 8);
+		if (rate < 8000 || rate > 48000 || (ch != 1 && ch != 2)) return false;
+		if (frames == 0 || 16 + frames * ch * 2 > len) return false;
+		return true;
+	}
+	void msLoad()
+	{
+		msState = 2;
+		static const char* sdPaths[] = { "sd:/ff7-gc/ff7menu_select.pcm", "sd:/menubg/ff7menu_select.pcm", "sd:/wii64/menubg/ff7menu_select.pcm" };
+		static const char* dvdNames[] = { "ff7menu_select.pcm", "menubg/ff7menu_select.pcm", "ff7/ff7menu_select.pcm" };
+		u8* data = NULL; u32 len = 0;
+		for (unsigned k = 0; k < 3 && !data; k++) {
+			struct stat st;
+			if (stat(sdPaths[k], &st) || st.st_size < 16 || st.st_size > 512 * 1024) continue;
+			FILE* f = fopen(sdPaths[k], "rb");
+			if (!f) continue;
+			data = (u8*)memalign(32, (st.st_size + 63) & ~31);
+			if (data && fread(data, 1, st.st_size, f) == (size_t)st.st_size) len = st.st_size; else { free(data); data = NULL; }
+			fclose(f);
+			if (data && !msValid(data, len)) { free(data); data = NULL; }
+		}
+		if (!data && ff7menu_dvd_ok()) {
+			for (unsigned k = 0; k < 3 && !data; k++) {
+				fileBrowser_file f;
+				if (fileBrowser_DVD_fstFind(dvdNames[k], &f) || f.size < 16 || f.size > 512 * 1024) continue;
+				data = (u8*)memalign(32, (f.size + 63) & ~31);
+				if (data && DVD_Read(data, f.discoffset, f.size) >= 0) len = f.size; else { free(data); data = NULL; }
+				if (data && !msValid(data, len)) { free(data); data = NULL; }
+			}
+		}
+		if (!data) { FM_LOG("ff7menu: select sound not found - silent"); return; }
+		u16 rate = *(u16*)(data + 4), ch = *(u16*)(data + 6);
+		u32 frames = *(u32*)(data + 8);
+		msLen = frames * ch * 2;
+		msRate = rate;
+		msFmt = (ch == 2) ? VOICE_STEREO16 : VOICE_MONO16;
+		memmove(data, data + 16, msLen);
+		memset(data + msLen, 0, 32);
+		DCFlushRange(data, (msLen + 31) & ~31);
+		msData = data; msState = 1;
+		FM_LOG("ff7menu: select sound loaded, %u Hz %u ch, %u frames", (unsigned)rate, (unsigned)ch, (unsigned)frames);
+	}
+}
+void FF7Menu::menuSoundPlay()
+{
+	if (msSuspended) return;
+	if (msState == 0) msLoad();
+	if (msState != 1) return;
+	if (!msVoice) {
+		msVoice = AESND_AllocateVoice(NULL);
+		if (!msVoice) { msState = 2; return; }
+	}
+	AESND_SetVoiceStop(msVoice, true);            // restart cleanly on fast moves
+	AESND_SetVoiceMute(msVoice, false);
+	AESND_SetVoiceVolume(msVoice, 255, 255);
+	u32 len = (msLen + 31) & ~31;                  // DSP reads in 32-byte blocks
+	AESND_PlayVoice(msVoice, msFmt, msData, len, msRate, 0, false);
+	AESND_SetVoiceStop(msVoice, false);
+	FM_LOG("ff7menu: select sound play len=%u rate=%u", (unsigned)len, (unsigned)msRate);
+}
+void FF7Menu::menuSoundSuspend()
+{
+	if (msVoice) {
+		AESND_SetVoiceStop(msVoice, true);
+		AESND_FreeVoice(msVoice);
+		msVoice = NULL;
+	}
+	if (msData) { free(msData); msData = NULL; msLen = 0; }
+	msState = 0;
+	msSuspended = true;
+	FM_LOG("ff7menu: select sound released before ROM launch");
+}
+void FF7Menu::menuSoundResume()
+{
+	msSuspended = false;   // reloaded lazily on the next cursor move
+	FM_LOG("ff7menu: select sound re-armed after return to menu");
+}
+
 void FF7Menu::requestLaunch(int slot)
 {
 	pendingLaunch = slot; launchFrames = 0;
@@ -811,6 +907,7 @@ void FF7Menu::doLaunch()
 	int idx = pendingLaunch;
 	Slot s = slots[idx]; // copy: thumbs are freed below
 	setLoadingInfo(idx);
+	menuSoundSuspend();
 	logMem("before releasing menu art");
 	freeThumbs();
 	MenuBackground::getInstance().freeAll();
@@ -858,12 +955,14 @@ void FF7Menu::doLaunch()
 		Func_PlayGame();     // returns when the in-game combo opens the menu again
 #endif
 		FM_LOG("ff7menu: returned from part %d to the parts menu", idx + 1);
+	menuSoundResume();
 	}
 	busy = false; mode = MODE_MAIN; inCmd = false; handInit = false; thumbsLoaded = false; memLogged = false; frameNo = 0;
 	openedNow();
 	menu::Input::getInstance().clearInputData();
 	return;
 fail:
+	menuSoundResume();
 	busy = false; pendingLaunch = -1; errT0 = nowMs(); thumbsLoaded = false;
 	openedNow();
 }

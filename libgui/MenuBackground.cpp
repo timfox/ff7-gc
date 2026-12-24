@@ -37,13 +37,13 @@ static const Framing kFrame[11] = {
 	{1.00f,   0, 0.5f},                 // unused
 	{1.20f, 120, 0.5f},                 // 01 Cloud (subject on the right)
 	{1.00f,   0, 0.5f},                 // 02
-	{1.00f,   0, 0.5f},                 // 03
+	{1.00f,   0, 0.5f},                 // 03 Barrett (reframed in art rgb565-reframe-v003)
 	{1.00f,   0, 0.5f},                 // 04
 	{1.10f,  40, 0.5f},                 // 05 Tifa
-	{1.20f,   0, 1.0f},                 // 06 Cid (sits low: show lower part, move up)
+	{1.00f,   0, 0.5f},                 // 06 Cid (reframed in art rgb565-reframe-v003; was 1.20 bottom)
 	{1.00f,   0, 0.5f},                 // 07
 	{1.00f,   0, 0.5f},                 // 08
-	{1.00f,   0, 0.5f},                 // 09
+	{1.00f,   0, 0.5f},                 // 09 Yuffie (reframed in art rgb565-reframe-v003)
 	{1.00f,   0, 0.5f},                 // 10
 };
 
