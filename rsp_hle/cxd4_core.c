@@ -61,6 +61,9 @@ NOINLINE void export_instruction_cache(void) {}
 void export_SP_memory(void) {}
 
 #include "cxd4_fast.h"
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
+#include "ff7_tri.h"
+#endif
 
 static struct hle_t *g_h;
 static int g_init;
@@ -68,7 +71,7 @@ unsigned int cxd4_kicks;
 int rsp_interp_ran;   /* tells gc_memory do_SP_task to leave SP_STATUS/MI as the microcode left them */
 
 #ifdef FF7_RSPHIST
-extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
+extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp_pchist[1024];
 #endif
 static void cxd4_check_interrupts(void) { HleCheckInterrupts(g_h->user_defined); }
 static void cxd4_dp_end(void) { HleProcessRdpList(g_h->user_defined); }
@@ -153,6 +156,10 @@ unsigned int cxd4_run(struct hle_t *h)
         ff7_diag_printf("LSOPS %s", b); o = 0;
         for (k = 0; k < 64; k++) if (ff7_rsp_hist[k] > big && o < 190) o += snprintf(b + o, sizeof b - o, "op%02o=%u ", k, ff7_rsp_hist[k]);
         ff7_diag_printf("OPS %s", b);
+        if ((cxd4_kicks % 600) == 0) { unsigned int t2 = 0; for (k = 0; k < 1024; k++) t2 += ff7_rsp_pchist[k];
+            o = 0; for (k = 0; k < 1024; k += 8) { unsigned int sm = 0; int q; for (q = 0; q < 8; q++) sm += ff7_rsp_pchist[k + q];
+                if (sm * 100ull > t2 && o < 200) o += snprintf(b + o, sizeof b - o, "%03x:%u%% ", k * 4, (unsigned)(sm * 100ull / t2)); }
+            ff7_diag_printf("PCHIST %s", b); }
     }
 #endif
     *h->sp_pc &= 0xFFC;

@@ -10,6 +10,17 @@ CXXFLAGS += -DFF7_RSPHIST
 CFLAGS += -DFF7_RSPHIST
 endif
 
+ifndef FF7_NOTRI
+ifndef FF7_TRIVERIFY
+CXXFLAGS += -DFF7_TRI
+CFLAGS += -DFF7_TRI
+endif
+endif
+ifdef FF7_TRIVERIFY
+CXXFLAGS += -DFF7_TRIVERIFY
+CFLAGS += -DFF7_TRIVERIFY
+endif
+
 # Makefile variables and targets used in all builds
 
 CC  := $(DEVKITPPC)/bin/powerpc-eabi-gcc

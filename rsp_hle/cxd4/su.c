@@ -165,8 +165,10 @@ static void MT_CMD_START(unsigned int rt)
   = source;
     return;
 }
+int ff7_cmdend_hold; unsigned int ff7_cmdend_n, ff7_cmdend_val;
 static void MT_CMD_END(unsigned int rt)
 {
+    if (ff7_cmdend_hold) { ff7_cmdend_n++; ff7_cmdend_val = SR[rt] & 0x00FFFFF8ul; return; }
     if (GET_RCP_REG(DPC_BUFBUSY_REG))
         message("MTC0\nCMD_END"); /* This is just CA-related. */
     GET_RCP_REG(DPC_END_REG) = SR[rt] & 0x00FFFFF8ul;
@@ -217,8 +219,10 @@ MT_CMD_START       ,MT_CMD_END         ,MT_READ_ONLY       ,MT_CMD_STATUS,
 MT_CMD_CLOCK       ,MT_READ_ONLY       ,MT_READ_ONLY       ,MT_READ_ONLY
 };
 
+unsigned int ff7_imem_gen;
 void SP_DMA_READ(void)
 {
+    if (*CR[0x0] & 0x1000u) ff7_imem_gen++;
     unsigned int offC, offD; /* SP cache and dynamic DMA pointers */
     register unsigned int length;
     register unsigned int count;
@@ -1962,13 +1966,20 @@ PROFILE_MODE void COP2(u32 inst)
 }
 
 #ifdef FF7_RSPHIST
-unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
-#define FF7_HIST(w) do { unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
+unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp_pchist[1024];
+#define FF7_HIST(w) do { ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
     if (_o == 022) ff7_rsp_vhist[(w) & 63]++; \
     else if (_o == 062) ff7_rsp_lshist[0][((w) >> 11) & 31]++; \
     else if (_o == 072) ff7_rsp_lshist[1][((w) >> 11) & 31]++; } while (0)
 #else
 #define FF7_HIST(w) ((void)0)
+#endif
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
+extern int ff7_tri_hook(u32 *pc);
+unsigned int ff7_stop_pc = 0xFFFFFFFFu;
+#ifdef FF7_TRIVERIFY
+int ff7_trace_on; extern void ff7_trace_step(u32 pc);
+#endif
 #endif
 NOINLINE void run_task(void)
 {
@@ -1976,6 +1987,13 @@ NOINLINE void run_task(void)
 
     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
     for (;;) {
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
+        if (PC == 0x280u) { u32 npc; if (ff7_tri_hook(&npc)) { PC = npc; continue; } }
+        if (PC == ff7_stop_pc) goto RSP_halted_CPU_exit_point;
+#ifdef FF7_TRIVERIFY
+        if (ff7_trace_on) ff7_trace_step(PC);
+#endif
+#endif
         inst_word = *(pi32)(IMEM + FIT_IMEM(PC));
         FF7_HIST(inst_word);
 #ifdef EMULATE_STATIC_PC
