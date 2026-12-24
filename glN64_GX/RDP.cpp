@@ -494,18 +494,23 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 	f32 xh = (s32)c[4] / 65536.0f, dxhdy = (s32)c[5] / 65536.0f;
 	f32 xm = (s32)c[6] / 65536.0f; (void)xm;
 	f32 Yh = yh / 4.0f, Ym = ym / 4.0f, Yl = yl / 4.0f;
+	// The RDP edge walker starts at the top of the scanline that contains YH (yh & ~3): XH/XM and every
+	// attribute base value are given at that integer Y, while XL is given exactly at YM. Taking XH at YH
+	// shifted the major edge by dxhdy*frac(YH) (several pixels on shallow edges), so neighbouring
+	// triangles no longer met: background-coloured cracks between the ground triangles (08_animation).
+	f32 Yt = (f32)(yh >> 2);
 
 	f32 X[3], Y[3], Z[3];
-	X[0] = xh;                          Y[0] = Yh;
+	X[0] = xh + dxhdy * (Yh - Yt);      Y[0] = Yh;
 	X[1] = xl;                          Y[1] = Ym;
-	X[2] = xh + dxhdy * (Yl - Yh);      Y[2] = Yl;
+	X[2] = xh + dxhdy * (Yl - Yt);      Y[2] = Yl;
 	(void)dxldy;
 
-	// attribute evaluation at the 3 vertices: base + dAde*(y-yh) + dAdx*(x - (xh + dxhdy*(y-yh)))
+	// attribute evaluation at the 3 vertices: base + dAde*(y-yt) + dAdx*(x - (xh + dxhdy*(y-yt)))
 	f32 dy[3], dx[3];
 	for (int i = 0; i < 3; i++)
 	{
-		dy[i] = Y[i] - Yh;
+		dy[i] = Y[i] - Yt;
 		dx[i] = X[i] - (xh + dxhdy * dy[i]);
 	}
 	f32 col[3][4] = { {1,1,1,1}, {1,1,1,1}, {1,1,1,1} };
