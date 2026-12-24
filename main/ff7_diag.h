@@ -38,7 +38,7 @@ void ff7_diag_exception(unsigned long cause, unsigned long pc);
 #endif
 #define FF7_DIAG_CALL(x) x
 /* Guest-timebase profiling (Dolphin's timebase follows emulated Gekko cycles). Buckets: */
-enum { FF7P_RSP, FF7P_RDPLIST, FF7P_TRI, FF7P_TRIDRAW, FF7P_FRAME, FF7P_N };
+enum { FF7P_RSP, FF7P_RDPLIST, FF7P_TRI, FF7P_TRIDRAW, FF7P_FRAME, FF7P_NTRI, FF7P_NVTX, FF7P_N };
 #ifdef __cplusplus
 extern "C" {
 #endif

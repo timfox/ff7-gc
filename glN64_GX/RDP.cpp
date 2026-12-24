@@ -1,3 +1,4 @@
+#include <math.h>
 #include "../main/ff7_diag.h"
 #include <ogc/system.h>
 #include <malloc.h>
@@ -473,6 +474,36 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 	const u32 *zz = (op & 1) ? &c[off] : NULL;
 
 	u32 tile = (c[0] >> 16) & 7;
+	f32 X[3], Y[3], Z[3];
+	f32 col[3][4] = { {1,1,1,1}, {1,1,1,1}, {1,1,1,1} };
+	f32 S[3] = {0,0,0}, T[3] = {0,0,0};
+	if (c[0] & 0x00400000)
+	{
+		// Private record written by the native triangle fast path (rsp_hle/ff7_tri.h): the three
+		// transformed vertices instead of edge/attribute coefficients. Same total length as the real command.
+		for (int i = 0; i < 3; i++)
+		{
+			X[i] = (f32)(s16)(c[1 + i] >> 16) * 0.25f;
+			Y[i] = (f32)(s16)(c[1 + i] & 0xFFFF) * 0.25f;
+			if (zz)
+			{
+				f32 zf = (f32)(s32)c[4 + i] / 32768.0f;
+				if (zf < 0.0f) zf = 0.0f; if (zf > 1.0f) zf = 1.0f;
+				Z[i] = zf - 1.0f;
+			}
+			else Z[i] = 0.0f;
+			if (sh)
+				for (int ch = 0; ch < 4; ch++)
+					col[i][ch] = (f32)((sh[i] >> (24 - 8 * ch)) & 0xFF) * (1.0f / 255.0f);
+			if (tx)
+			{
+				S[i] = (f32)(s16)(tx[i] >> 16) * (1.0f / 32.0f);
+				T[i] = (f32)(s16)(tx[i] & 0xFFFF) * (1.0f / 32.0f);
+			}
+		}
+	}
+	else
+	{
 	s32 yl = (s32)((c[0] & 0x3FFF) << 18) >> 18;
 	s32 ym = (s32)(((c[1] >> 16) & 0x3FFF) << 18) >> 18;
 	s32 yh = (s32)((c[1] & 0x3FFF) << 18) >> 18;
@@ -481,20 +512,20 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 	f32 xm = (s32)c[6] / 65536.0f; (void)xm;
 	f32 Yh = yh / 4.0f, Ym = ym / 4.0f, Yl = yl / 4.0f;
 
-	f32 X[3], Y[3], Z[3];
-	X[0] = xh;                          Y[0] = Yh;
+	// XH and the attribute bases are given at the scanline top floor(YH), not at YH itself
+	f32 Yb = floorf( Yh );
+	X[0] = xh + dxhdy * (Yh - Yb);      Y[0] = Yh;
 	X[1] = xl;                          Y[1] = Ym;
-	X[2] = xh + dxhdy * (Yl - Yh);      Y[2] = Yl;
+	X[2] = xh + dxhdy * (Yl - Yb);      Y[2] = Yl;
 	(void)dxldy;
 
 	// attribute evaluation at the 3 vertices: base + dAde*(y-yh) + dAdx*(x - (xh + dxhdy*(y-yh)))
 	f32 dy[3], dx[3];
 	for (int i = 0; i < 3; i++)
 	{
-		dy[i] = Y[i] - Yh;
+		dy[i] = Y[i] - Yb;
 		dx[i] = X[i] - (xh + dxhdy * dy[i]);
 	}
-	f32 col[3][4] = { {1,1,1,1}, {1,1,1,1}, {1,1,1,1} };
 	if (sh)
 	{
 		for (int ch = 0; ch < 4; ch++)
@@ -511,7 +542,6 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 			}
 		}
 	}
-	f32 S[3] = {0,0,0}, T[3] = {0,0,0};
 	if (tx)
 	{
 		f32 sb = _rdpS16_16( tx[0], tx[4], 16 ), tb = _rdpS16_16( tx[0], tx[4], 0 );
@@ -540,6 +570,7 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 			if (zf < 0.0f) zf = 0.0f; if (zf > 1.0f) zf = 1.0f;
 			Z[i] = zf - 1.0f;	// GX ortho clip Z is [-1,0]; this sign gives a correct-looking depth order on 05_t3d_01_model (measured by screenshot)
 		}
+	}
 	}
 
 	// A run of consecutive triangles with the same tile / Z / texture mode shares one GX state setup.
