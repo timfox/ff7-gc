@@ -1364,12 +1364,13 @@ void read_rsp_memd()
 		read_nomemd();
 }
 
+extern void ff7_imem_touch_all(void);	/* rsp_hle/cxd4/su.c: called on every CPU IMEM write (native overlay signature caches) */
 void write_rsp_mem()
 {
 	if (*address_low < 0x1000)
 		*((unsigned long *)(SP_DMEMb + (*address_low))) = word;
 	else if (*address_low < 0x2000)
-		*((unsigned long *)(SP_IMEMb + (*address_low&0xFFF))) = word;
+		{ *((unsigned long *)(SP_IMEMb + (*address_low&0xFFF))) = word; ff7_imem_touch_all(); }
 	else
 		write_nomem();
 }
@@ -1379,7 +1380,7 @@ void write_rsp_memb()
 	if (*address_low < 0x1000)
 		*(SP_DMEMb + (*address_low^S8)) = byte;
 	else if (*address_low < 0x2000)
-		*(SP_IMEMb + ((*address_low&0xFFF)^S8)) = byte;
+		{ *(SP_IMEMb + ((*address_low&0xFFF)^S8)) = byte; ff7_imem_touch_all(); }
 	else
 		write_nomemb();
 }
@@ -1389,7 +1390,7 @@ void write_rsp_memh()
 	if (*address_low < 0x1000)
 		*((unsigned short *)(SP_DMEMb + (*address_low^S16))) = hword;
 	else if (*address_low < 0x2000)
-		*((unsigned short *)(SP_IMEMb + ((*address_low&0xFFF)^S16))) = hword;
+		{ *((unsigned short *)(SP_IMEMb + ((*address_low&0xFFF)^S16))) = hword; ff7_imem_touch_all(); }
 	else
 		write_nomemh();
 }
@@ -1405,6 +1406,7 @@ void write_rsp_memd()
 	{
 		*((unsigned long *)(SP_IMEMb + (*address_low&0xFFF))) = dword >> 32;
 		*((unsigned long *)(SP_IMEMb + (*address_low&0xFFF) + 4 )) = dword & 0xFFFFFFFF;
+		ff7_imem_touch_all();
 	}
 	else
 		read_nomemd();

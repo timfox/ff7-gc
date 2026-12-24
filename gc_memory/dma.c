@@ -324,7 +324,9 @@ void dma_sp_write()
 
 	if ((sp_register.sp_mem_addr_reg & 0x1000) > 0)
 	{
+		extern void ff7_imem_touch_all(void);	/* rsp_hle/cxd4/su.c: invalidates native overlay signature caches */
 		spMemType = (unsigned char*)SP_IMEM;
+		ff7_imem_touch_all();
 	}
 
 	length   = ((sp_register.sp_rd_len_reg & 0xFFF) | 7) + 1;

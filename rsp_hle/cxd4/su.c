@@ -220,8 +220,30 @@ MT_CMD_CLOCK       ,MT_READ_ONLY       ,MT_READ_ONLY       ,MT_READ_ONLY
 };
 
 unsigned int ff7_imem_gen;
+/* IMEM byte range written since the native overlay signatures were last checked (rsp_hle/ff7_ovl.h) */
+unsigned int ff7_imem_dlo = 0, ff7_imem_dhi = 0x1000;
+void ff7_imem_touch_all(void) { ff7_imem_gen++; ff7_imem_dlo = 0; ff7_imem_dhi = 0x1000; }   /* CPU-side IMEM writes */
+#if defined(FF7_DIAG) && !defined(FF7_MIXVERIFY) && !defined(FF7_TRIVERIFY) && !defined(FF7_VTXVERIFY)
+#define FF7_OVT 1
+/* RSP wall time per IMEM image (overlay), charged at run_task exit and at each IMEM DMA */
+static inline unsigned int ff7_ovt_tbr(void) { unsigned int t; __asm__ volatile("mftb %0" : "=r"(t)); return t; }
+unsigned long long ff7_ovt_tb[8]; unsigned int ff7_ovt_sig[8], ff7_ovt_w[8][4], ff7_ovt_kick[8], ff7_ovt_n, ff7_ovt_cur = 7, ff7_ovt_t0;
+static void ff7_ovt_charge(void) { unsigned int t = ff7_ovt_tbr(); ff7_ovt_tb[ff7_ovt_cur] += (unsigned int)(t - ff7_ovt_t0); ff7_ovt_t0 = t; }
+static void ff7_ovt_ident(void)
+{
+    unsigned int sig = 0, k;
+    for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
+    for (k = 0; k < ff7_ovt_n; k++) if (ff7_ovt_sig[k] == sig) break;
+    if (k == ff7_ovt_n) { if (ff7_ovt_n < 7) { ff7_ovt_sig[ff7_ovt_n] = sig; for (sig = 0; sig < 4; sig++) ff7_ovt_w[k][sig] = *(pi32)(IMEM + 0x400 + sig * 0x200); ff7_ovt_n++; } else k = 7; }
+    ff7_ovt_cur = k;
+}
+#endif
 void SP_DMA_READ(void)
 {
+#ifdef FF7_OVT
+    int ff7_ovt_imem = (*CR[0x0] & 0x1000u) != 0;
+    if (ff7_ovt_imem) ff7_ovt_charge();
+#endif
     if (*CR[0x0] & 0x1000u) ff7_imem_gen++;
     unsigned int offC, offD; /* SP cache and dynamic DMA pointers */
     register unsigned int length;
@@ -236,6 +258,12 @@ void SP_DMA_READ(void)
 #endif
     ++length;
     ++count;
+    if (*CR[0x0] & 0x1000u) {
+        unsigned int lo = *CR[0x0] & 0xFF8u, hi = lo + ((length + 7u) & ~7u) * count;
+        if (hi > 0x1000u) { lo = 0; hi = 0x1000u; }   /* wraps */
+        if (lo < ff7_imem_dlo) ff7_imem_dlo = lo;
+        if (hi > ff7_imem_dhi) ff7_imem_dhi = hi;
+    }
     skip += length;
     do {
         register unsigned int i;
@@ -257,6 +285,9 @@ void SP_DMA_READ(void)
 
     GET_RCP_REG(SP_DMA_BUSY_REG)  =  0x00000000;
     GET_RCP_REG(SP_STATUS_REG)   &= ~SP_STATUS_DMA_BUSY;
+#ifdef FF7_OVT
+    if (ff7_ovt_imem) ff7_ovt_ident();
+#endif
     return;
 }
 void SP_DMA_WRITE(void)
@@ -1922,7 +1953,19 @@ PROFILE_MODE void COP2(u32 inst)
 
 #ifdef FF7_RSPHIST
 unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp_pchist[1024];
-#define FF7_HIST(w) do { ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
+/* per-overlay PC histogram: overlays share IMEM addresses, so bucket by an IMEM signature
+   recomputed after each IMEM DMA (ids in order of first appearance, max 8) */
+unsigned int ff7_ovl_pchist[8][256], ff7_ovl_sig[8], ff7_ovl_n, ff7_ovl_cur, ff7_ovl_gen = ~0u;
+static void ff7_ovl_update(void)
+{
+    unsigned int sig = 0, k;
+    for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
+    for (k = 0; k < ff7_ovl_n; k++) if (ff7_ovl_sig[k] == sig) break;
+    if (k == ff7_ovl_n) { if (ff7_ovl_n < 8) ff7_ovl_sig[ff7_ovl_n++] = sig; else k = 7; }
+    ff7_ovl_cur = k; ff7_ovl_gen = ff7_imem_gen;
+}
+#define FF7_HIST(w) do { if (ff7_ovl_gen != ff7_imem_gen) ff7_ovl_update(); ff7_ovl_pchist[ff7_ovl_cur][(PC >> 4) & 255]++; \
+    ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
     if (_o == 022) ff7_rsp_vhist[(w) & 63]++; \
     else if (_o == 062) ff7_rsp_lshist[0][((w) >> 11) & 31]++; \
     else if (_o == 072) ff7_rsp_lshist[1][((w) >> 11) & 31]++; } while (0)
@@ -1932,7 +1975,12 @@ unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
 #endif
-#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+extern int ff7_mix_hook(u32 pc, u32 *npc);
+unsigned short ff7_ovlx_entry[1024];         /* native program entry bitmask per IMEM word (rsp_hle/ff7_ovl.h) */
+unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native program matches IMEM */
+#endif
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
 #endif
@@ -1946,8 +1994,14 @@ NOINLINE void run_task(void)
     register u32 PC;
 
     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
+#ifdef FF7_OVT
+    ff7_ovt_t0 = ff7_ovt_tbr(); ff7_ovt_kick[ff7_ovt_cur]++;
+#endif
     for (;;) {
-#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+        if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; if (ff7_mix_hook(PC, &npc)) { PC = npc; continue; } }
+#endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == 0x280u) { u32 npc; if (ff7_tri_hook(&npc)) { PC = npc; continue; } }
 #endif
@@ -2093,6 +2147,9 @@ set_branch_delay:
     }
 RSP_halted_CPU_exit_point:
     GET_RCP_REG(SP_PC_REG) = 0x04001000 | FIT_IMEM(PC);
+#ifdef FF7_OVT
+    ff7_ovt_charge();
+#endif
 
     return;
 }
