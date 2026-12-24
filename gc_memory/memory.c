@@ -194,6 +194,36 @@ void (*rw_rom1[8])() =
 	{ read_rom,      read_romb,      read_romh,      read_romd,
 	  write_rom,     write_nothingb, write_nothingh, write_nothingd };
 
+#ifdef FF7_DIAG
+/* Diagnostics only: ISViewer (libdragon debugf/assert text) at cart 0x13FF0000, printed to OSReport. */
+static unsigned long isv_magic;
+static unsigned char isv_buf[0x10000];
+static void read_isv()   { unsigned long o = address & 0xFFFC; word = (o == 0) ? isv_magic : *(unsigned long*)(isv_buf + o); }
+static void read_isvb()  { byte = isv_buf[(address & 0xFFFF)]; }
+static void read_isvh()  { hword = *(unsigned short*)(isv_buf + (address & 0xFFFE)); }
+static void read_isvd()  { dword = ((unsigned long long)*(unsigned long*)(isv_buf + (address & 0xFFF8)) << 32) | *(unsigned long*)(isv_buf + (address & 0xFFF8) + 4); }
+static void write_isv()
+{
+	unsigned long o = address & 0xFFFC;
+	if (o == 0) { isv_magic = word; return; }
+	if (o == 0x14) {
+		unsigned long n = word > 0x1000 ? 0x1000 : word;
+		char line[0x1001];
+		unsigned long i, k = 0;
+		for (i = 0; i < n; i++) { char c = isv_buf[0x20 + i]; line[k++] = (c == '\n') ? '|' : ((c >= 32 && c < 127) ? c : '.'); }
+		line[k] = 0;
+		ff7_diag_printf("ISV: %s", line);
+		return;
+	}
+	*(unsigned long*)(isv_buf + o) = word;
+}
+static void write_isvb() { isv_buf[address & 0xFFFF] = byte; }
+static void write_isvh() { *(unsigned short*)(isv_buf + (address & 0xFFFE)) = hword; }
+static void write_isvd() { *(unsigned long*)(isv_buf + (address & 0xFFF8)) = dword >> 32; *(unsigned long*)(isv_buf + (address & 0xFFF8) + 4) = dword & 0xFFFFFFFF; }
+void (*rw_isv[8])() =
+	{ read_isv, read_isvb, read_isvh, read_isvd, write_isv, write_isvb, write_isvh, write_isvd };
+#endif
+
 void (*rw_pif[8])() =
 	{ read_pif,  read_pifb,  read_pifh,  read_pifd,
 	  write_pif, write_pifb, write_pifh, write_pifd };
@@ -521,16 +551,22 @@ int init_memory()
 	}
    
 	//init rom area
-	for (i=0; i<(rom_length >> 16); i++) 
+	/* round up: a ROM that ends mid-64KB-page (e.g. 0x38000) still has its tail readable by CPU cart reads */
+	for (i=0; i<((rom_length + 0xFFFF) >> 16); i++) 
 	{
 		rwmem[0x9000+i] = rw_rom0;
 		rwmem[0xb000+i] = rw_rom1;
 	}
-	for (i=(rom_length >> 16); i<0xfc0; i++) 
+	for (i=((rom_length + 0xFFFF) >> 16); i<0xfc0; i++) 
 	{
 		rwmem[0x9000+i] = rw_nothing;
 		rwmem[0xb000+i] = rw_nothing;
 	}
+
+#ifdef FF7_DIAG
+	rwmem[0x93ff] = rw_isv;
+	rwmem[0xb3ff] = rw_isv;
+#endif
 
 	//init PIF_RAM
 	rwmem[0x9fc0] = rw_pif;
@@ -619,6 +655,29 @@ static void update_MI_intr_mask_reg()
 	if (MI_register.w_mi_intr_mask_reg & 0x200) MI_register.mi_intr_mask_reg |= 0x10; // set PI mask
 	if (MI_register.w_mi_intr_mask_reg & 0x400) MI_register.mi_intr_mask_reg &= ~0x20; // clear DP mask
 	if (MI_register.w_mi_intr_mask_reg & 0x800) MI_register.mi_intr_mask_reg |= 0x20; // set DP mask
+}
+
+/* The RDP finishes a SYNC_FULL some time after the list was handed to it. Raising the DP
+   interrupt in the same instant as the RSP's SP interrupt nests it inside the SP handler
+   (libdragon's rdpq validator then runs FPU code with interrupt_exception_frame cleared and
+   crashes), which does not happen on hardware. */
+void rdp_raise_dp_int_delayed(void)
+{
+	update_count();
+	add_interupt_event(DP_INT, 20000);
+}
+
+extern int rsp_interp_ran;
+extern int cxd4_yielded;
+/* The cxd4 RSP stops (and reports itself running) when it polls SP_STATUS waiting for the CPU.
+   Continue it from where it left off once the CPU has had a chance to act (SP_STATUS write, VI tick). */
+void rsp_resume_if_yielded()
+{
+	if (!cxd4_yielded || (sp_register.sp_status_reg & 0x1)) return;
+	cxd4_yielded = 0;
+	doRspCycles(0xffffffff);
+	rsp_interp_ran = 0;
+	check_interupt();
 }
 
 void do_SP_task()
@@ -751,6 +810,16 @@ void do_SP_task()
 	sp_register.sp_task_pending = 0;
 	interrupt_unsafe_state &= ~INTR_UNSAFE_RSP;
 
+	if (rsp_interp_ran)
+	{
+		/* libdragon rspq ran in the RSP interpreter: SP_STATUS and the SP interrupt are
+		   exactly as the microcode left them (syncpoint = SIG2 + SET_INTR). Skip the legacy
+		   SP_INT event, which would OR in TASKDONE (=SIG2) and drop the interrupt. */
+		rsp_interp_ran = 0;
+		check_interupt();
+		return;
+	}
+
 	if ((sp_register.sp_status_reg & 0x3) == 0)
 	{
 		sp_register.sp_task_pending = 1;
@@ -831,6 +900,7 @@ void update_SP()
 
 
 
+	if (cxd4_yielded && !(sp_register.sp_status_reg & 0x1)) { rsp_resume_if_yielded(); return; }
 	if (sp_register.sp_task_pending && get_event(SP_INT)) return;
 	if (!((sp_register.w_sp_status_reg & 0x3) == 0x1) &&
 		!(sp_register.w_sp_status_reg & 0x4) &&
@@ -1592,7 +1662,7 @@ void write_dp()
 			return;
 		break;
 	}
-	*readdp[*address_low] = word;
+	*readdp[*address_low] = word & 0x00FFFFF8;	/* DPC_START/END are 24-bit, 8-byte aligned */
 	switch(*address_low)
 	{
 		case 0x0:
@@ -1600,9 +1670,7 @@ void write_dp()
 		break;
 		case 0x4:
 			FF7_DIAG_CALL(ff7_diag_dp(dpc_register.dpc_start, dpc_register.dpc_end));
-			processRDPList();
-			MI_register.mi_intr_reg |= 0x20;
-			check_interupt();
+			processRDPList();	/* raises the (delayed) DP interrupt itself when the list had a SYNC_FULL */
 		break;
 	}
 }

@@ -1,3 +1,4 @@
+#include "../../main/ff7_diag.h"
 /**
  * Wii64 - Wrappers.c
  * Copyright (C) 2008, 2009, 2010 Mike Slegeir
@@ -160,6 +161,9 @@ void dynarec(unsigned int address){
 		r4300.noCheckInterrupt = 0;
 	}
 	r4300.pc = address;
+#ifdef FF7_DIAG
+	ff7_diag_printf("[FF7] dynarec loop exit pc=%08x stop=%d", address, (int)r4300.stop);
+#endif
 }
 
 unsigned int dyna_cop0_status(unsigned int pc, unsigned int oldStatus,
@@ -229,7 +233,7 @@ unsigned int dyna_check_cop1_unusable(unsigned int pc, int isDelaySlot){
 	r4300.delay_slot = isDelaySlot;
 	r4300.pc = pc;
 	// Take a FP unavailable exception
-	Cause = (11 << 2) | 0x10000000;
+	Cause = (Cause & 0xFF00) | (11 << 2) | 0x10000000; /* keep IP bits (see check_cop1_unusable) */
 	exception_general();
 	// Reset state
 	r4300.delay_slot = 0;
@@ -263,6 +267,11 @@ unsigned int dyna_mem(unsigned int addr, unsigned int value, int count,
 	r4300.pc = pc;
 	r4300.delay_slot = isDelaySlot;
 	
+	/* The dynarec keeps only the low 32 bits of the effective address. libdragon forms 64-bit XKPHYS
+	 * addresses (0x9000_0000_xxxx_xxxx) for cart/RCP access; truncated they land in unmapped KUSEG and
+	 * would take a TLB miss. Treat KUSEG 0x04000000..0x1FFFFFFF (no RDRAM, so NULL derefs still fault)
+	 * as the KSEG1 alias. Matches ea64() in pure_interp.c. */
+	if (addr >= 0x04000000u && addr < 0x20000000u) addr |= 0xA0000000u;
 	uint32_t phys = addr & 0x1FFFFFFF;
 	int needsCheck = 1;
 	if (type >= MEM_SW && phys >= 0x03F00000 && phys <= 0x04900000) {

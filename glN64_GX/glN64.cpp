@@ -340,31 +340,22 @@ EXPORT void CALL ProcessDList(void)
 #endif // __GX__
 }
 
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+
+extern "C" void rdp_raise_dp_int_delayed(void);
 EXPORT void CALL ProcessRDPList(void)
 {
-	//*REG.DPC_CURRENT = *REG.DPC_START;
-/*	RSP.PCi = 0;
-	RSP.PC[RSP.PCi] = *REG.DPC_CURRENT;
-	
-	RSP.halt = FALSE;
-
-	while (RSP.PC[RSP.PCi] < *REG.DPC_END)
+	// DPC_END was written (by the CPU or by the RSP via mtc0 $c9): execute DPC_CURRENT..DPC_END.
+	if (RDP_ProcessList())
 	{
-		RSP.cmd0 = *(DWORD*)&RDRAM[RSP.PC[RSP.PCi]];
-		RSP.cmd1 = *(DWORD*)&RDRAM[RSP.PC[RSP.PCi] + 4];
-		RSP.PC[RSP.PCi] += 8;
-*/
-/*		if ((RSP.cmd0 >> 24) == 0xE9)
-		{
-			*REG.MI_INTR |= MI_INTR_DP;
-			CheckInterrupts();
-		}
-		if ((RSP.cmd0 >> 24) == 0xCD)
-			RSP.cmd0 = RSP.cmd0;
-
-		GFXOp[RSP.cmd0 >> 24]();*/
-		//*REG.DPC_CURRENT += 8;
-//	}
+		// SYNC_FULL completed: raise the DP interrupt
+		// the DP interrupt was scheduled by gDPFullSync (delayed, see rdp_raise_dp_int_delayed)
+#ifdef FF7_DIAG
+		{ static unsigned int n; if (n++ < 40 || (n & 63) == 0) ff7_diag_printf("RDP SYNC_FULL #%u: cmds=%u frames=%u tris=%u", n, RDP_lleCmds, RDP_lleFrames, RDP_lleTris); }
+#endif
+	}
 }
 
 EXPORT void CALL RomClosed (void)

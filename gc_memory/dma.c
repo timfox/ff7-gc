@@ -431,7 +431,7 @@ void dma_si_write()
 	int i;
 	if (si_register.si_pif_addr_wr64b != 0x1FC007C0)
 	{
-		//	printf("unknown SI use\n");
+		FF7_DIAG_CALL(ff7_diag_unimpl("SI DMA unknown PIF addr", (unsigned long)si_register.si_pif_addr_wr64b, (unsigned long)si_register.si_pif_addr_rd64b));
 		r4300.stop=1;
 	}
 	for (i=0; i<(64/4); i++)
@@ -451,7 +451,7 @@ void dma_si_read()
 	}
 	if (si_register.si_pif_addr_rd64b != 0x1FC007C0)
 	{
-		//	printf("unknown SI use\n");
+		FF7_DIAG_CALL(ff7_diag_unimpl("SI DMA unknown PIF addr", (unsigned long)si_register.si_pif_addr_wr64b, (unsigned long)si_register.si_pif_addr_rd64b));
 		r4300.stop=1;
 	}
 	update_pif_read();

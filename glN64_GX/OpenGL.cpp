@@ -60,6 +60,7 @@ extern "C" {
 #include "Textures.h"
 #include "Combiner.h"
 #include "VI.h"
+#include "RDP.h"
 
 #ifndef GL_BGR
 #define GL_BGR GL_BGR_EXT
@@ -2001,6 +2002,108 @@ void OGL_DrawTexturedRect( float ulx, float uly, float lrx, float lry, float uls
 	OGL_UpdateViewport();
 }
 
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+#ifdef __GX__
+// Draw one low-level RDP triangle (already converted to screen space, texel units).
+// Texcoords are affine per vertex (perspective-divided at the vertices).
+// A run of consecutive RDP triangles shares all GX/combiner/texture state: set it up once (Begin), emit vertices (Emit), restore (End).
+static bool rdpTriTex = false, rdpTriRun = false;
+void OGL_RDPTriRunBegin( bool tex )
+{
+	OGL.GXrenderTexRect = true;
+	OGL_UpdateStates();
+	gSP.changed |= CHANGED_COLORBUFFER;	// OGL_UpdateStates() clears it; the VI must still present this frame
+	GX_SetFog(GX_FOG_NONE, 0.1f, 1.0f, 0.0f, 1.0f, (GXColor){0, 0, 0, 255});
+
+	float ulx1 = max(OGL.GXorigX + gDP.scissor.ulx * OGL.GXscaleX, 0);
+	float uly1 = max(OGL.GXorigY + gDP.scissor.uly * OGL.GXscaleY, 0);
+	float lrx1 = max(OGL.GXorigX + min(gDP.scissor.lrx * OGL.GXscaleX,OGL.GXwidth), 0);
+	float lry1 = max(OGL.GXorigY + min(gDP.scissor.lry * OGL.GXscaleY,OGL.GXheight), 0);
+	GX_SetScissor((u32) ulx1,(u32) uly1,(u32) (lrx1 - ulx1),(u32) (lry1 - uly1));
+	GX_SetCullMode (GX_CULL_NONE);
+	Mtx44 GXprojection;
+	guOrtho(GXprojection, 0, VI.height, 0, VI.width, 1.0f, -1.0f);
+	GX_LoadProjectionMtx(GXprojection, GX_ORTHOGRAPHIC);
+	GX_LoadPosMtxImm(OGL.GXmodelViewIdent,GX_PNMTX0);
+	GX_SetViewport((f32) OGL.GXorigX,(f32) OGL.GXorigY,(f32) OGL.GXwidth,(f32) OGL.GXheight, 0.0f, 1.0f);
+
+	rdpTriTex = tex && combiner.usesT0 && cache.current[0]->GXtexture != NULL;
+	rdpTriRun = true;
+	if (rdpTriTex)
+	{
+		GX_InitTexObj(&cache.current[0]->GXtex, cache.current[0]->GXtexture, (u16) cache.current[0]->realWidth,
+			(u16) cache.current[0]->realHeight, cache.current[0]->GXtexfmt,
+			(cache.current[0]->clampS) ? GX_CLAMP : GX_REPEAT,
+			(cache.current[0]->clampT) ? GX_CLAMP : GX_REPEAT, GX_FALSE);
+		GX_InitTexObjLOD(&cache.current[0]->GXtex, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_TRUE, GX_TRUE, GX_ANISO_1);
+		GX_LoadTexObj(&cache.current[0]->GXtex, GX_TEXMAP0);
+	}
+
+	if ((gDP.otherMode.depthSource == G_ZS_PRIM)||OGL.GXuseAlphaCompare)
+	{ GX_SetZCompLoc(GX_FALSE); cache.GXZTexPrimCnt++; }
+	else
+	{ GX_SetZCompLoc(GX_TRUE); cache.GXnoZTexPrimCnt++; }
+
+	GX_ClearVtxDesc();
+	GX_SetVtxDesc(GX_VA_PTNMTXIDX, GX_PNMTX0);
+	GX_SetVtxDesc(GX_VA_TEX0MTXIDX, GX_TEXMTX0);
+	GX_SetVtxDesc(GX_VA_TEX1MTXIDX, GX_TEXMTX0);
+	GX_SetVtxDesc(GX_VA_TEX2MTXIDX, GX_TEXMTX0);
+	GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_TEX1, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_TEX2, GX_DIRECT);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX1, GX_TEX_ST, GX_F32, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX2, GX_TEX_ST, GX_F32, 0);
+#ifdef FF7_DIAG
+	{ static unsigned int nd; if (nd++ < 6) ff7_diag_printf("TRIDRAW scissor=%.0f,%.0f-%.0f,%.0f gx=%.0f,%.0f %.0fx%.0f usesT0=%d tex=%p vcol=%d alpha=%d blend: mode=%08x mux=%08x tile fmt=%d siz=%d line=%d tmem=%d texW=%d texH=%d gxfmt=%d img=%08x tex0=%08x", gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, (double)OGL.GXorigX, (double)OGL.GXorigY, (double)OGL.GXwidth, (double)OGL.GXheight, (int)combiner.usesT0, cache.current[0]->GXtexture, (int)combiner.vertex.color, (int)combiner.vertex.alpha, (unsigned)gDP.otherMode.h, (unsigned)gDP.combine.mux, (int)gSP.textureTile[0]->format, (int)gSP.textureTile[0]->size, (int)gSP.textureTile[0]->line, (int)gSP.textureTile[0]->tmem, (int)cache.current[0]->realWidth, (int)cache.current[0]->realHeight, (int)cache.current[0]->GXtexfmt, (unsigned)gDP.textureImage.address, cache.current[0]->GXtexture ? *(unsigned*)cache.current[0]->GXtexture : 0); ff7_diag_printf("TRIDRAW2 usesT1=%d t1=%dx%d fmt=%d tile1: fmt=%d siz=%d line=%d", (int)combiner.usesT1, (int)cache.current[1]->realWidth, (int)cache.current[1]->realHeight, (int)cache.current[1]->GXtexfmt, (int)gSP.textureTile[1]->format, (int)gSP.textureTile[1]->size, (int)gSP.textureTile[1]->line); }
+#endif
+}
+
+void OGL_RDPTriEmit( const f32 *x, const f32 *y, const f32 *z, const f32 (*col)[4], const f32 *s, const f32 *t )
+{
+	f32 s0[3] = {0,0,0}, t0[3] = {0,0,0};
+	if (rdpTriTex)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			s0[i] = (s[i] * cache.current[0]->shiftScaleS - gSP.textureTile[0]->fuls + cache.current[0]->offsetS) * cache.current[0]->scaleS;
+			t0[i] = (t[i] * cache.current[0]->shiftScaleT - gSP.textureTile[0]->fult + cache.current[0]->offsetT) * cache.current[0]->scaleT;
+		}
+	}
+	GX_Begin(GX_TRIANGLES, GX_VTXFMT0, 3);
+	for (int i = 0; i < 3; i++)
+	{
+		struct { f32 r, g, b, a; } c = { col[i][0], col[i][1], col[i][2], col[i][3] };
+		SetConstant( c, combiner.vertex.color, combiner.vertex.alpha );
+		GX_Position3f32( x[i], y[i], z[i] );
+		GX_Color4u8( GXcastf32u8(c.r), GXcastf32u8(c.g), GXcastf32u8(c.b), GXcastf32u8(c.a) );
+		GX_TexCoord2f32( s0[i], t0[i] );
+		GX_TexCoord2f32( s0[i], t0[i] );
+		GX_TexCoord2f32( 0.0f, 0.0f );
+	}
+	GX_End();
+}
+
+void OGL_RDPTriRunEnd()
+{
+	if (!rdpTriRun) return;
+	rdpTriRun = false;
+	OGL.GXrenderTexRect = false;
+	GX_SetFog(OGL.GXfogType, OGL.GXfogStartZ, OGL.GXfogEndZ, -1.0f, 1.0f, OGL.GXfogColor);
+	OGL.GXupdateMtx = true;
+	gDP.changed |= CHANGED_SCISSOR;
+	OGL_UpdateCullFace();
+	OGL_UpdateViewport();
+}
+#endif
+
 void OGL_ClearDepthBuffer()
 {
 #ifndef __GX__
@@ -2228,8 +2331,14 @@ void OGL_ApplyPendingClears()
 		OGL_GXclearEFB();
 }
 
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
 void OGL_GXclearEFB()
 {
+#ifdef FF7_DIAG
+	{ static unsigned int nc; if (nc++ < 30) ff7_diag_printf("CLEAR efb color=%d depth=%d rgba=%02x%02x%02x%02x frames=%u cimg=%08x zimg=%08x", (int)OGL.GXclearColorBuffer, (int)OGL.GXclearDepthBuffer, OGL.GXclearColor.r, OGL.GXclearColor.g, OGL.GXclearColor.b, OGL.GXclearColor.a, RDP_lleFrames, (unsigned)gDP.colorImage.address, (unsigned)gDP.depthImageAddress); }
+#endif
 	//Note: EFB is RGB8, so no need to clear alpha
 	if(OGL.GXclearColorBuffer)	GX_SetColorUpdate(GX_ENABLE);
 	else						GX_SetColorUpdate(GX_DISABLE);

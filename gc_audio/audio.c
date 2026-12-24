@@ -52,7 +52,11 @@
 #include "Audio_#1.1.h"
 #include "../main/timers.h"
 #include "../main/wii64config.h"
+#include "../main/ff7_diag.h"
 
+#ifdef FF7_DIAG
+extern unsigned ff7_pad_polls;
+#endif
 AUDIO_INFO AudioInfo;
 extern float VILimit;
 #define DEFAULT_FREQUENCY 33600
@@ -121,6 +125,18 @@ EXPORT void CALL AiLenChanged(void)
 			usleep(100);
 #endif
 		uint32_t level = IRQ_Disable();
+#ifdef FF7_DIAG
+		{
+			static unsigned n, nz_calls; static unsigned long long bytes;
+			const short *p = (const short*)(AudioInfo.RDRAM + (*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF));
+			int len = *AudioInfo.AI_LEN_REG, i, peak = 0, nz = 0, clip = 0; long long dsum = 0, asum = 0;
+			for (i = 0; i < len/2; i++) { int v = p[i]; if (v < 0) v = -v; if (v) nz++; if (v > peak) peak = v; if (v >= 32767) clip++; asum += v; if (i >= 2) { int d = p[i] - p[i-2]; dsum += d < 0 ? -d : d; } }
+			n++; bytes += len; if (nz) nz_calls++;
+			if (n <= 5 || (n % 50) == 0 || peak > 0)
+				ff7_diag_printf("AUDIO #%u addr=%08x len=%d dacrate=%u pads=%u freq=%u peak=%d clip=%d meanabs=%d meandiff=%d nz=%d nzcalls=%u totbytes=%llu buffered=%d",
+					n, (unsigned)*AudioInfo.AI_DRAM_ADDR_REG, len, (unsigned)*AudioInfo.AI_DACRATE_REG, ff7_pad_polls, freq, peak, clip, (int)(asum / (len/2 ? len/2 : 1)), (int)(dsum / (len/2 ? len/2 : 1)), nz, nz_calls, bytes, buffered);
+		}
+#endif
 		
 		unsigned char *stream = AudioInfo.RDRAM + (*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF);
 		int length = *AudioInfo.AI_LEN_REG;

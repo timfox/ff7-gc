@@ -26,6 +26,7 @@
 
 
 /* INCLUDES */
+#include "ff7_diag.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -614,7 +615,7 @@ static void rsp_info_init(void){
 	initiateRSP(rsp_info,(DWORD*)&cycle_count);
 }
 
-void stop_it() { r4300.stop = 1; }
+void stop_it() { FF7_DIAG_CALL(ff7_diag_unimpl("stop_it()", (unsigned long)__builtin_return_address(0), 0)); r4300.stop = 1; }
 
 #ifdef HW_RVL
 void ShutdownWii() {

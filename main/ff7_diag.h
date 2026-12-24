@@ -22,6 +22,9 @@ void ff7_diag_vi_write(unsigned int reg_off, unsigned long val);
 void ff7_diag_sp_status(unsigned long w);
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt);
 void ff7_diag_rsp_dispatch(int mode);
+void ff7_diag_rsp_dmem_strings(const unsigned char *d);
+void ff7_diag_rsp_trace(unsigned int kick, unsigned int i, unsigned int pc, unsigned int op, unsigned int rt);
+void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsigned int vskip, unsigned int status);
 void ff7_diag_rsp_ucode(unsigned long uc_start, unsigned long uc_dstart, unsigned long uc_dsize,
                         int is_task, const void* dmem, const void* imem, int known);
 void ff7_diag_dp(unsigned long start, unsigned long end);
@@ -34,8 +37,24 @@ void ff7_diag_exception(unsigned long cause, unsigned long pc);
 }
 #endif
 #define FF7_DIAG_CALL(x) x
+/* Guest-timebase profiling (Dolphin's timebase follows emulated Gekko cycles). Buckets: */
+enum { FF7P_RSP, FF7P_RDPLIST, FF7P_TRI, FF7P_TRIDRAW, FF7P_FRAME, FF7P_N };
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern unsigned long long ff7_prof[FF7P_N];
+extern unsigned int ff7_prof_cnt[FF7P_N];
+static inline unsigned int ff7_tb(void) { unsigned int t; __asm__ volatile("mftb %0" : "=r"(t)); return t; }
+#define FF7_PROF_BEGIN(v) unsigned int v = ff7_tb()
+#define FF7_PROF_END(b, v) do { ff7_prof[b] += (unsigned int)(ff7_tb() - (v)); ff7_prof_cnt[b]++; } while (0)
+void ff7_prof_report(void);
+#ifdef __cplusplus
+}
+#endif
 #else
 #define FF7_DIAG_CALL(x) ((void)0)
+#define FF7_PROF_BEGIN(v) ((void)0)
+#define FF7_PROF_END(b, v) ((void)0)
 #endif
 
 #endif

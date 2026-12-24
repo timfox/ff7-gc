@@ -2,6 +2,34 @@
 ifdef FF7_DIAG
 CXXFLAGS += -DFF7_DIAG
 CFLAGS += -DFF7_DIAG
+LDFLAGS += -Wl,--wrap=exit -Wl,--wrap=_exit -Wl,--wrap=abort -Wl,--wrap=SYS_ResetSystem -Wl,--wrap=__assert_func
+endif
+
+ifdef FF7_RSPHIST
+CXXFLAGS += -DFF7_RSPHIST
+CFLAGS += -DFF7_RSPHIST
+endif
+
+ifndef FF7_NOTRI
+ifndef FF7_TRIVERIFY
+CXXFLAGS += -DFF7_TRI
+CFLAGS += -DFF7_TRI
+endif
+endif
+ifdef FF7_TRIVERIFY
+CXXFLAGS += -DFF7_TRIVERIFY
+CFLAGS += -DFF7_TRIVERIFY
+endif
+
+ifndef FF7_NOVTX
+ifndef FF7_VTXVERIFY
+CXXFLAGS += -DFF7_VTX
+CFLAGS += -DFF7_VTX
+endif
+endif
+ifdef FF7_VTXVERIFY
+CXXFLAGS += -DFF7_VTXVERIFY
+CFLAGS += -DFF7_VTXVERIFY
 endif
 # FF7_TEST_AUTORETURN=1: test-only build that returns to the menu 20 s after a ROM starts (no pad needed)
 ifdef FF7_TEST_AUTOSTOP
@@ -126,6 +154,7 @@ OBJ_RSPHLE	=rsp_hle/alist.o \
 		rsp_hle/audio.o \
 		rsp_hle/cicx105.o \
 		rsp_hle/hle.o \
+		rsp_hle/cxd4_core.o \
 		rsp_hle/hvqm.o \
 		rsp_hle/jpeg.o \
 		rsp_hle/memory.o \

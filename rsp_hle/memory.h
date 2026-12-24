@@ -64,6 +64,7 @@ static inline unsigned int align(unsigned int x, unsigned amount)
     return (x + amount) & ~amount;
 }
 
+void ff7_u32_bad(unsigned address);
 static inline uint8_t* u8(const unsigned char* buffer, unsigned address)
 {
     return (uint8_t*)(buffer + (address ^ S8));
@@ -77,6 +78,7 @@ static inline uint16_t* u16(const unsigned char* buffer, unsigned address)
 
 static inline uint32_t* u32(const unsigned char* buffer, unsigned address)
 {
+    if (address & 3) ff7_u32_bad(address);
     assert((address & 3) == 0);
     return (uint32_t*)(buffer + address);
 }

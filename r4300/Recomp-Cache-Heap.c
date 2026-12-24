@@ -1,3 +1,4 @@
+#include "../main/ff7_diag.h"
 /**
  * Wii64 - Recomp-Cache-Heap.c
  * Copyright (C) 2009, 2010 Mike Slegeir
@@ -350,7 +351,9 @@ void RecompCache_Link(PowerPC_func* src_func, PowerPC_instr* src_instr,
 void RecompCache_Init(void){
 	if(!cache){
 		cache = memalign(32,sizeof(heap_cntrl));
-		__lwp_heap_init(cache, memalign(32,RECOMP_CACHE_SIZE),
+		void* ff7_cb = memalign(32,RECOMP_CACHE_SIZE);
+		FF7_DIAG_CALL(ff7_diag_printf("[rc] cache=%p buf=%p size=%x", cache, ff7_cb, RECOMP_CACHE_SIZE));
+		__lwp_heap_init(cache, ff7_cb,
 		                RECOMP_CACHE_SIZE, 32);
 #ifdef SHOW_DEBUG
 		DEBUG_registerHeap(cache, "RC");
@@ -358,6 +361,7 @@ void RecompCache_Init(void){
 	}
 	if(!meta_cache){
 		meta_cache = memalign(32,sizeof(heap_cntrl));
+		FF7_DIAG_CALL(ff7_diag_printf("[rc] meta=%p lo=%p", meta_cache, (void*)RECOMPMETA_LO));
 		__lwp_heap_init(meta_cache, (void*)RECOMPMETA_LO,
 		                RECOMPMETA_SIZE, 32);
 #ifdef SHOW_DEBUG
@@ -366,8 +370,10 @@ void RecompCache_Init(void){
 	}
 	if (!node_heap) {
         node_heap = memalign(32, sizeof(heap_cntrl));
+        void* ff7_nb = memalign(32, NODE_HEAP_SIZE);
+        FF7_DIAG_CALL(ff7_diag_printf("[rc] node buf=%p", ff7_nb));
         __lwp_heap_init(node_heap,
-                        memalign(32, NODE_HEAP_SIZE),
+                        ff7_nb,
                         NODE_HEAP_SIZE,
                         32);
 #ifdef SHOW_DEBUG
@@ -375,12 +381,15 @@ void RecompCache_Init(void){
 #endif
     }
 
+    FF7_DIAG_CALL(ff7_diag_printf("[rc] node_heap=%p", node_heap));
     if (!cacheHeap) {
+        FF7_DIAG_CALL(ff7_diag_printf("[rc] alloc cacheHeap"));
         cacheHeap = __lwp_heap_allocate(node_heap,
                                         MAX_HEAP_ENTRIES * sizeof(void*));
         maxHeapSize = MAX_HEAP_ENTRIES;
     }
 
+	FF7_DIAG_CALL(ff7_diag_printf("[rc] cacheHeap=%p", cacheHeap));
 	heapify();
 	while (heapSize) {
 		CacheMetaNode* n = heapPop();

@@ -58,6 +58,7 @@ struct hle_t
     void* user_defined;
 
     int hle_gfx;
+    int hle_force_detect; /* 1 = legacy OSTask ucode detection instead of always running cxd4 */
     int hle_aud;
 
     /* alist.c */

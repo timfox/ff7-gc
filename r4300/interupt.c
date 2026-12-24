@@ -29,6 +29,7 @@
  *
 **/
 
+extern void rsp_resume_if_yielded(void);
 #include "../main/ff7_diag.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -285,7 +286,7 @@ void check_interupt()
   interupt_queue *event;
 
   if (MI_register.mi_intr_reg & MI_register.mi_intr_mask_reg) {
-    Cause = (Cause | 0x400) & 0xFFFFFF83;
+    Cause |= 0x400;
   }
   else {
     Cause &= ~0x400;
@@ -316,7 +317,7 @@ void check_interupt()
 int chk_status(int chk) {
   if(chk) {
     if (MI_register.mi_intr_reg & MI_register.mi_intr_mask_reg) {
-      Cause = (Cause | 0x400) & 0xFFFFFF83;
+      Cause |= 0x400;
     }
     else {
       return 0;
@@ -328,6 +329,7 @@ int chk_status(int chk) {
   if (!(Status & Cause & 0xFF00)) {
     return 0;
   }
+  Cause &= 0xFFFFFF83; /* ExcCode=Int only when actually delivered */
   return 1;
 }
 
@@ -353,6 +355,7 @@ void gen_interupt()
     break;
     case VI_INT:
 			FF7_DIAG_CALL(ff7_diag_vi_sample());
+			rsp_resume_if_yielded();
 			// If the DP is still frozen with a completion signal pending, this frame isn't
 			// really done yet. Defer presenting it until do_SP_task/update_DPC unfreezes
 			// and fires it for us, instead of showing a broken framw now.
@@ -386,7 +389,7 @@ void gen_interupt()
       add_interupt_event_count(COMPARE_INT, Compare);
       Count -= count_per_op;
   
-      Cause = (Cause | 0x8000) & 0xFFFFFF83;
+      Cause |= 0x8000;
       if(!chk_status(0)) {
         return;
       }
@@ -394,6 +397,12 @@ void gen_interupt()
   
     case CHECK_INT:
       remove_interupt_event();
+      /* The event may have been queued while interrupts were enabled; the guest can have
+         disabled them (mtc0 Status) before it was delivered. Re-validate (libdragon ISRs
+         run with IE=0 and break if one is delivered anyway). */
+      if(!chk_status(0)) {
+        return;
+      }
     break;
   
     case SI_INT:

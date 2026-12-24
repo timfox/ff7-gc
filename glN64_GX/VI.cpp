@@ -1,3 +1,8 @@
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+#include <ogc/system.h>
+#include <malloc.h>
 /**
  * glN64_GX - VI.cpp
  * Copyright (C) 2003 Orkin
@@ -26,6 +31,7 @@
 #include "glN64.h"
 #include "Types.h"
 #include "VI.h"
+#include "RDP.h"
 #include "OpenGL.h"
 #include "N64.h"
 #include "gSP.h"
@@ -139,8 +145,10 @@ void GX_CheckResChange() {
 	}
 }
 
+extern void RDP_LLEFlushTris();
 void VI_UpdateScreen()
 {
+	RDP_LLEFlushTris();
 	if (GBI.current && GBI.current->type == F3DGOLDEN) {
 		F3DGOLDEN_NewFrame();
 	}
@@ -188,7 +196,8 @@ void VI_UpdateScreen()
 	}
 	glFinish();
 #else // !__GX__
-	if (renderCpuFramebuffer || (RSP.DList == 0))
+	// Once the ROM has run low-level RDP frames (SYNC_FULL), the EFB is the truth, not the RDRAM framebuffer
+	if ((renderCpuFramebuffer && RDP_lleFrames == 0) || (RSP.DList == 0))
 	{
 		//Only render N64 framebuffer in RDRAM and not EFB
 		VI_GX_cleanUp();
@@ -458,7 +467,11 @@ void VI_GX_renderCpuFramebuffer()
 #ifdef HW_RVL
 		__lwp_heap_init(GXtexCache, TEXCACHE_LO,GX_TEXTURE_CACHE_SIZE, 32);
 #else //HW_RVL
-		__lwp_heap_init(GXtexCache, memalign(32,GX_TEXTURE_CACHE_SIZE),GX_TEXTURE_CACHE_SIZE, 32);
+		void* ff7_tc = memalign(32,GX_TEXTURE_CACHE_SIZE);
+#ifdef FF7_DIAG
+		ff7_diag_printf("CPUFB texcache memalign(%u)=%p a1free=%u", (unsigned)GX_TEXTURE_CACHE_SIZE, ff7_tc, (unsigned)SYS_GetArena1Size());
+#endif
+		__lwp_heap_init(GXtexCache, ff7_tc,GX_TEXTURE_CACHE_SIZE, 32);
 #endif //!HW_RVL
 #ifdef SHOW_DEBUG
 		DEBUG_registerHeap(GXtexCache, "TEX");

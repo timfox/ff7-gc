@@ -24,6 +24,40 @@ void ff7_diag_printf(const char* fmt, ...)
 	SYS_Report("[FF7] %s\n", buf);
 }
 
+unsigned long long ff7_prof[FF7P_N];
+unsigned int ff7_prof_cnt[FF7P_N];
+void ff7_prof_report(void)
+{
+	static unsigned int last_tb, n; static unsigned long long last[FF7P_N]; static unsigned int lastc[FF7P_N];
+	unsigned int now = ff7_tb(), dt = now - last_tb; int i;
+	if (!last_tb) { last_tb = now; return; }
+	if (dt < 40500000u * 5) return;		/* every ~5 emulated seconds (timebase 40.5 MHz) */
+	ff7_diag_printf("PROF #%u dt=%.2fs rsp=%.1f%%(%u) rdplist=%.1f%%(%u) tri=%.1f%%(%u) tridraw=%.1f%%(%u) frame=%.1f%%(%u)", n++, dt / 40500000.0,
+		100.0*(ff7_prof[0]-last[0])/dt, ff7_prof_cnt[0]-lastc[0], 100.0*(ff7_prof[1]-last[1])/dt, ff7_prof_cnt[1]-lastc[1],
+		100.0*(ff7_prof[2]-last[2])/dt, ff7_prof_cnt[2]-lastc[2], 100.0*(ff7_prof[3]-last[3])/dt, ff7_prof_cnt[3]-lastc[3],
+		100.0*(ff7_prof[4]-last[4])/dt, ff7_prof_cnt[4]-lastc[4]);
+#ifdef FF7_RSPHIST
+	{
+		extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
+		static unsigned int hn; unsigned int tot = 0, v = 0, ls = 0;
+		for (i = 0; i < 64; i++) tot += ff7_rsp_hist[i];
+		v = ff7_rsp_hist[022]; ls = ff7_rsp_hist[062] + ff7_rsp_hist[072];
+		ff7_diag_printf("RSPHIST total=%u cop2=%u lwc2/swc2=%u scalar=%u", tot, v, ls, tot - v - ls);
+		if (hn++ == 2) {
+			char b[190]; int k, o = 0;
+			for (k = 0; k < 64; k++) if (ff7_rsp_vhist[k] > tot / 200) o += snprintf(b + o, sizeof b - o, "v%02o=%u ", k, ff7_rsp_vhist[k]);
+			ff7_diag_printf("VOPS %s", b); o = 0;
+			for (k = 0; k < 32; k++) if (ff7_rsp_lshist[0][k] + ff7_rsp_lshist[1][k] > tot / 200) o += snprintf(b + o, sizeof b - o, "ls%02o=%u/%u ", k, ff7_rsp_lshist[0][k], ff7_rsp_lshist[1][k]);
+			ff7_diag_printf("LSOPS %s", b); o = 0;
+			for (k = 0; k < 64; k++) if (ff7_rsp_hist[k] > tot / 100) o += snprintf(b + o, sizeof b - o, "op%02o=%u ", k, ff7_rsp_hist[k]);
+			ff7_diag_printf("OPS %s", b);
+		}
+	}
+#endif
+	for (i = 0; i < FF7P_N; i++) { last[i] = ff7_prof[i]; lastc[i] = ff7_prof_cnt[i]; }
+	last_tb = now;
+}
+
 static unsigned int hash32(const void* p, unsigned int n)
 {
 	const unsigned char* b = p; unsigned int h = 2166136261u;
@@ -78,15 +112,16 @@ void ff7_diag_vi_write(unsigned int reg_off, unsigned long val)
 void ff7_diag_sp_status(unsigned long w)
 {
 	static unsigned int n;
-	if (ff7_diag_gate(n++, 48, 1024))
-		ff7_diag_printf("SP_STATUS write=%08lx (status=%08lx pc=%08lx)", w,
-			sp_register.sp_status_reg, rsp_register.rsp_pc);
+	if (ff7_diag_gate(n++, 48, 1024) || (w & 3) == 2)
+		ff7_diag_printf("SP_STATUS write=%08lx (status=%08lx pc=%08lx) cpu pc=%08lx ra=%08lx", w,
+			sp_register.sp_status_reg, rsp_register.rsp_pc,
+			(unsigned long)r4300.pc, (unsigned long)r4300.gpr[31]);
 }
 
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt)
 {
-	static unsigned int n;
-	if (ff7_diag_gate(n++, 48, 1024))
+	static unsigned int n, ni;
+	if (ff7_diag_gate(n++, 48, 1024) || ((mem & 0x1000) && ni++ < 300))
 		ff7_diag_printf("SP DMA %s %s%04lx <-> rdram=%06lx len=0x%lx x%lu", to_rsp ? "RDRAM->RSP" : "RSP->RDRAM",
 			(mem & 0x1000) ? "IMEM+" : "DMEM+", mem & 0xFFF, dram, len, cnt);
 }
@@ -107,6 +142,38 @@ void ff7_diag_rsp_ucode(unsigned long uc_start, unsigned long uc_dstart, unsigne
 	ff7_diag_printf("RSP ucode: start=%08lx data=%08lx dsize=%lx is_task=%d DMEM hash=%08x IMEM hash=%08x %s",
 		uc_start, uc_dstart, uc_dsize, is_task, hash32(dmem, 0x1000), hash32(imem, 0x1000),
 		known ? "known" : "UNKNOWN ucode");
+}
+
+void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsigned int vskip, unsigned int status)
+{
+	static unsigned int k;
+	if (ff7_diag_gate(k++, 64, 512))
+		ff7_diag_printf("RSP interp: ran %u instr, stop pc=%03x last_op=%08x vec_skipped=%u SP_STATUS=%08x MI_intr=%x MI_mask=%x",
+			n, pc, op, vskip, status, (unsigned)MI_register.mi_intr_reg, (unsigned)MI_register.mi_intr_mask_reg);
+}
+
+void ff7_diag_rsp_dmem_strings(const unsigned char *d)
+{
+	static int once;
+	char b[96]; int i = 0, j, len;
+	if (once++ > 3) return;
+	while (i < 0x1000) {
+		for (j = i; j < 0x1000 && d[j] >= 32 && d[j] < 127; j++) ;
+		len = j - i;
+		if (len >= 6) {
+			if (len > 90) len = 90;
+			for (int k = 0; k < len; k++) b[k] = d[i + k];
+			b[len] = 0;
+			ff7_diag_printf("RSP DMEM str @%03x: %s", i, b);
+		}
+		i = j + 1;
+	}
+}
+
+void ff7_diag_rsp_trace(unsigned int kick, unsigned int i, unsigned int pc, unsigned int op, unsigned int rt)
+{
+		if (kick == 7 && pc == 0xbc)
+		ff7_diag_printf("RT k%u %03x: %08x rt=%x", kick, pc, op, rt);
 }
 
 void ff7_diag_dp(unsigned long start, unsigned long end)
@@ -183,9 +250,20 @@ void ff7_diag_vi_sample(void)
 	unsigned long* r = (unsigned long*)rdram;
 	unsigned int hi = 0, i;
 	for (i = 0x400000/4; i < 0x800000/4; i += 61) hi |= (r[i] != 0);
-	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx",
+	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx ra=%08lx s0=%08lx",
 		vi, pc, (unsigned long)r4300.last_pc, (unsigned long)r4300.reg_cop0[9],
-		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg);
+		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg, (unsigned long)r4300.gpr[31], (unsigned long)r4300.gpr[29]);
+	if (vi == 181 || vi == 61) {
+		unsigned long o = ((unsigned long)vi_register.vi_origin) & 0x7FFFFF; unsigned long* q = (unsigned long*)rdram + (o >> 2); unsigned int h = 2166136261u, nz = 0, k;
+		for (k = 0; k < 640*240/2; k++) { h ^= q[k]; h *= 16777619u; nz += (q[k] != 0); }
+		ff7_diag_printf("FB origin=%06lx hash=%08x nonzero=%u first: %08lx %08lx %08lx %08lx @+0x4000: %08lx %08lx", o, h, nz, q[0], q[1], q[2], q[3], q[0x1000], q[0x1001]);
+	}
+	if (same == 2) {
+		unsigned long a = (pc & 0x7FFFFC) - 0x30, k;
+		ff7_diag_printf("STUCK Status=%08lx Cause=%08lx EPC=%08lx Compare=%08lx", (unsigned long)r4300.reg_cop0[12], (unsigned long)r4300.reg_cop0[13], (unsigned long)r4300.reg_cop0[14], (unsigned long)r4300.reg_cop0[11]);
+		{ unsigned long e = ((unsigned long)r4300.reg_cop0[14] & 0x7FFFFC) - 0x20; for (k = 0; k < 12; k += 4) { unsigned long* q = (unsigned long*)rdram + ((e + k*4) >> 2); ff7_diag_printf("EPCCODE %06lx: %08lx %08lx %08lx %08lx", e + k*4, q[0], q[1], q[2], q[3]); } }
+		for (k = 0; k < 24; k += 4) { unsigned long* q = (unsigned long*)rdram + ((a + k*4) >> 2); ff7_diag_printf("STUCKCODE %06lx: %08lx %08lx %08lx %08lx", a + k*4, q[0], q[1], q[2], q[3]); }
+	}
 	(void)last_ok;
 }
 void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc)
@@ -197,4 +275,25 @@ void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc
 		ff7_diag_printf("STATUS CU1 cleared pc=%08lx old=%08lx new=%08lx ops[-3..0]=%08lx %08lx %08lx %08lx", pc, old, nw & 0xFFFFFFFF, m[b-3], m[b-2], m[b-1], m[b]);
 	}
 }
+#endif
+
+#ifdef FF7_DIAG
+/* Linked with -Wl,--wrap=exit,--wrap=_exit,--wrap=abort,--wrap=SYS_ResetSystem so a silent guest exit names its caller. */
+extern void __real_exit(int) __attribute__((noreturn));
+extern void __real__exit(int) __attribute__((noreturn));
+extern void __real_abort(void) __attribute__((noreturn));
+extern void __real_SYS_ResetSystem(int, unsigned int, int);
+void __wrap_exit(int c) { ff7_diag_printf("EXIT exit(%d) caller=%p", c, __builtin_return_address(0)); __real_exit(c); }
+void __wrap__exit(int c) { ff7_diag_printf("EXIT _exit(%d) caller=%p", c, __builtin_return_address(0)); __real__exit(c); }
+extern void __real___assert_func(const char*, int, const char*, const char*) __attribute__((noreturn));
+void __wrap___assert_func(const char*f,int l,const char*fn,const char*e){ ff7_diag_printf("ASSERT %s:%d %s: %s caller=%p", f,l,fn?fn:"",e,__builtin_return_address(0)); __real___assert_func(f,l,fn,e); }
+void __wrap_abort(void) { ff7_diag_printf("EXIT abort() caller=%p", __builtin_return_address(0)); __real_abort(); }
+void __wrap_SYS_ResetSystem(int a, unsigned int b, int c) { ff7_diag_printf("EXIT SYS_ResetSystem(%d,%u,%d) caller=%p", a, b, c, __builtin_return_address(0)); __real_SYS_ResetSystem(a, b, c); }
+#endif
+
+#ifdef FF7_DIAG
+__attribute__((noinline)) void ff7_u32_bad(unsigned address) { unsigned long *sp; ff7_diag_printf("u32 misaligned address=%08x caller=%p", address, __builtin_return_address(0));
+	__asm__ volatile("mr %0,1" : "=r"(sp)); for (int i = 0; i < 8 && sp; i++) { unsigned long *b = (unsigned long*)sp[0]; if (!b) break; ff7_diag_printf("  frame%d lr=%08lx", i, b[1]); sp = b; } }
+#else
+void ff7_u32_bad(unsigned address) { (void)address; }
 #endif
