@@ -117,9 +117,27 @@ void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsig
 			n, pc, op, vskip, status, (unsigned)MI_register.mi_intr_reg, (unsigned)MI_register.mi_intr_mask_reg);
 }
 
+void ff7_diag_rsp_dmem_strings(const unsigned char *d)
+{
+	static int once;
+	char b[96]; int i = 0, j, len;
+	if (once++ > 3) return;
+	while (i < 0x1000) {
+		for (j = i; j < 0x1000 && d[j] >= 32 && d[j] < 127; j++) ;
+		len = j - i;
+		if (len >= 6) {
+			if (len > 90) len = 90;
+			for (int k = 0; k < len; k++) b[k] = d[i + k];
+			b[len] = 0;
+			ff7_diag_printf("RSP DMEM str @%03x: %s", i, b);
+		}
+		i = j + 1;
+	}
+}
+
 void ff7_diag_rsp_trace(unsigned int kick, unsigned int i, unsigned int pc, unsigned int op, unsigned int rt)
 {
-	if (kick >= 2 && kick <= 3 && i < 130)
+	if (kick == 9 && i < 130)
 		ff7_diag_printf("RT k%u %03x: %08x rt=%x", kick, pc, op, rt);
 }
 
