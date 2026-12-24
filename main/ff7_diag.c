@@ -117,6 +117,12 @@ void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsig
 			n, pc, op, vskip, status, (unsigned)MI_register.mi_intr_reg, (unsigned)MI_register.mi_intr_mask_reg);
 }
 
+void ff7_diag_rsp_trace(unsigned int kick, unsigned int i, unsigned int pc, unsigned int op, unsigned int rt)
+{
+	if (kick >= 2 && kick <= 3 && i < 130)
+		ff7_diag_printf("RT k%u %03x: %08x rt=%x", kick, pc, op, rt);
+}
+
 void ff7_diag_dp(unsigned long start, unsigned long end)
 {
 	static unsigned int n;
@@ -191,9 +197,9 @@ void ff7_diag_vi_sample(void)
 	unsigned long* r = (unsigned long*)rdram;
 	unsigned int hi = 0, i;
 	for (i = 0x400000/4; i < 0x800000/4; i += 61) hi |= (r[i] != 0);
-	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx",
+	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx ra=%08lx s0=%08lx",
 		vi, pc, (unsigned long)r4300.last_pc, (unsigned long)r4300.reg_cop0[9],
-		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg);
+		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg, (unsigned long)r4300.gpr[31], (unsigned long)r4300.gpr[29]);
 	(void)last_ok;
 }
 void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc)

@@ -621,6 +621,7 @@ static void update_MI_intr_mask_reg()
 	if (MI_register.w_mi_intr_mask_reg & 0x800) MI_register.mi_intr_mask_reg |= 0x20; // set DP mask
 }
 
+extern int rsp_interp_ran;
 void do_SP_task()
 {
 	int save_pc = rsp_register.rsp_pc & ~0xFFF;
@@ -750,6 +751,16 @@ void do_SP_task()
 
 	sp_register.sp_task_pending = 0;
 	interrupt_unsafe_state &= ~INTR_UNSAFE_RSP;
+
+	if (rsp_interp_ran)
+	{
+		/* libdragon rspq ran in the RSP interpreter: SP_STATUS and the SP interrupt are
+		   exactly as the microcode left them (syncpoint = SIG2 + SET_INTR). Skip the legacy
+		   SP_INT event, which would OR in TASKDONE (=SIG2) and drop the interrupt. */
+		rsp_interp_ran = 0;
+		check_interupt();
+		return;
+	}
 
 	if ((sp_register.sp_status_reg & 0x3) == 0)
 	{

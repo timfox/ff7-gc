@@ -8,12 +8,14 @@
 #include "hle_internal.h"
 #include "hle_external.h"
 #include "rsp_interp.h"
+#include "../main/ff7_diag.h"
 
 #define SPS_HALT 0x1
 #define SPS_BROKE 0x2
 #define SPS_INTR_ON_BREAK 0x40
 
 unsigned int rsp_interp_vec_skipped;
+int rsp_interp_ran;
 unsigned int rsp_interp_last_instr;
 unsigned int rsp_interp_last_pc;
 
@@ -150,8 +152,9 @@ static void do_break(struct rsp_t *s)
 
 unsigned int rsp_interp_run(struct hle_t *h, unsigned int max_instr)
 {
+    static unsigned int kick_ctr; unsigned int kicknum = kick_ctr++;
     static struct rsp_t s;           /* regs persist across kicks, as on hardware */
-    s.h = h; s.halted = 0;
+    s.h = h; s.halted = 0; rsp_interp_ran = 1;
     s.pc = *h->sp_pc & 0xffc;
     s.r[0] = 0;
     unsigned int n = 0;
@@ -235,6 +238,7 @@ unsigned int rsp_interp_run(struct hle_t *h, unsigned int max_instr)
         default: break;
         }
         R[0] = 0;
+        FF7_DIAG_CALL(ff7_diag_rsp_trace(kicknum, n, pc, op, R[rt]));
         n++;
         /* advance: s.pc -> npc -> (branch ? btarget : npc+4) */
         (void)nn; (void)target; (void)wr32;
