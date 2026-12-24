@@ -33,6 +33,7 @@
 #include "hle_internal.h"
 #include "memory.h"
 #include "ucodes.h"
+#include "rsp_interp.h"
 
 #define min(a,b) (((a) < (b)) ? (a) : (b))
 
@@ -107,6 +108,7 @@ void hle_init(struct hle_t* hle,
 }
 
 static void unknown_ucode(struct hle_t* hle);
+static void run_interp(struct hle_t* hle);
 static void unknown_task(struct hle_t* hle);
 static bool is_task(struct hle_t* hle);
 
@@ -214,10 +216,20 @@ static void task_done(struct hle_t* hle)
 	rsp_break(hle, SP_STATUS_TASKDONE);
 }
 
+static void run_interp(struct hle_t* hle)
+{
+    /* reference path: run the real microcode (libdragon rspq) in a plain interpreter */
+    unsigned int n = rsp_interp_run(hle, 4000000);
+    FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, rsp_interp_last_instr, rsp_interp_vec_skipped, *hle->sp_status));
+    if (*hle->sp_status & SP_STATUS_INTR_ON_BREAK) HleCheckInterrupts(hle->user_defined);
+}
+
 static void unknown_ucode(struct hle_t* hle)
 {
     /* Forward task to RSP Fallback.
      * If task is not forwarded, use the regular "unknown ucode" path */
+    run_interp(hle);
+    return;
     if (HleForwardTask(hle->user_defined) != 0) {
 
         uint32_t uc_start = *dmem_u32(hle, TASK_UCODE);
@@ -230,6 +242,8 @@ static void unknown_ucode(struct hle_t* hle)
 
 static void unknown_task(struct hle_t* hle)
 {
+    run_interp(hle);
+    return;
     /* Forward task to RSP Fallback.
      * If task is not forwarded, use the regular "unknown task" path */
     if (HleForwardTask(hle->user_defined) != 0) {

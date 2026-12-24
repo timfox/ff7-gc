@@ -22,6 +22,7 @@ void ff7_diag_vi_write(unsigned int reg_off, unsigned long val);
 void ff7_diag_sp_status(unsigned long w);
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt);
 void ff7_diag_rsp_dispatch(int mode);
+void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsigned int vskip, unsigned int status);
 void ff7_diag_rsp_ucode(unsigned long uc_start, unsigned long uc_dstart, unsigned long uc_dsize,
                         int is_task, const void* dmem, const void* imem, int known);
 void ff7_diag_dp(unsigned long start, unsigned long end);

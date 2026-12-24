@@ -117,6 +117,7 @@ OBJ_RSPHLE	=rsp_hle/alist.o \
 		rsp_hle/audio.o \
 		rsp_hle/cicx105.o \
 		rsp_hle/hle.o \
+		rsp_hle/rsp_interp.o \
 		rsp_hle/hvqm.o \
 		rsp_hle/jpeg.o \
 		rsp_hle/memory.o \
