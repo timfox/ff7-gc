@@ -19,6 +19,8 @@
 **/
 
 #include <unistd.h>
+#include <string.h>
+#include <stdlib.h>
 #include "MenuContext.h"
 #include "LoadRomFrame.h"
 #include "../libgui/Button.h"
@@ -31,10 +33,12 @@ extern "C" {
 #include "../fileBrowser/fileBrowser.h"
 #include "../fileBrowser/fileBrowser-libfat.h"
 #include "../fileBrowser/fileBrowser-DVD.h"
+#include "../fileBrowser/gc_dvd.h"
 extern void LoadingBar_showBar(float percent, const char* string);
 extern void control_info_init(void);
 }
 extern int loadROM(fileBrowser_file* rom);
+extern void handleConfigPair(char* kv);
 
 void Func_LoadFromSD();
 void Func_LoadFromDVD();
@@ -133,6 +137,45 @@ LoadRomFrame::LoadRomFrame()
         }
 		Autoboot::setPath(NULL);
     }
+#endif
+#ifndef HW_RVL
+	// DVD autoboot for test discs: a GameCube-FST disc whose ID starts with "FF7T"
+	// and carries "autoboot.cfg" (ROM=<file>, plus normal settings.cfg keys) skips the
+	// menus. Any other disc (retail/ISO9660/none) keeps the normal menu flow.
+	if (!memcmp((void*)0x80000000, "FF7T", 4))
+	{
+		static char cfg[1024];
+		char romname[FILE_BROWSER_MAX_PATH_LEN] = "";
+		if (!init_dvd() && fileBrowser_DVD_fstReadText("autoboot.cfg", cfg, sizeof(cfg)) > 0)
+		{
+			for (char* line = strtok(cfg, "\r\n"); line; line = strtok(NULL, "\r\n"))
+			{
+				if (line[0] == '#') continue;
+				if (!strncmp(line, "ROM=", 4)) { strncpy(romname, line+4, sizeof(romname)-1); continue; }
+				handleConfigPair(line);
+			}
+			fileBrowser_file* autoBoot = (fileBrowser_file*)calloc(1, sizeof(fileBrowser_file));
+			if (romname[0] && !fileBrowser_DVD_fstFind(romname, autoBoot))
+			{
+				romFile_topLevel = &topLevel_DVD;
+				romFile_readDir  = fileBrowser_DVD_readDir;
+				romFile_readFile = fileBrowser_DVD_readFile;
+				romFile_seekFile = fileBrowser_DVD_seekFile;
+				romFile_init     = fileBrowser_DVD_init;
+				romFile_deinit   = fileBrowser_DVD_deinit;
+				int ret = loadROM(autoBoot);
+				if (!ret)
+				{
+					Func_SetPlayGame();
+					pMenuContext->setActiveFrame(MenuContext::FRAME_MAIN);
+					control_info_init();
+					Func_PlayGame();
+				}
+				else
+					menu::MessageBox::getInstance().setMessage("Autoboot failed");
+			}
+		}
+	}
 #endif
 	for (int i = 0; i < NUM_FRAME_BUTTONS; i++)
 		FRAME_BUTTONS[i].button = new menu::Button(FRAME_BUTTONS[i].buttonStyle, &FRAME_BUTTONS[i].buttonString, 

@@ -139,6 +139,7 @@ static struct {
   { "Audio", &audioEnabled, AUDIO_DISABLE, AUDIO_ENABLE },
   { "FPS", &showFPSonScreen, FPS_HIDE, FPS_SHOW },
 //  { "Debug", &printToScreen, DEBUG_HIDE, DEBUG_SHOW },
+  { "CpuFB", &renderCpuFramebuffer, CPUFRAMEBUFFER_DISABLE, CPUFRAMEBUFFER_ENABLE },
   { "FBTex", &glN64_useFrameBufferTextures, GLN64_FBTEX_DISABLE, GLN64_FBTEX_ENABLE },
   { "NativeOutput", &nativeOutput, NATIVEOUT_DISABLE, NATIVEOUT_ENABLE },
   { "2xSaI", &glN64_use2xSaiTextures, GLN64_2XSAI_DISABLE, GLN64_2XSAI_ENABLE },

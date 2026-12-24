@@ -22,6 +22,7 @@
 
 
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #include <malloc.h>
 #include <ogc/dvd.h>
@@ -43,6 +44,91 @@ fileBrowser_file topLevel_DVD =
 	  0,         // size
 	  FILE_BROWSER_ATTR_DIR
 	};
+
+
+/* ---- GameCube-native disc (FST) support ----
+ * Retail-style GC discs carry no ISO9660 volume; files live in the disc's
+ * File System Table. This lets test discs (and homebrew discs built with
+ * a plain GC FST) be browsed and autobooted. ISO9660 discs are untouched. */
+static unsigned char* dvd_fst = NULL;
+static unsigned int   dvd_fst_count = 0;
+
+static int dvd_is_iso9660(void){
+	unsigned char* b = memalign(32, 2048);
+	int ok = 0;
+	if(b){
+		if(DVD_Read(b, 16*2048, 32) > 0 && !memcmp(b+1, "CD001", 5)) ok = 1;
+		free(b);
+	}
+	return ok;
+}
+
+int fileBrowser_DVD_fstLoad(void){
+	if(dvd_fst) return dvd_fst_count;
+	unsigned int* hdr = memalign(32, 0x440);
+	if(!hdr) return 0;
+	if(DVD_Read(hdr, 0, 0x440) < 0){ free(hdr); return 0; }
+	unsigned int fst_off = hdr[0x424/4], fst_size = hdr[0x428/4];
+	free(hdr);
+	if(!fst_off || fst_size < 12 || fst_size > 0x100000) return 0;
+	unsigned char* f = memalign(32, (fst_size + 31) & ~31);
+	if(!f) return 0;
+	if(DVD_Read(f, fst_off, (fst_size + 31) & ~31) < 0){ free(f); return 0; }
+	unsigned int n = ((unsigned int*)f)[2];
+	if(n < 1 || n*12 > fst_size){ free(f); return 0; }
+	dvd_fst = f;
+	dvd_fst_count = n;
+	return n;
+}
+
+/* Find a root-level or nested file by (case-insensitive) name. */
+int fileBrowser_DVD_fstFind(const char* name, fileBrowser_file* out){
+	unsigned int i, n = fileBrowser_DVD_fstLoad();
+	const char* names = (const char*)dvd_fst + n*12;
+	for(i = 1; i < n; i++){
+		unsigned int* e = (unsigned int*)(dvd_fst + i*12);
+		if(e[0] >> 24) continue; // directory
+		if(!strcasecmp(names + (e[0] & 0xFFFFFF), name)){
+			memset(out, 0, sizeof(*out));
+			strncpy(out->name, name, sizeof(out->name)-1);
+			out->discoffset = e[1];
+			out->size = e[2];
+			return 0;
+		}
+	}
+	return -1;
+}
+
+/* Read a small file (<= max-1 bytes) into buf, NUL terminated. Returns length or -1. */
+int fileBrowser_DVD_fstReadText(const char* name, char* buf, unsigned int max){
+	fileBrowser_file f;
+	if(fileBrowser_DVD_fstFind(name, &f)) return -1;
+	unsigned int len = f.size < max-1 ? f.size : max-1;
+	if(DVD_Read(buf, f.discoffset, len) < 0) return -1;
+	buf[len] = 0;
+	return len;
+}
+
+static int fileBrowser_DVD_readFstDir(fileBrowser_file** dir){
+	unsigned int i, k = 0, n = fileBrowser_DVD_fstLoad();
+	if(!n) return FILE_BROWSER_ERROR;
+	const char* names = (const char*)dvd_fst + n*12;
+	*dir = malloc(n * sizeof(fileBrowser_file));
+	for(i = 1; i < n; i++){
+		unsigned int* e = (unsigned int*)(dvd_fst + i*12);
+		const char* nm = names + (e[0] & 0xFFFFFF);
+		unsigned int l = strlen(nm);
+		if(e[0] >> 24) continue;
+		if(l < 4 || (strcasecmp(nm+l-4, ".z64") && strcasecmp(nm+l-4, ".v64") &&
+		             strcasecmp(nm+l-4, ".n64"))) continue;
+		memset(&(*dir)[k], 0, sizeof(fileBrowser_file));
+		strncpy((*dir)[k].name, nm, FILE_BROWSER_MAX_PATH_LEN-1);
+		(*dir)[k].discoffset = e[1];
+		(*dir)[k].size = e[2];
+		k++;
+	}
+	return k ? (int)k : FILE_BROWSER_ERROR;
+}
 
 static int num_entries = 0;
 int fileBrowser_DVD_readDir(fileBrowser_file* ffile, fileBrowser_file** dir, int recursive, int n64only){	
@@ -98,6 +184,9 @@ int fileBrowser_DVD_readDir(fileBrowser_file* ffile, fileBrowser_file** dir, int
 		(*dir)[1].attr	 = 0;
 		return num_entries;
 	}
+
+	if(!dvd_is_iso9660())
+		return fileBrowser_DVD_readFstDir(dir);
 
 	file_entry *DVDToc = NULL;
 
