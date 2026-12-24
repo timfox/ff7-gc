@@ -563,8 +563,27 @@ void free_memory()
 {
 }
 
+/* MI repeat (init) mode: next RDRAM store repeats its 8 bytes over init_length+1 bytes */
+static int mi_repeat_len = 0;
+
+static void mi_repeat_store(void)
+{
+	if (mi_repeat_len) {
+		unsigned int off = address & MEMMASK, i, n = mi_repeat_len;
+		mi_repeat_len = 0;
+		MI_register.mi_init_mode_reg &= ~0x80;
+		off &= ~7u;
+		for (i = 8; i < n && off + i < (unsigned)(MEMMASK + 1); i++)
+			rdramb[off + i] = rdramb[off + (i & 7)];
+	}
+}
+
 static void update_MI_init_mode_reg()
 {
+	if ((MI_register.w_mi_init_mode_reg & 0x100) && !(MI_register.w_mi_init_mode_reg & 0x80))
+		mi_repeat_len = (MI_register.w_mi_init_mode_reg & 0x7F) + 1;
+	else if (MI_register.w_mi_init_mode_reg & 0x80)
+		mi_repeat_len = 0;
 	MI_register.mi_init_mode_reg &= ~0x7F; // init_length
 	MI_register.mi_init_mode_reg |= MI_register.w_mi_init_mode_reg & 0x7F;
 	if (MI_register.w_mi_init_mode_reg & 0x80) // clear init_mode
@@ -1070,6 +1089,7 @@ void write_rdramd()
 {
    *((unsigned long *)(rdramb + (address & MEMMASK))) = dword >> 32;
    *((unsigned long *)(rdramb + (address & MEMMASK) + 4 )) = dword & 0xFFFFFFFF;
+   mi_repeat_store();
 }
 
 void write_rdramFB()
