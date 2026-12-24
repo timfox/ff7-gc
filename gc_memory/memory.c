@@ -1586,6 +1586,26 @@ void read_dpd()
 	dword = ((unsigned long long int)(*readdp[*address_low])<<32) | *readdp[*address_low+4];
 }
 
+/* DP interrupt only on a real RDP SYNC_FULL (opcode 0x29) in the list; an empty or
+ * sync-less list (libdragon rdpq init) must not raise it. Walks RDRAM lists only. */
+static int dp_list_has_sync_full(unsigned long start, unsigned long end)
+{
+	static const unsigned char len[64] = {
+		8,8,8,8,8,8,8,8, 32,32+16,32+64,32+64+16,32+16,32+16+64,32+64,32+64+16,
+		8,8,8,8,8,8,8,8, 8,8,8,8,8,8,8,8,
+		8,8,8,8,8,8,8,8, 8,8,8,8,8,8,8,8,
+		8,8,8,8,8,8,8,8, 8,8,8,8,8,8,8,8 };
+	unsigned long a = start & 0xFFFFF8, e = end & 0xFFFFF8;
+	if (a >= e || e > sizeof(rdram)) return 0;
+	while (a < e && a + 8 <= sizeof(rdram))
+	{
+		unsigned op = rdramb[a] & 0x3f;
+		if (op == 0x29) return 1;
+		a += len[op];
+	}
+	return 0;
+}
+
 void write_dp()
 {
 	switch(*address_low)
@@ -1612,8 +1632,11 @@ void write_dp()
 		case 0x4:
 			FF7_DIAG_CALL(ff7_diag_dp(dpc_register.dpc_start, dpc_register.dpc_end));
 			processRDPList();
-			MI_register.mi_intr_reg |= 0x20;
-			check_interupt();
+			if (dp_list_has_sync_full(dpc_register.dpc_start, dpc_register.dpc_end))
+			{
+				MI_register.mi_intr_reg |= 0x20;
+				check_interupt();
+			}
 		break;
 	}
 }
