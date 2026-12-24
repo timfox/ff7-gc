@@ -19,13 +19,19 @@ typedef void (*fvu_fn)(v16, v16);
 static inline i16 fvu_cam(s32 v) { return (v > 32767) ? 0x7FFF : (v < -32768) ? (i16)0x8000 : (i16)v; }
 static inline i16 fvu_cal(s32 v, u32 lo) { return (v > 32767) ? (i16)0xFFFF : (v < -32768) ? (i16)0x0000 : (i16)lo; }
 
+
+/* Split accumulator form: L = ACC[15:0] (u32 0..65535), M = ACC[47:16] as a wrapping 32-bit word.
+ * Adding a 32-bit signed x: L += x&0xFFFF; M += (x>>16) + carry(L). The 48-bit wrap is the 32-bit wrap of M. */
+#define FVU2_LOAD(i)  u32 L = (u32)(u16)VACC_L[i]; u32 M = ((u32)(u16)VACC_H[i] << 16) | (u32)(u16)VACC_M[i]
+#define FVU2_ADD(x)   do { s32 _x = (x); u32 _t = L + ((u32)_x & 0xFFFFu); M += (u32)(_x >> 16) + (_t >> 16); L = _t & 0xFFFFu; } while (0)
+#define FVU2_STORE(i) do { VACC_L[i] = (i16)L; VACC_M[i] = (i16)M; VACC_H[i] = (i16)((s32)M >> 16); } while (0)
+
 #define FVU_BEGIN  i16 *d = fvu_dst; int i; fvu_direct = 1; for (i = 0; i < N; i++)
 
 static void fvu_VMULF(v16 vs, v16 vt) { FVU_BEGIN {
-    s32 p = (s32)vs[i] * (s32)vt[i];
-    u32 lo = (u32)p << 1, hi = (p < 0) ? 0xFFFFu : 0u;
-    lo += 0x8000u; if (lo < 0x8000u) hi++;
-    FVU_STORE(i); d[i] = fvu_cam(FVU_V()); } }
+    s32 p = (s32)vs[i] * (s32)vt[i]; s32 m = (p + 0x4000) >> 15;   /* ACC = 2p + 0x8000 */
+    VACC_L[i] = (i16)((u32)p << 1) ^ (i16)0x8000; VACC_M[i] = (i16)m; VACC_H[i] = (i16)(m >> 16);
+    d[i] = (m > 32767) ? 0x7FFF : (i16)m; } }
 static void fvu_VMUDL(v16 vs, v16 vt) { FVU_BEGIN {
     u32 p = (u32)(u16)vs[i] * (u32)(u16)vt[i]; VACC_L[i] = (i16)(p >> 16); VACC_M[i] = 0; VACC_H[i] = 0; d[i] = (i16)(p >> 16); } }
 static void fvu_VMUDM(v16 vs, v16 vt) { FVU_BEGIN {
@@ -33,19 +39,19 @@ static void fvu_VMUDM(v16 vs, v16 vt) { FVU_BEGIN {
 static void fvu_VMUDN(v16 vs, v16 vt) { FVU_BEGIN {
     s32 p = (s32)(u16)vs[i] * (s32)vt[i]; VACC_L[i] = (i16)p; VACC_M[i] = (i16)(p >> 16); VACC_H[i] = (p < 0) ? -1 : 0; d[i] = (i16)p; } }
 static void fvu_VMUDH(v16 vs, v16 vt) { FVU_BEGIN {
-    s32 p = (s32)vs[i] * (s32)vt[i]; u32 lo = (u32)p << 16, hi = (u32)p >> 16; hi &= 0xFFFFu;
-    FVU_STORE(i); d[i] = fvu_cam(FVU_V()); } }
+    s32 p = (s32)vs[i] * (s32)vt[i]; VACC_L[i] = 0; VACC_M[i] = (i16)p; VACC_H[i] = (i16)(p >> 16); d[i] = fvu_cam(p); } }
 static void fvu_VMACF(v16 vs, v16 vt) { FVU_BEGIN {
-    s32 p = (s32)vs[i] * (s32)vt[i]; FVU_LOAD(i); FVU_ADD(p); FVU_ADD(p); FVU_STORE(i); d[i] = fvu_cam(FVU_V()); } }
+    s32 p = (s32)vs[i] * (s32)vt[i]; FVU2_LOAD(i);
+    { u32 _t = L + (((u32)p << 1) & 0xFFFFu); M += (u32)(p >> 15) + (_t >> 16); L = _t & 0xFFFFu; }
+    FVU2_STORE(i); d[i] = fvu_cam((s32)M); } }
 static void fvu_VMADL(v16 vs, v16 vt) { FVU_BEGIN {
-    FVU_LOAD(i); FVU_ADD((s32)(((u32)(u16)vs[i] * (u32)(u16)vt[i]) >> 16)); FVU_STORE(i); d[i] = fvu_cal(FVU_V(), lo); } }
+    FVU2_LOAD(i); FVU2_ADD((s32)(((u32)(u16)vs[i] * (u32)(u16)vt[i]) >> 16)); FVU2_STORE(i); d[i] = fvu_cal((s32)M, L); } }
 static void fvu_VMADM(v16 vs, v16 vt) { FVU_BEGIN {
-    FVU_LOAD(i); FVU_ADD((s32)vs[i] * (s32)(u16)vt[i]); FVU_STORE(i); d[i] = fvu_cam(FVU_V()); } }
+    FVU2_LOAD(i); FVU2_ADD((s32)vs[i] * (s32)(u16)vt[i]); FVU2_STORE(i); d[i] = fvu_cam((s32)M); } }
 static void fvu_VMADN(v16 vs, v16 vt) { FVU_BEGIN {
-    FVU_LOAD(i); FVU_ADD((s32)(u16)vs[i] * (s32)vt[i]); FVU_STORE(i); d[i] = fvu_cal(FVU_V(), lo); } }
+    FVU2_LOAD(i); FVU2_ADD((s32)(u16)vs[i] * (s32)vt[i]); FVU2_STORE(i); d[i] = fvu_cal((s32)M, L); } }
 static void fvu_VMADH(v16 vs, v16 vt) { FVU_BEGIN {
-    FVU_LOAD(i); u32 m = ((hi & 0xFFFFu) << 16) | (lo >> 16); m += (u32)((s32)vs[i] * (s32)vt[i]);
-    lo = (lo & 0xFFFFu) | (m << 16); hi = m >> 16; FVU_STORE(i); d[i] = fvu_cam(FVU_V()); } }
+    FVU2_LOAD(i); M += (u32)((s32)vs[i] * (s32)vt[i]); FVU2_STORE(i); d[i] = fvu_cam((s32)M); } }
 
 static inline i16 fvu_sat(s32 v) { return (v > 32767) ? 0x7FFF : (v < -32768) ? (i16)0x8000 : (i16)v; }
 static void fvu_VADD(v16 vs, v16 vt) { FVU_BEGIN {
@@ -163,6 +169,25 @@ static int ff7_fastvu_selftest(void(**orig)(v16, v16))
 #endif
 
 #ifdef FF7_DIAG
+/* Check the unrolled element-broadcast code in COP2() against the original per-lane formulas using VAND (vs = all ones). */
+static int ff7_shuffle_selftest(void)
+{
+    int e, i, t, bad = 0;
+    for (t = 0; t < 200; t++) for (e = 0; e < 16; e++) {
+        u32 iw = (022u << 26) | ((u32)(e | 0x10) << 21) | (1u << 16) | (2u << 11) | (3u << 6) | 050u;
+        i16 want[N];
+        for (i = 0; i < N; i++) { VR[1][i] = fvu_rv(); VR[2][i] = -1; }
+        for (i = 0; i < N; i++) {
+            if (e == 0 || e == 1) want[i] = VR[1][i];
+            else if (e < 4) want[i] = VR[1][(i & 0xE) + (e & 1)];
+            else if (e < 8) want[i] = VR[1][(i & 0xC) + (e & 3)];
+            else want[i] = VR[1][e % N];
+        }
+        COP2(iw);
+        for (i = 0; i < N; i++) if (VR[3][i] != want[i]) { bad++; break; }
+    }
+    return bad;
+}
 /* Guest-timebase microbenchmark (mftb ticks are 12 Gekko cycles): cost of one dispatch of each op. */
 static void ff7_rsp_bench(void)
 {
@@ -212,6 +237,7 @@ static void ff7_fastvu_install(void)
     {
         int bad = ff7_fastvu_selftest(orig);
         ff7_diag_printf("FASTVU selftest: %d ops x 6000 random trials, %d mismatches", FVU_COUNT, bad);
+        ff7_diag_printf("SHUFFLE selftest: 16 element modes x 200 trials, %d mismatches", ff7_shuffle_selftest());
         if (bad) return;   /* keep the reference implementations */
     }
 #endif

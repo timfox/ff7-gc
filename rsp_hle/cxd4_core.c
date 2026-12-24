@@ -27,6 +27,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 
 #include "cxd4/module.h"
 #include "cxd4/su.h"
@@ -66,6 +67,9 @@ static int g_init;
 unsigned int cxd4_kicks;
 int rsp_interp_ran;   /* tells gc_memory do_SP_task to leave SP_STATUS/MI as the microcode left them */
 
+#ifdef FF7_RSPHIST
+extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
+#endif
 static void cxd4_check_interrupts(void) { HleCheckInterrupts(g_h->user_defined); }
 static void cxd4_dp_end(void) { HleProcessRdpList(g_h->user_defined); }
 
@@ -137,6 +141,20 @@ unsigned int cxd4_run(struct hle_t *h)
     *h->sp_pc = 0x04001000 | (*h->sp_pc & 0xFFC);
     cxd4_yielded = 0;
     run_task();
+#if defined(FF7_RSPHIST) && defined(FF7_DIAG)
+    if ((cxd4_kicks % 150) == 0) {
+        char b[220]; int k, o = 0; unsigned int tot = 0, big;
+        for (k = 0; k < 64; k++) tot += ff7_rsp_hist[k];
+        ff7_diag_printf("RSPHIST kick=%u total=%u cop2=%u lwc2=%u swc2=%u", cxd4_kicks, tot, ff7_rsp_hist[022], ff7_rsp_hist[062], ff7_rsp_hist[072]);
+        big = tot / 300;
+        for (k = 0; k < 64; k++) if (ff7_rsp_vhist[k] > big && o < 190) o += snprintf(b + o, sizeof b - o, "v%02o=%u ", k, ff7_rsp_vhist[k]);
+        ff7_diag_printf("VOPS %s", b); o = 0;
+        for (k = 0; k < 32; k++) if (ff7_rsp_lshist[0][k] + ff7_rsp_lshist[1][k] > big && o < 190) o += snprintf(b + o, sizeof b - o, "ls%02o=%u/%u ", k, ff7_rsp_lshist[0][k], ff7_rsp_lshist[1][k]);
+        ff7_diag_printf("LSOPS %s", b); o = 0;
+        for (k = 0; k < 64; k++) if (ff7_rsp_hist[k] > big && o < 190) o += snprintf(b + o, sizeof b - o, "op%02o=%u ", k, ff7_rsp_hist[k]);
+        ff7_diag_printf("OPS %s", b);
+    }
+#endif
     *h->sp_pc &= 0xFFC;
     /* The RSP only 'halted' because it was spinning on SP_STATUS waiting for the CPU (e.g.
        libdragon rdpq validator handshake: SET_SIG0|SET_INTR then wait for the CPU to clear SIG0).

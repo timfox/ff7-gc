@@ -1905,8 +1905,9 @@ PROFILE_MODE void COP2(u32 inst)
 #endif
         *(v16 *)(VR[vd]) = COP2_C2[func](*(v16 *)VR[vs], target);
 #else
-        for (i = 0; i < N; i++)
-            shuffle_temporary[i] = VR[vt][(i & 0xE) + (e & 0x1)];
+        { const i16 *tp = &VR[vt][e & 0x1]; u32 *w = (u32 *)shuffle_temporary;
+          w[0] = (u32)(u16)tp[0] * 0x10001u; w[1] = (u32)(u16)tp[2] * 0x10001u;
+          w[2] = (u32)(u16)tp[4] * 0x10001u; w[3] = (u32)(u16)tp[6] * 0x10001u; }
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
         if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
@@ -1928,8 +1929,9 @@ PROFILE_MODE void COP2(u32 inst)
 #endif
         *(v16 *)(VR[vd]) = COP2_C2[func](*(v16 *)VR[vs], target);
 #else
-        for (i = 0; i < N; i++)
-            shuffle_temporary[i] = VR[vt][(i & 0xC) + (e & 0x3)];
+        { const i16 *tp = &VR[vt][e & 0x3]; u32 *w = (u32 *)shuffle_temporary;
+          u32 a0 = (u32)(u16)tp[0] * 0x10001u, a1 = (u32)(u16)tp[4] * 0x10001u;
+          w[0] = a0; w[1] = a0; w[2] = a1; w[3] = a1; }
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
         if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
@@ -1948,8 +1950,8 @@ PROFILE_MODE void COP2(u32 inst)
             _mm_set1_epi16(VR[vt][op - 0x18])
         );
 #else
-        for (i = 0; i < N; i++)
-            shuffle_temporary[i] = VR[vt][e % N];
+        { u32 a0 = (u32)(u16)VR[vt][e % N] * 0x10001u; u32 *w = (u32 *)shuffle_temporary;
+          w[0] = a0; w[1] = a0; w[2] = a0; w[3] = a0; }
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
         if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
