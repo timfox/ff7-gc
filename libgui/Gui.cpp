@@ -26,6 +26,7 @@
 #include "MessageBox.h"
 #include "LoadingBar.h"
 #include "GuiResources.h"
+#include "MenuBackground.h"
 #include "../main/wii64config.h"
 
 extern "C" {
@@ -102,7 +103,7 @@ void Gui::draw()
 
 	//Get graphics framework and pass to Frame draw fns?
 	gfx->drawInit();
-	drawBackground();
+	bool customBg = drawBackground();
 	FrameList::const_iterator iteration;
 	for (iteration = frameList.begin(); iteration != frameList.end(); iteration++)
 	{
@@ -110,7 +111,7 @@ void Gui::draw()
 		(*iteration)->drawChildren(*gfx);
 	}
 //	menuLogo->drawComponent(*gfx);
-	menuLogo->draw(*gfx);
+	if(!customBg) menuLogo->draw(*gfx); // no Wii64/Cube64 logo over custom art
 //	menuBox3D->draw(*gfx);
 	if (MessageBox::getInstance().getActive()) MessageBox::getInstance().drawMessageBox(*gfx);
 	if (LoadingBar::getInstance().getActive()) LoadingBar::getInstance().drawLoadingBar(*gfx);
@@ -156,8 +157,9 @@ void Gui::draw()
 	gfx->swapBuffers();
 }
 
-void Gui::drawBackground()
+bool Gui::drawBackground()
 {
+	if(MenuBackground::getInstance().draw(*gfx)) return true;
 	//Draw Menu Backdrop
 	Resources::getInstance().getImage(Resources::IMAGE_MENU_BACKGROUND)->activateImage(GX_TEXMAP0);
 //	gfx->setTEV(GX_REPLACE);
@@ -169,6 +171,7 @@ void Gui::drawBackground()
 	if(screenMode)	gfx->drawImage(0, -104, 0, 848, 480, 0, 1, 0, 1);
 	else			gfx->drawImage(0, 0, 0, 640, 480, (848.0-640.0)/2/848.0, 1.0 - (848.0-640.0)/2/848.0, 0, 1);
 	gfx->setTEV(GX_PASSCLR);
+	return false;
 }
 
 } //namespace menu 

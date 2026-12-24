@@ -37,6 +37,7 @@
 #include <gccore.h>
 #include "../menu/MenuContext.h"
 #include "../libgui/MessageBox.h"
+#include "../libgui/MenuBackground.h"
 //#include "../gui/gui_GX-menu.h"
 //#include "../gui/GUI.h"
 //#include "../gui/menu.h"
@@ -415,6 +416,7 @@ int autoSaveLoaded = NATIVESAVEDEVICE_NONE;
 
 int loadROM(fileBrowser_file* rom){
   int ret = 0;
+	menu::MenuBackground::getInstance().freeAll(); // release menu art before the emulator allocates
 	// First, if there's already a loaded ROM
 	if(hasLoadedROM){
 		// Unload it, and deinit everything

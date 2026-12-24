@@ -69,6 +69,7 @@ OBJ		+= \
 		libgui/IPLFont.o \
 		libgui/LoadingBar.o \
 		libgui/Logo.o \
+		libgui/MenuBackground.o \
 		libgui/MainInfoBar.o \
 		libgui/MessageBox.o \
 		libgui/MiniInfoBar.o \

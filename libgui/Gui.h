@@ -36,7 +36,7 @@ public:
 	void addFrame(Frame* frame);
 	void removeFrame(Frame* frame);
 	void draw();
-	void drawBackground();
+	bool drawBackground(); // true if custom (runtime-loaded) art was drawn
 	static Gui& getInstance()
 	{
 		static Gui obj;
