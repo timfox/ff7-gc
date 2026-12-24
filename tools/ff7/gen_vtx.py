@@ -35,34 +35,166 @@ for a, w in words.items():
     if op == 2 or (op == 0 and fn == 8): labels.add(a + 8)
 labels = {t for t in labels if IN(t) and t not in delay}
 LAT = {0: 'VMULF', 4: 'VMUDL', 5: 'VMUDM', 6: 'VMUDN', 7: 'VMUDH', 8: 'VMACF', 12: 'VMADL', 13: 'VMADM', 14: 'VMADN', 15: 'VMADH',
-       16: 'VADD', 17: 'VSUB', 20: 'VADDC', 21: 'VSUBC', 32: 'VLT', 35: 'VGE', 39: 'VMRG', 42: 'VOR'}
+       16: 'VADD', 17: 'VSUB', 20: 'VADDC', 21: 'VSUBC', 32: 'VLT', 35: 'VGE', 36: 'VCL', 37: 'VCH', 39: 'VMRG', 40: 'VAND', 42: 'VOR'}
+stat = dict(alu=0, inl=0, other=0, lanes=0, dead=0, unk=set())
+OPT = os.environ.get('FF7_VTX_OPT', '1') == '1'
 def sel(e, i):
     if e < 2: return i
     if e < 4: return (i & ~1) | (e & 1)
     if e < 8: return (i & 4) | (e - 4)
     return e - 8
+LANES = range(8)
+FL = ('co', 'ne', 'clip', 'comp', 'vce')
+ALL_FLAGS = {(k, i) for k in FL for i in LANES}
+ALL_ACC = {(k, i) for k in ('aL', 'aM', 'aH') for i in LANES}
+ALLV = {('v', r, i) for r in range(32) for i in LANES}
+EXIT_ALL = ALLV | ALL_FLAGS | ALL_ACC | {('div',)}
+EXIT_RSPQ = ALL_FLAGS | ALL_ACC | {('div',)} | {('v', r, i) for r in (0, 30, 31) for i in LANES}
+BIT = {'v': 1, 'aL': 2, 'aM': 4, 'aH': 8, 'co': 16, 'ne': 32, 'comp': 64, 'clip': 128, 'vce': 256}
+def alu_items(name, e, vd, vs, vt, i):
+    R = [('v', vs, i), ('v', vt, sel(e, i))]; Wr = [('v', vd, i)]
+    n = name
+    if n in ('VMULF', 'VMUDL', 'VMUDM', 'VMUDN', 'VMUDH', 'VMACF', 'VMADL', 'VMADM', 'VMADN', 'VMADH'):
+        Wr += [('aL', i), ('aM', i), ('aH', i)]
+        if n.startswith('VMA'): R += [('aL', i), ('aM', i), ('aH', i)]
+    elif n in ('VADD', 'VSUB'): R += [('co', i)]; Wr += [('aL', i), ('ne', i), ('co', i)]
+    elif n in ('VADDC', 'VSUBC'): Wr += [('aL', i), ('ne', i), ('co', i)]
+    elif n in ('VLT', 'VGE'): R += [('ne', i), ('co', i)]; Wr += [('aL', i), ('comp', i), ('ne', i), ('co', i), ('clip', i)]
+    elif n == 'VMRG': R += [('comp', i)]; Wr += [('aL', i), ('ne', i), ('co', i)]
+    elif n in ('VOR', 'VAND'): Wr += [('aL', i)]
+    elif n == 'VCL': R += [(k, i) for k in FL]; Wr += [('aL', i)] + [(k, i) for k in FL]
+    elif n == 'VCH': Wr += [('aL', i)] + [(k, i) for k in FL]
+    return R, Wr
+CFLG = {0: ('co', 'ne'), 1: ('clip', 'comp')}
+def classify(w):
+    """-> dict(cls, reads, writes(kill set), maxw(possible writes), name..)"""
+    op, rs, rt, rd, sa, fn = f(w)
+    if op == 0x12:
+        if rs & 0x10:
+            e = rs & 15; vt, vs, vd = rt, rd, sa
+            if fn in LAT: return dict(cls='alu', name=LAT[fn], e=e, vt=vt, vs=vs, vd=vd)
+            if 48 <= fn <= 55:
+                de = rd & 7
+                return dict(cls='div', reads={('v', vt, x) for x in LANES} | {('div',)}, kill={('v', vd, de)} | {('aL', x) for x in LANES})
+            stat['unk'] = stat.get('unk', set()) | {fn}
+            return dict(cls='unk', reads={('v', vs, x) for x in LANES} | {('v', vt, x) for x in LANES} | {('v', vd, x) for x in LANES} | ALL_FLAGS | {('div',)})
+        e = (w >> 7) & 15
+        fl = [(k, i) for k in {0: ('co', 'ne'), 1: ('clip', 'comp')}.get(rd & 3, ('vce',)) for i in LANES]
+        if rs == 0: return dict(cls='move', reads={('v', rd, e >> 1)}, kill=set(), keep=True)
+        if rs == 4: return dict(cls='move', reads=set(), kill={('v', rd, e >> 1)}, keep=False) if e % 2 == 0 else dict(cls='unk', reads={('v', rd, x) for x in LANES})
+        if rs == 2: return dict(cls='move', reads=set(fl), kill=set(), keep=True)
+        if rs == 6: return dict(cls='move', reads=set(), kill=set(fl), keep=True)
+        raise Exception('cop2 move %08x' % w)
+    if op in (0x32, 0x3a):
+        sub = rd; e = (w >> 7) & 15; vt = rt; l0 = e >> 1
+        if op == 0x32:
+            n = {0: 1, 1: 1, 2: 2, 3: 4}.get(sub)
+            if sub in (6, 7, 8, 9) and e == 0: return dict(cls='load', maxw={('v', vt, x) for x in LANES}, kill={('v', vt, x) for x in LANES})
+            if n is not None and e % 2 == 0 and l0 + n <= 8 and sub != 0:
+                L = {('v', vt, l0 + k) for k in range(n)}; return dict(cls='load', maxw=L, kill=L)
+            return dict(cls='load', maxw={('v', vt, x) for x in LANES}, kill=set())
+        # stores: lanes read
+        if sub in (0, 1, 2, 3):
+            nb = {0: 1, 1: 2, 2: 4, 3: 8}[sub]
+            lanes = {((e + k) >> 1) & 7 for k in range(nb)}
+        else: lanes = set(LANES)
+        return dict(cls='store', reads={('v', vt, x) for x in lanes})
+    return dict(cls='scalar')
+def T(w, live, info=None):
+    c = classify(w); k = c['cls']
+    if k == 'scalar': return live
+    if k == 'alu':
+        lanes = [i for i in LANES if any(x in live for x in alu_items(c['name'], c['e'], c['vd'], c['vs'], c['vt'], i)[1])]
+        if not OPT: lanes = list(LANES)
+        nl = set(live)
+        for i in lanes: nl -= set(alu_items(c['name'], c['e'], c['vd'], c['vs'], c['vt'], i)[1])
+        for i in lanes: nl |= set(alu_items(c['name'], c['e'], c['vd'], c['vs'], c['vt'], i)[0])
+        if info is not None:
+            info['lanes'] = lanes
+            info['mask'] = {i: sum((BIT[x[0]] for x in alu_items(c['name'], c['e'], c['vd'], c['vs'], c['vt'], i)[1] if x in live or not OPT)) for i in lanes}
+        return nl
+    if k == 'div': return (live - c['kill']) | c['reads']
+    if k == 'move':
+        if not c['keep'] and not any(x in live for x in c['kill']) and OPT:
+            if info is not None: info['dead'] = True
+            return live
+        return (live - c['kill']) | c['reads']
+    if k == 'load':
+        if OPT and not any(x in live for x in c['maxw']):
+            if info is not None: info['dead'] = True
+            return live
+        return (live - c['kill']) | c.get('reads', set())
+    if k == 'store': return live | c['reads']
+    return live | c['reads']
 L = []
 def emit(s): L.append('    ' + s)
 SC = {9: 'ADDIU', 8: 'ADDIU', 12: 'ANDI', 13: 'ORI', 14: 'XORI', 15: 'LUI', 0x20: 'LB', 0x21: 'LH', 0x24: 'LBU', 0x25: 'LHU', 0x23: 'LW', 0x28: 'SB', 0x29: 'SH', 0x2b: 'SW', 10: 'SLTI', 11: 'SLTIU'}
-stat = dict(alu=0, inl=0, other=0, scalar=0)
+# ---------- CFG + loop-aware liveness over units (branch + its delay slot = one unit) ----------
+units = []   # addr list in order
+a = BASE
+while a < END:
+    if a in delay: a += 4; continue
+    units.append(a); a += 8 if is_br(words[a]) else 4
+def exitset(t): return EXIT_RSPQ if (t & 0xFFF) == 0x3c else EXIT_ALL
+unit_ds = {}
+def succs(a):
+    """list of ('u', addr) or ('x', liveset)"""
+    w = words[a]; op, rs, rt, rd, sa, fn = f(w)
+    def tg(t): return ('u', t) if (IN(t) and t in labels) else ('x', exitset(t))
+    nxt = lambda n: ('u', n) if n < END else ('x', EXIT_ALL)
+    if not is_br(w): return [nxt(a + 4)]
+    if op in (4, 5, 6, 7) or op == 1: return [tg(a + 4 + (s16(w & 0xFFFF) << 2)), nxt(a + 8)]
+    if op in (2, 3): return [tg(((w & 0x3FFFFFF) << 2) & 0xFFC | 0x1000)]
+    return [('u', l) for l in sorted(labels)] + [('x', EXIT_ALL)]
+liveIn = {a: set() for a in units}
+SUCC = {a: succs(a) for a in units}
+def unit_T(a, live_out, rec=None):
+    live = set()
+    for s in SUCC[a]: live |= (liveIn[s[1]] if s[0] == 'u' else s[1])
+    w = words[a]
+    if is_br(w):
+        ds = words[a + 4]
+        inf = {} if rec is not None else None
+        live = T(ds, live, inf)
+        if rec is not None: rec[a + 4] = inf
+    else:
+        inf = {} if rec is not None else None
+        live = T(w, live, inf)
+        if rec is not None: rec[a] = inf
+    return live
+for it in range(200):
+    ch = False
+    for a in reversed(units):
+        nl = unit_T(a, None)
+        if nl != liveIn[a]: liveIn[a] = nl; ch = True
+    if not ch: break
+else: raise Exception('liveness did not converge')
+INFO = {}
+for a in units: unit_T(a, None, INFO)
 def instr(a, w):
     op, rs, rt, rd, sa, fn = f(w)
-    stat['scalar'] += 0
+    inf = INFO.get(a, {})
     if op == 0:
         if fn in (8, 9, 13): raise Exception('jump/break in slot at %x' % a)
         emit('SPECIAL(0x%08x, 0);' % w)
     elif op in SC: emit('%s(0x%08x);' % (SC[op], w))
     elif op == 0x10: raise Exception('cop0 at %x' % a)
-    elif op == 0x32: emit('MWC2_load(0x%08x);' % w)
-    elif op == 0x3a: emit('MWC2_store(0x%08x);' % w)
+    elif op == 0x32 or op == 0x3a:
+        if inf.get('dead'): stat['dead'] += 1; return
+        emit(('MWC2_load(0x%08x);' if op == 0x32 else 'MWC2_store(0x%08x);') % w)
     elif op == 0x12:
-        if (rs & 0x10) and fn in LAT:
-            e = rs & 15; vt, vs, vd = rt, rd, sa
-            stat['alu'] += 1; stat['inl'] += 1
-            tls = sorted({sel(e, i) for i in range(8)})
+        c = classify(w)
+        if c['cls'] == 'alu':
+            stat['alu'] += 1
+            lanes = inf['lanes']
+            if not lanes: stat['dead'] += 1; return
+            stat['lanes'] += len(lanes)
+            e, vt, vs, vd = c['e'], c['vt'], c['vs'], c['vd']
+            tls = sorted({sel(e, i) for i in lanes})
             emit('{ i16 ' + ', '.join('t%d = VR[%d][%d]' % (x, vt, x) for x in tls) + ';')
-            for i in range(8): emit('  LN_%s(255, %d, %d, %d, t%d);' % (LAT[fn], vd, vs, i, sel(e, i)))
+            for i in sorted(lanes): emit('  LN_%s(%d, %d, %d, %d, t%d);' % (c['name'], inf['mask'][i], vd, vs, i, sel(e, i)))
             emit('}')
+        elif c['cls'] == 'move' and inf.get('dead'): stat['dead'] += 1
         else:
             stat['other'] += 1
             emit('inst_word = 0x%08x; COP2(0x%08x);' % (w, w))

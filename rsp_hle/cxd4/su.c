@@ -1994,10 +1994,26 @@ NOINLINE void run_task(void)
     for (;;) {
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
-        if (PC == 0x280u) { u32 npc; if (ff7_tri_hook(&npc)) { PC = npc; continue; } }
+        if (PC == 0x280u) { u32 npc; int r;
+#ifdef FF7_DIAG
+            unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
+#endif
+            r = ff7_tri_hook(&npc);
+#ifdef FF7_DIAG
+            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[5] += tb1 - tb0; ff7_prof_cnt[5]++; } }
+#endif
+            if (r) { PC = npc; continue; } }
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
-        if (PC == 0x814u) { u32 npc; if (ff7_vtx_hook(&npc)) { PC = npc; continue; } }
+        if (PC == 0x814u) { u32 npc; int r;
+#ifdef FF7_DIAG
+            unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
+#endif
+            r = ff7_vtx_hook(&npc);
+#ifdef FF7_DIAG
+            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[6] += tb1 - tb0; ff7_prof_cnt[6]++; } }
+#endif
+            if (r) { PC = npc; continue; } }
 #endif
         if (PC == ff7_stop_pc) goto RSP_halted_CPU_exit_point;
 #ifdef FF7_TRIVERIFY
