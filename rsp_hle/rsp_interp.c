@@ -156,6 +156,16 @@ unsigned int rsp_interp_run(struct hle_t *h, unsigned int max_instr)
     static struct rsp_t s;           /* regs persist across kicks, as on hardware */
     s.h = h; s.halted = 0; rsp_interp_ran = 1;
     s.pc = *h->sp_pc & 0xffc;
+#ifdef FF7_DIAG
+    if (kicknum == 8) {
+        uint32_t ptr = rd32(&h->dmem[0x1dc]) & 0x7fffff;
+        ff7_diag_printf("K8 ptr=%06x dmem1dc=%08x gp(r28)=%x", ptr, rd32(&h->dmem[0x1dc]), s.r[28]);
+        for (int o = 0; o < 0x100; o += 16)
+            ff7_diag_printf("K8 dmem%03x: %08x %08x %08x %08x", 0xa0 + o, rd32(&h->dmem[0xa0+o]), rd32(&h->dmem[0xa4+o]), rd32(&h->dmem[0xa8+o]), rd32(&h->dmem[0xac+o]));
+        for (int o = -0x40; o < 0x60; o += 16)
+            ff7_diag_printf("K8 ram%06x: %08x %08x %08x %08x", ptr + o, rd32(&h->dram[ptr+o]), rd32(&h->dram[ptr+o+4]), rd32(&h->dram[ptr+o+8]), rd32(&h->dram[ptr+o+12]));
+    }
+#endif
     s.r[0] = 0;
     unsigned int n = 0;
     uint32_t npc = s.pc + 4; int delay = 0; uint32_t target = 0;
@@ -238,7 +248,7 @@ unsigned int rsp_interp_run(struct hle_t *h, unsigned int max_instr)
         default: break;
         }
         R[0] = 0;
-        FF7_DIAG_CALL(ff7_diag_rsp_trace(kicknum, n, pc, op, R[rt]));
+        FF7_DIAG_CALL(ff7_diag_rsp_trace(kicknum, n, pc, op, ((op & 0xfc00003f) == 8) ? R[rs] : R[rt]));
         n++;
         /* advance: s.pc -> npc -> (branch ? btarget : npc+4) */
         (void)nn; (void)target; (void)wr32;

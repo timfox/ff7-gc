@@ -78,9 +78,10 @@ void ff7_diag_vi_write(unsigned int reg_off, unsigned long val)
 void ff7_diag_sp_status(unsigned long w)
 {
 	static unsigned int n;
-	if (ff7_diag_gate(n++, 48, 1024))
-		ff7_diag_printf("SP_STATUS write=%08lx (status=%08lx pc=%08lx)", w,
-			sp_register.sp_status_reg, rsp_register.rsp_pc);
+	if (ff7_diag_gate(n++, 48, 1024) || (w & 3) == 2)
+		ff7_diag_printf("SP_STATUS write=%08lx (status=%08lx pc=%08lx) cpu pc=%08lx ra=%08lx", w,
+			sp_register.sp_status_reg, rsp_register.rsp_pc,
+			(unsigned long)r4300.pc, (unsigned long)r4300.gpr[31]);
 }
 
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt)
@@ -137,7 +138,7 @@ void ff7_diag_rsp_dmem_strings(const unsigned char *d)
 
 void ff7_diag_rsp_trace(unsigned int kick, unsigned int i, unsigned int pc, unsigned int op, unsigned int rt)
 {
-	if (kick == 9 && i < 130)
+		if (kick == 7 && pc == 0xbc)
 		ff7_diag_printf("RT k%u %03x: %08x rt=%x", kick, pc, op, rt);
 }
 
