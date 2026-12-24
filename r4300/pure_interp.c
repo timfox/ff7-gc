@@ -1305,7 +1305,7 @@ static void TLB()
 
 static void (*interp_cop0[32])(void) =
 {
-   MFC0, NI, NI, NI, MTC0, NI, NI, NI,
+   MFC0, MFC0, NI, NI, MTC0, MTC0, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI,
    TLB , NI, NI, NI, NI  , NI, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI

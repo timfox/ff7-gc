@@ -251,6 +251,11 @@ int init_memory()
    
 	//init RDRAM
 	for (i=0; i<(MEM_SIZE/4); i++) rdram[i]=0;
+	// osBootFlags as left by the IPL2: TV type NTSC, cart boot, cold reset, RDRAM size.
+	rdram[0x300/4] = 1;
+	rdram[0x308/4] = 0xB0000000;
+	rdram[0x314/4] = 0x00000000;
+	rdram[0x318/4] = MEM_SIZE;
 
 	for (i=0; i<MEM_TBL_SIZE; i++)
 	{
@@ -458,6 +463,16 @@ int init_memory()
 	rwmem[0x8470] = rw_ri;
 	rwmem[0xa470] = rw_ri;
 	memset(&ri_register, 0, sizeof(RI_register));
+	// Register state the N64 IPL1/IPL2 leaves behind. IPL3 images that follow the
+	// libdragon convention treat RI_SELECT == 0 as a cold boot and run a full RDRAM
+	// chip-by-chip init (rdram_init) against the real RI/RDRAM register protocol,
+	// which this emulator does not model: it returns 0 bytes of RAM and IPL3 then
+	// loads stage 2 below address 0 (measured: PI DMA to rdram=0x7ffff818).
+	// RI_SELECT != 0 selects the warm-boot path, which simply probes the RAM size.
+	ri_register.ri_mode   = 0x0000000E;
+	ri_register.ri_config = 0x00000040;
+	ri_register.ri_select = 0x00000014;
+	ri_register.ri_refresh = 0x00063634;
 	readri[0x0] = &ri_register.ri_mode;
 	readri[0x4] = &ri_register.ri_config;
 	readri[0x8] = &ri_register.ri_current_load;

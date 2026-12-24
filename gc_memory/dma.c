@@ -196,6 +196,9 @@ void dma_pi_write()
 	unsigned long req_length;
 	int i;
 
+	// PI_DRAM_ADDR is a 24-bit register on hardware; IPL3 writes KSEG0 addresses (e.g. 0x807ff818).
+	pi_register.pi_dram_addr_reg &= 0xFFFFFF;
+
 	// Non Cart region DMA
 	if (pi_register.pi_cart_addr_reg < 0x10000000 || pi_register.pi_cart_addr_reg >= 0x1fc00000)
 	{
