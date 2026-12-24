@@ -325,6 +325,7 @@ void dma_sp_write()
 	if ((sp_register.sp_mem_addr_reg & 0x1000) > 0)
 	{
 		spMemType = (unsigned char*)SP_IMEM;
+		{ extern int t3d_imem_cpu_dirty; t3d_imem_cpu_dirty = 1; } /* rsp_hle/t3d_match.h re-identifies tiny3d at the next RSP run */
 	}
 
 	length   = ((sp_register.sp_rd_len_reg & 0xFFF) | 7) + 1;

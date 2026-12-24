@@ -1,0 +1,4 @@
+{
+  "comment": "tri_fast: normalized tri-routine hashes whose semantic fast path (rsp_hle/ff7_tri.h ff7_tri_fast) was verified with FF7_FASTVERIFY. Add a class only after a FASTVERIFY run with 0 cull mismatches on a ROM built with it.",
+  "tri_fast": ["1770759c"]
+}

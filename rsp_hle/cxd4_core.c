@@ -61,6 +61,12 @@ NOINLINE void export_instruction_cache(void) {}
 void export_SP_memory(void) {}
 
 #include "cxd4_fast.h"
+/* tiny3d variant report (rsp_hle/t3d_match.h), defined in every build so VI.cpp / dma.c always link */
+int t3d_imem_cpu_dirty = 1;
+char t3d_osd[64], t3d_osd_tag[16]; unsigned int t3d_osd_frames;
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#include "t3d_match.h"
+#endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 #include "ff7_tri.h"
 #endif
@@ -145,6 +151,9 @@ unsigned int cxd4_run(struct hle_t *h)
     cxd4_kicks++;
     for (i = 0; i < NUMBER_OF_SCALAR_REGISTERS; i++) MFC0_count[i] = 0;
     *h->sp_pc = 0x04001000 | (*h->sp_pc & 0xFFC);
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+    if (t3d_imem_cpu_dirty) { ff7_imem_gen++; t3d_imem_full(); }
+#endif
     cxd4_yielded = 0;
     run_task();
 #if defined(FF7_RSPHIST) && defined(FF7_DIAG)
