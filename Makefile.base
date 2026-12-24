@@ -31,6 +31,11 @@ ifdef FF7_VTXVERIFY
 CXXFLAGS += -DFF7_VTXVERIFY
 CFLAGS += -DFF7_VTXVERIFY
 endif
+# FF7_SHOWFPS=1: on-screen FPS / VI counter on by default (otherwise "FPS = 1" in ff7/settings.cfg or sd:/wii64/settings.cfg)
+ifdef FF7_SHOWFPS
+CXXFLAGS += -DFF7_SHOWFPS
+CFLAGS += -DFF7_SHOWFPS
+endif
 # FF7_TEST_AUTORETURN=1: test-only build that returns to the menu 20 s after a ROM starts (no pad needed)
 ifdef FF7_TEST_AUTOSTOP
 CXXFLAGS += -DFF7_TEST_AUTOSTOP

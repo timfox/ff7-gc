@@ -39,6 +39,9 @@ public:
 	void deactivate();
 	bool getActive();
 	void drawMessageBox(Graphics& gfx);
+	// For front ends that draw the box themselves (FF7 menu): the text, and 0 = OK box, 1 = OK/Cancel, 2 = fading note
+	const char* getText();
+	int getKind();
 
 	static MessageBox& getInstance()
 	{

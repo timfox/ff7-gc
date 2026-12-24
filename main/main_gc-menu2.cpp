@@ -310,7 +310,9 @@ int main(int argc, const char* argv[]) {
 	miniMenuActive   = MINIMENU_DISABLE; // Activate MiniMenu
 #endif
 	audioEnabled     = 1; // Audio
-#ifdef RELEASE
+#if defined(FF7_SHOWFPS)
+	showFPSonScreen  = 1; // FF7_SHOWFPS=1 build: on-screen FPS/VI counter on by default (test discs)
+#elif defined(RELEASE)
 	showFPSonScreen  = 0; // Show FPS on Screen
 #else
 	showFPSonScreen  = 1; // Show FPS on Screen

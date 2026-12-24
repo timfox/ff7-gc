@@ -14,6 +14,7 @@
 #include "../libgui/MenuBackground.h"
 #include "../libgui/Gui.h"
 #include "../libgui/InputManager.h"
+#include "../libgui/MessageBox.h"
 #include "../main/wii64config.h"
 #include "../main/rom.h"
 extern "C" {
@@ -124,10 +125,10 @@ static void roundedRing(Graphics& g, const GXColor* cc, int x, int y, int w, int
 
 FF7Menu::FF7Menu()
 	: mode(MODE_MAIN), scanned(false), sdOk(false), dvdOk(false), thumbsLoaded(false), fontReady(false),
-	  sel(0), cmdSel(0), inCmd(false), t0(0), lastT(0), shakeT0(0), screenT0(0), holdT0(0), lastRepeat(0),
+	  sel(0), cmdSel(0), top(0), inCmd(false), t0(0), lastT(0), shakeT0(0), screenT0(0), holdT0(0), lastRepeat(0),
 	  shakeSlot(-1), pendingLaunch(-1), launchFrames(0), frameNo(0), busy(false), memLogged(false),
 	  prevA(false), prevB(false), prevU(false), prevD(false), prevL(false), prevR(false),
-	  handX(0), handY(0), handInit(false), errT0(0)
+	  handX(0), handY(0), handInit(false), errT0(0), msgT0(0), msgUp(false)
 {
 	memset(slots, 0, sizeof(slots));
 	errMsg[0] = 0;
@@ -172,7 +173,7 @@ void FF7Menu::scan()
 	}
 	dvdOk = ff7menu_dvd_ok();
 	int found = 0;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < MAX_SLOTS; i++) {
 		Slot& s = slots[i];
 		char p[96]; struct stat st;
 		if (sdOk) {
@@ -224,13 +225,12 @@ void FF7Menu::scan()
 	}
 	readNames();
 	applyDiscSettings();
-	FM_LOG("ff7menu: scan sd=%d dvd=%d found=%d: %s%s %s%s %s%s %s%s", sdOk, dvdOk, found,
-	       slots[0].present ? slots[0].path : "-", slots[0].present ? (slots[0].src ? "(sd)" : "(disc)") : "",
-	       slots[1].present ? slots[1].path : "-", slots[1].present ? (slots[1].src ? "(sd)" : "(disc)") : "",
-	       slots[2].present ? slots[2].path : "-", slots[2].present ? (slots[2].src ? "(sd)" : "(disc)") : "",
-	       slots[3].present ? slots[3].path : "-", slots[3].present ? (slots[3].src ? "(sd)" : "(disc)") : "");
-	sel = 0;
-	for (int i = 0; i < 4; i++) if (slots[i].present) { sel = i; break; }
+	FM_LOG("ff7menu: scan sd=%d dvd=%d found=%d", sdOk, dvdOk, found);
+	for (int i = 0; i < MAX_SLOTS; i++)
+		if (slots[i].present) FM_LOG("ff7menu:   part %d: %s(%s) '%s'", i + 1, slots[i].path, slots[i].src ? "sd" : "disc", slots[i].title);
+	sel = 0; top = 0;
+	for (int i = 0; i < MAX_SLOTS; i++) if (slots[i].present) { sel = i; break; }
+	if (sel >= VISIBLE_ROWS) top = sel - VISIBLE_ROWS + 1;
 }
 
 // Optional disc-borne settings (ff7/settings.cfg, same "Key = value" lines as sd:/wii64/settings.cfg),
@@ -275,7 +275,7 @@ void FF7Menu::readNames()
 		*eq = 0;
 		const char* k = line; if (!strncasecmp(k, "part", 4)) k += 4;
 		int n = atoi(k);
-		if (n < 1 || n > 4) continue;
+		if (n < 1 || n > MAX_SLOTS) continue;
 		char* v = eq + 1; while (*v == ' ') v++;
 		size_t l = strlen(v); while (l && (v[l - 1] == ' ' || v[l - 1] == '\t')) v[--l] = 0;
 		strncpy(slots[n - 1].title, v, sizeof(slots[0].title) - 1);
@@ -339,14 +339,14 @@ void FF7Menu::loadThumbs()
 {
 	thumbsLoaded = true;
 	int n = 0;
-	for (int i = 0; i < 4; i++) { slots[i].thumbOk = loadThumb(i); n += slots[i].thumbOk; }
+	for (int i = 0; i < MAX_SLOTS; i++) { slots[i].thumbOk = slots[i].present ? loadThumb(i) : false; n += slots[i].thumbOk; }
 	GX_InvalidateTexAll();
-	FM_LOG("ff7menu: thumbnails loaded %d/4", n);
+	FM_LOG("ff7menu: thumbnails loaded %d/%d", n, (int)MAX_SLOTS);
 }
 
 void FF7Menu::freeThumbs()
 {
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < MAX_SLOTS; i++) {
 		if (slots[i].thumbMem) free(slots[i].thumbMem);
 		slots[i].thumbMem = NULL; slots[i].thumbOk = false;
 	}
@@ -364,15 +364,24 @@ void FF7Menu::input(Pads& p)
 		if (abs(x) > abs(sx)) sx = x;
 		if (abs(y) > abs(sy)) sy = y;
 	}
-	bool u = (held & PAD_BUTTON_UP) || sy > 40, d = (held & PAD_BUTTON_DOWN) || sy < -40;
-	bool l = (held & PAD_BUTTON_LEFT) || sx < -40, r = (held & PAD_BUTTON_RIGHT) || sx > 40;
-	bool a = held & PAD_BUTTON_A, b = held & PAD_BUTTON_B;
+	bool raw[6] = { (held & PAD_BUTTON_UP) || sy > 40, (held & PAD_BUTTON_DOWN) || sy < -40,
+	                (held & PAD_BUTTON_LEFT) || sx < -40, (held & PAD_BUTTON_RIGHT) || sx > 40,
+	                (held & PAD_BUTTON_A) != 0, (held & PAD_BUTTON_B) != 0 };
+	// release debounce: a button counts as released only after 3 polls without it, so a single dropped pad
+	// read while it is held cannot turn into a second press (seen as double cursor moves)
+	static u8 upPolls[6] = { 3, 3, 3, 3, 3, 3 };
+	bool st[6];
+	for (int k = 0; k < 6; k++) {
+		if (raw[k]) upPolls[k] = 0; else if (upPolls[k] < 3) upPolls[k]++;
+		st[k] = raw[k] || upPolls[k] < 3;
+	}
+	bool u = st[0], d = st[1], l = st[2], r = st[3], a = st[4], b = st[5];
 	unsigned long long t = nowMs();
 	bool any = u || d || l || r;
 	bool newDir = (u && !prevU) || (d && !prevD) || (l && !prevL) || (r && !prevR);
 	bool rep = false;
 	if (newDir) { holdT0 = t; lastRepeat = t; }
-	else if (any && t - holdT0 > 420 && t - lastRepeat > 130) { rep = true; lastRepeat = t; }
+	else if (any && t - holdT0 > 500 && t - lastRepeat > 130) { rep = true; lastRepeat = t; }
 	p.up = u && ((!prevU) || rep); p.down = d && ((!prevD) || rep);
 	p.left = l && ((!prevL) || rep); p.right = r && ((!prevR) || rep);
 	p.a = a && !prevA; p.b = b && !prevB;
@@ -501,12 +510,14 @@ void FF7Menu::drawHand(Graphics& g, int ox, int oy, float a)
 // Shared "Loading Part N" window (menu banner and the in-game-start screen).
 static char gLoadName[48] = "";
 static int gLoadPart = 0;
+static bool gGameStarted = false;   // set when the in-game video mode starts; menu frames drawn after that are the way back
 
 void FF7Menu::loadingWindow(Graphics& g, float a)
 {
 	drawWindow(g, 150, 188, 340, 104, a);
 	char buf[64];
-	snprintf(buf, sizeof(buf), "Loading Part %d", gLoadPart > 0 ? gLoadPart : 1);
+	if (gGameStarted && busy) snprintf(buf, sizeof(buf), "Back to the menu");
+	else snprintf(buf, sizeof(buf), "Loading Part %d", gLoadPart > 0 ? gLoadPart : 1);
 	drawText(g, 320 - (int)(textWidth(buf, 28) / 2), 202, 28, buf, WHITE, a);
 	char nm[64]; fitText(gLoadName, 20, 300, nm, sizeof(nm));
 	drawText(g, 320 - (int)(textWidth(nm, 20) / 2), 245, 20, nm, LABEL, a);
@@ -555,7 +566,7 @@ void FF7Menu::drawLoadingScreen(Graphics& g)
 	g.setTEV(GX_PASSCLR);
 }
 
-void ff7menu_draw_loading_screen(Graphics& g) { FF7Menu::getInstance().drawLoadingScreen(g); }
+void ff7menu_draw_loading_screen(Graphics& g) { FF7Menu::getInstance().drawLoadingScreen(g); gGameStarted = true; }
 
 void FF7Menu::drawScene(Graphics& g, bool customBg)
 {
@@ -579,9 +590,12 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 	if (!credits) {
 	// -- parts window
 	drawWindow(g, PX + ox1, PY, PW, PH, p1);
-	for (int i = 0; i < 4; i++) {
+	// rows shown: the 4 basic parts, or (when parts 5..8 exist) a scrolling window over all present-or-earlier slots
+	int nRows = VISIBLE_ROWS;
+	for (int i = VISIBLE_ROWS; i < MAX_SLOTS; i++) if (slots[i].present) nRows = i + 1;
+	for (int i = top; i < top + VISIBLE_ROWS && i < nRows; i++) {
 		Slot& s = slots[i];
-		int rx = PX + ox1, ry = PY + 7 + i * 70;
+		int rx = PX + ox1, ry = PY + 7 + (i - top) * 70;
 		int shx = 0; float flash = 0;
 		if (shakeSlot == i) {
 			float el = (now - shakeT0) / 1000.0f;
@@ -597,7 +611,7 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 			g.setTEV(GX_PASSCLR); g.enableBlending(true);
 			g.setColor((GXColor){255, 40, 40, (u8)(120 * flash * p1)}); g.fillRect(rx + 6, ry, PW - 12, 66);
 		}
-		if (i < 3) { g.setTEV(GX_PASSCLR); g.setColor((GXColor){150, 170, 230, (u8)(70 * p1)}); g.fillRect(rx + 10, ry + 68, PW - 20, 1); }
+		if (i - top < VISIBLE_ROWS - 1) { g.setTEV(GX_PASSCLR); g.setColor((GXColor){150, 170, 230, (u8)(70 * p1)}); g.fillRect(rx + 10, ry + 68, PW - 20, 1); }
 		// thumbnail frame 40x40 (hand gutter on the left)
 		int tx = rx + 36, ty = ry + 13;
 		g.setTEV(GX_PASSCLR); g.enableBlending(true);
@@ -618,6 +632,14 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 		drawText(g, rx + 84, ry + 11, 20, nm, s.present ? WHITE : DIMTXT, p1);
 		drawText(g, rx + 84, ry + 37, 17, s.present ? "Ready" : "Empty", s.present ? LABEL : DIMTXT, p1);
 		if (!inCmd && i == sel) { handTx = PX + ox1 + 4; handTy = ry + 25; }
+	}
+	// scroll markers (small triangles made of 1-px strips) when more rows exist above/below
+	if (nRows > VISIBLE_ROWS) {
+		g.setTEV(GX_PASSCLR); g.enableBlending(true);
+		g.setColor((GXColor){235, 240, 255, (u8)(230 * p1)});
+		int mx = PX + ox1 + PW - 22;
+		if (top > 0) for (int k = 0; k < 6; k++) g.fillRect(mx - k, PY + 6 + k, 2 * k + 1, 1);
+		if (top + VISIBLE_ROWS < nRows) for (int k = 0; k < 6; k++) g.fillRect(mx - k, PY + PH - 6 - k, 2 * k + 1, 1);
 	}
 
 	// -- command + storage window (right column)
@@ -731,14 +753,19 @@ void FF7Menu::draw(Graphics& g, bool customBg)
 	Pads p; input(p);
 	frameNo++;
 	g.setDepth(0.0f);
-	if (!busy && pendingLaunch < 0) {
+	bool msg = stockMessage(p);
+	if (!msg && !busy && pendingLaunch < 0) {
 		unsigned long long now = nowMs();
 		bool moved = false;
 		if (mode == MODE_CREDITS) {
 			if (p.b || p.a) { mode = MODE_MAIN; openedNow(); screenT0 = now - 400; }
 		} else if (!inCmd) {
-			if (p.up) { sel = (sel + 3) % 4; moved = true; }
-			if (p.down) { sel = (sel + 1) % 4; moved = true; }
+			int nRows = VISIBLE_ROWS;
+			for (int i = VISIBLE_ROWS; i < MAX_SLOTS; i++) if (slots[i].present) nRows = i + 1;
+			if (p.up) { sel = (sel + nRows - 1) % nRows; moved = true; }
+			if (p.down) { sel = (sel + 1) % nRows; moved = true; }
+			if (sel < top) top = sel;
+			if (sel >= top + VISIBLE_ROWS) top = sel - VISIBLE_ROWS + 1;
 			if (p.right) { inCmd = true; moved = true; }
 			if (p.left) { /* nothing left of the parts window */ }
 			if (p.a) {
@@ -754,7 +781,53 @@ void FF7Menu::draw(Graphics& g, bool customBg)
 		if (moved) menuSoundPlay();
 	}
 	drawScene(g, customBg);
+	if (msg) drawStockMessage(g);
 	lastT = nowMs();
+}
+
+// The stock code still raises its own MessageBox (e.g. "Failed to Save" from the autosave after a ROM returns, with
+// no SD card). Its setMessage()/askMessage() block in a Gui::draw() loop until the box is closed, but while this menu
+// owns the screen the stock box is neither drawn nor focusable: draw it here and close it with A (OK) / B (Cancel).
+bool FF7Menu::stockMessage(const Pads& p)
+{
+	MessageBox& mb = MessageBox::getInstance();
+	if (!mb.getActive()) { msgUp = false; return false; }
+	unsigned long long now = nowMs();
+	if (!msgUp) { msgUp = true; msgT0 = now; FM_LOG("ff7menu: stock message '%s' (kind %d)", mb.getText(), mb.getKind()); }
+	int kind = mb.getKind();
+	if (kind == 2) { if (now - msgT0 > 2500) { mb.deactivate(); msgUp = false; } return msgUp; }
+	if (now - msgT0 < 300) return true;   // ignore a button still held from the game
+	if (p.a || p.b) {
+		mb.setReturnValue((p.a && kind == 1) ? 1 : 0);
+		mb.deactivate();
+		msgUp = false;
+		FM_LOG("ff7menu: stock message closed with %s", p.a ? "A" : "B");
+		menuSoundPlay();
+		return false;
+	}
+	return true;
+}
+
+void FF7Menu::drawStockMessage(Graphics& g)
+{
+	MessageBox& mb = MessageBox::getInstance();
+	int kind = mb.getKind();
+	g.setTEV(GX_PASSCLR); g.enableBlending(true);
+	g.setColor((GXColor){0, 0, 0, 120}); g.fillRect(0, 0, 640, 480);
+	drawWindow(g, 110, 176, 420, kind == 2 ? 80 : 120, 1.0f);
+	// up to two lines: split at the first newline, else fit
+	char l1[96], l2[96]; l2[0] = 0;
+	const char* t = mb.getText();
+	const char* nl = strchr(t, '\n');
+	if (nl) { snprintf(l1, sizeof(l1), "%.*s", (int)(nl - t), t); fitText(nl + 1, 18, 380, l2, sizeof(l2)); char tmp[96]; fitText(l1, 20, 380, tmp, sizeof(tmp)); strcpy(l1, tmp); }
+	else fitText(t, 20, 380, l1, sizeof(l1));
+	drawText(g, 320 - (int)(textWidth(l1, 20) / 2), 196, 20, l1, WHITE, 1.0f);
+	if (l2[0]) drawText(g, 320 - (int)(textWidth(l2, 18) / 2), 224, 18, l2, LABEL, 1.0f);
+	if (kind != 2) {
+		const char* hint = kind == 1 ? "A: Yes   B: No" : "A: OK";
+		drawText(g, 320 - (int)(textWidth(hint, 18) / 2), 258, 18, hint, LABEL, 1.0f);
+	}
+	g.setTEV(GX_PASSCLR);
 }
 
 void FF7Menu::activate(int cmd)
@@ -780,18 +853,21 @@ void FF7Menu::enterStock(int frameIndex)
 	if (pMenuContext) { pMenuContext->setUseMiniMenu(false); pMenuContext->setActiveFrame(frameIndex); }
 }
 
+void FF7Menu::stockPoll()
+{
+	if (mode != MODE_STOCK || !pMenuContext) return;
+	if (pMenuContext->getActiveFrame() != pMenuContext->getFrame(MenuContext::FRAME_MAIN)) return;
+	FM_LOG("ff7menu: stock code went to its main screen - back to parts menu");
+	mode = MODE_MAIN; inCmd = true; handInit = false; openedNow();
+	menu::Input::getInstance().clearInputData();
+	thumbsLoaded = false; // MenuBackground/thumbs reload lazily
+}
+
 void FF7Menu::stockFrame(Graphics& g)
 {
-	if (!pMenuContext || pMenuContext->getActiveFrame() != pMenuContext->getFrame(MenuContext::FRAME_MAIN)) { Pads p; input(p); return; }
-	Pads p; input(p);
-	drawText(g, 48, 420, 17, "B: back to the Parts menu", WHITE, 0.9f);
+	Pads p; input(p);   // keeps the edge detectors current so the B that left Settings does not act again
+	drawText(g, 48, 452, 17, "B: back to the Parts menu", WHITE, 0.9f);
 	g.setTEV(GX_PASSCLR);
-	if (p.b) {
-		FM_LOG("ff7menu: back to parts menu");
-		mode = MODE_MAIN; inCmd = false; handInit = false; openedNow();
-		menu::Input::getInstance().clearInputData();
-		thumbsLoaded = false; // MenuBackground/thumbs reload lazily
-	}
 }
 
 // ---------------------------------------------------------------- launching
@@ -954,6 +1030,7 @@ void FF7Menu::doLaunch()
 #else
 		Func_PlayGame();     // returns when the in-game combo opens the menu again
 #endif
+		gGameStarted = false;
 		FM_LOG("ff7menu: returned from part %d to the parts menu", idx + 1);
 	menuSoundResume();
 	}

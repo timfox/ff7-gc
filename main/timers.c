@@ -11,6 +11,25 @@
 #include "../r4300/r4300.h"
 #include "../gui/DEBUG.h"
 #include "gamehacks.h"
+#ifdef FF7_DIAG
+#include <malloc.h>
+#include <ogc/system.h>
+#include "ff7_diag.h"
+// In-game MEM1 headroom: heap free + unclaimed arena1, sampled every 300 VIs; the minimum seen is the number that matters.
+static void ff7_diag_mem_ingame(void)
+{
+	static unsigned n = 0, minFree = 0xffffffffu;
+	n++;
+	if (n != 60 && (n % 300)) return;
+	struct mallinfo mi = mallinfo();
+	unsigned arena = SYS_GetArena1Size();
+	unsigned freeB = (unsigned)mi.fordblks + arena;
+	if (freeB < minFree) minFree = freeB;
+	ff7_diag_printf("MEM in game vi=%u: heap total %u KB, in use %u KB, free %u KB, arena1 unclaimed %u KB => free %u KB (min %u KB)",
+	                n, (unsigned)mi.arena >> 10, (unsigned)mi.uordblks >> 10, (unsigned)mi.fordblks >> 10, arena >> 10,
+	                freeB >> 10, minFree >> 10);
+}
+#endif
 
 timers Timers = {0.0, 0.0, 0, 1, 0, 100};
 float VILimit = 60.0;
@@ -124,6 +143,9 @@ void new_vi(void) {
 	start_section(IDLE_SECTION);
 //	if ( (!Config.showVIS) && (!Config.limitFps) ) return;
 	VI_Counter++;
+#ifdef FF7_DIAG
+	ff7_diag_mem_ingame();
+#endif
 
 	CurrentFPSTime = ticks_to_microsecs(gettick());
 

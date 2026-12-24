@@ -1,11 +1,11 @@
-/* FF7Menu - front menu styled like an RPG main menu: four ROM slots (Part 1..4),
+/* FF7Menu - front menu styled like an RPG main menu: up to eight ROM slots (Part 1..8, four rows visible, scrolls),
  * a command window, blue gradient windows, hand cursor. Everything is drawn
  * procedurally; the only compiled-in asset is the DejaVu Sans Bold font atlas
  * (FF7Font.inc, Bitstream Vera licence). Art (backgrounds, thumbnails) is loaded
  * at runtime from disc/SD. Hooks: Gui::draw() calls draw()/afterFrame().
  *
  * Disc / SD layout (see docs in the report):
- *   disc:  ff7/part1.z64 .. part4.z64 (.n64/.v64 ok), ff7/parts.txt, ff7menu_th01.tpl ..
+ *   disc:  ff7/part1.z64 .. part8.z64 (.n64/.v64 ok), ff7/parts.txt, ff7menu_th01.tpl ..
  *   SD:    sd:/ff7-gc/roms/part1.z64 .. (or sd:/ff7-gc/part1.z64), sd:/ff7-gc/parts.txt
  */
 #ifndef FF7MENU_H
@@ -34,6 +34,9 @@ public:
 	void drawFallbackBg(Graphics& gfx);   // plain dark gradient when no background art exists
 	// While the stock settings are shown: B on its main screen returns here; also draws a hint.
 	void stockFrame(Graphics& gfx);
+	// Before a stock frame is drawn: if the stock code went back to its own main screen, return to the parts menu
+	// instead (the stock main screen carries the old emulator logo and must never be shown).
+	void stockPoll();
 	// After swapBuffers: runs a pending ROM launch outside of the frame.
 	void afterFrame();
 	// Replaces the old black "Starting ROM" screen: sets its own GX state, clears and draws the loading window.
@@ -42,6 +45,7 @@ public:
 private:
 	FF7Menu();
 	enum Mode { MODE_MAIN, MODE_CREDITS, MODE_STOCK };
+	enum { MAX_SLOTS = 8, VISIBLE_ROWS = 4 };
 	enum Cmd { CMD_PLAY, CMD_SETTINGS, CMD_CONTROLS, CMD_CREDITS, CMD_QUIT, CMD_COUNT };
 	struct Slot {
 		bool present; int src;            // src 0 = disc, 1 = SD
@@ -77,16 +81,19 @@ private:
 	void menuSoundPlay();
 	void menuSoundSuspend();
 	void menuSoundResume();
+	bool stockMessage(const Pads& p);       // stock MessageBox active: handle A/B, true while it is up
+	void drawStockMessage(Graphics& gfx);
 
 	Mode mode;
 	bool scanned, sdOk, dvdOk, thumbsLoaded, fontReady;
-	Slot slots[4];
-	int sel, cmdSel; bool inCmd;
+	Slot slots[MAX_SLOTS];
+	int sel, cmdSel, top; bool inCmd;
 	unsigned long long t0, lastT, shakeT0, screenT0, holdT0, lastRepeat;
 	int shakeSlot, pendingLaunch, launchFrames, frameNo;
 	bool busy, memLogged, prevA, prevB, prevU, prevD, prevL, prevR;
 	float handX, handY; bool handInit;
-	char errMsg[64]; unsigned long long errT0;
+	char errMsg[64]; unsigned long long errT0, msgT0;
+	bool msgUp;
 	GXTexObj fontObj;
 };
 

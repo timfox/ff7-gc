@@ -211,6 +211,14 @@ void MessageBox::deactivate()
 	currentFocusFrame = NULL;
 }
 
+const char* MessageBox::getText() { return messageBoxText; }
+
+int MessageBox::getKind()
+{
+	if (messageFade > 0.0f) return 2;
+	return FRAME_BUTTONS[1].button->getActive() ? 1 : 0;
+}
+
 bool MessageBox::getActive()
 {
 	return messageBoxActive;

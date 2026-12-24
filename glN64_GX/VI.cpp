@@ -267,6 +267,7 @@ extern "C" {
 extern int enableLoadIcon;
 extern long long gettime();
 extern unsigned int diff_sec(long long start,long long end);
+extern unsigned int diff_usec(long long start,long long end);
 };
 
 void VI_GX_init() {
@@ -297,16 +298,28 @@ void VI_GX_clearEFB(){
 extern timers Timers;
 extern float VILimit;
 
+// On-screen counter (Settings "FPS", disc ff7/settings.cfg "FPS = 1", or build with FF7_SHOWFPS=1).
+// FPS = frames this plugin actually presented per second (every path below that copies the EFB to the XFB
+// calls this once), so it also counts low-level RDP frames, which never reach new_frame()/DL/s.
+// VI = N64 vertical interrupts per second of emulated time (60 = full speed NTSC).
 void VI_GX_showFPS(){
+	static unsigned presented = 0;
+	static long long t0 = 0;
+	static float fps = 0.0f;
+	long long now = gettime();
+	presented++;
+	if (!t0) t0 = now;
+	unsigned el = diff_usec(t0, now);
+	if (el >= 500000) { fps = presented * 1000000.0f / el; presented = 0; t0 = now; }
 	if(showFPSonScreen) {
 		char caption[50];
 
-		sprintf(caption, "%.1f VI/s (%.1fx), %.1f DL/s",Timers.vis,Timers.vis/VILimit,Timers.fps);
-		
+		sprintf(caption, "FPS %4.1f   VI %4.1f/s", fps, Timers.vis);
+
 		GXColor fontColor = {150,255,150,255};
 		menu::IplFont::getInstance().drawInit(fontColor);
-	
-		menu::IplFont::getInstance().drawString(15,35,caption, 1.0, false);
+
+		menu::IplFont::getInstance().drawString(40,428,caption, 1.0, false); // bottom-left, inside the overscan-safe area
 
 		//reset swap table from GUI/DEBUG
 		GX_SetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);

@@ -88,6 +88,7 @@ void Gui::draw()
 //	printf("Gui draw\n");
 	Input::getInstance().refreshInput();
 	FF7Menu& ff7 = FF7Menu::getInstance();
+	ff7.stockPoll(); // never draw the stock main screen: go straight back to the parts menu
 	bool ff7ui = ff7.isActive(); // FF7-style front menu owns input and drawing (not the stock frames)
 	if(!ff7ui)
 	{
