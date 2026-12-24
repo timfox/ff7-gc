@@ -131,7 +131,7 @@ void t3d_imem_dma(u32 dram, u32 len, u32 mem)
     int i; t3d_state s;
     t3d_stat[0]++;
 #ifdef FF7_DIAG
-    if ((t3d_stat[0] & 16383) == 1) FF7_DIAG_CALL(ff7_diag_printf("T3DSTAT imem_dmas=%u cache_hits=%u scans=%u validation_fails=%u reports=%u", t3d_stat[0], t3d_stat[1], t3d_stat[2], t3d_stat[3], t3d_stat[4]));
+    if ((t3d_stat[0] & 1023) == 1) FF7_DIAG_CALL(ff7_diag_printf("T3DSTAT imem_dmas=%u cache_hits=%u scans=%u validation_fails=%u reports=%u", t3d_stat[0], t3d_stat[1], t3d_stat[2], t3d_stat[3], t3d_stat[4]));
 #endif
     for (i = 0; i < t3d_cache_n; i++) {
         t3d_cent *e = &t3d_cache[i];
@@ -149,17 +149,22 @@ void t3d_imem_dma(u32 dram, u32 len, u32 mem)
 void t3d_imem_full(void) { t3d_state s; t3d_imem_cpu_dirty = 0; t3d_scan(&s); t3d_stat[2]++; t3d_apply(&s); }
 
 /* ---- reporting: log every change of the recognized set, short OSD message ---- */
+/* each distinct result is reported once per session (overlay swaps and multi-DMA loads repeat them constantly) */
+static int t3d_seen(u32 key)
+{
+    static u32 seen[16]; static int n; int i;
+    for (i = 0; i < n; i++) if (seen[i] == key) return 1;
+    if (n < 16) seen[n++] = key;
+    return 0;
+}
 static void t3d_report(void)
 {
-    static s16 last[T3D_NR + 1] = { -2, -2, -2, -2, -2 }; static u32 last_sig;
-    const t3d_state *s = &t3d_st; int k, any = 0; char b[160]; int o = 0; u32 sig;
+    const t3d_state *s = &t3d_st; int k, any = 0; char b[160]; int o = 0; u32 sig, key = 0x9e3779b9u;
     for (k = 0; k < T3D_NR; k++) any |= s->r[k].cls >= 0;
     if (!any && !s->like) return;            /* not tiny3d at all (other overlay loaded): nothing to say */
     sig = t3d_ehash(0x200, 0x1000);
     if (!any) {
-        if (last[0] == -1 && last[1] == -1 && last_sig == sig) return;
-        for (k = 0; k <= T3D_NR; k++) last[k] = -1;
-        last_sig = sig;
+        if (t3d_seen(sig ^ 0x55555555u)) return;
         t3d_stat[4]++;
         SYS_Report("[T3D] unrecognized tiny3d version: imem sig %08x (no known tri/vtx variant; interpreter only). Run tools/t3d/t3d_identify.py on the ROM.\n", (unsigned)sig);
         snprintf(t3d_osd, sizeof t3d_osd, "unrecognized tiny3d version %08x", (unsigned)sig);
@@ -167,10 +172,8 @@ static void t3d_report(void)
         t3d_osd_frames = 300;
         return;
     }
-    for (k = 0; k < T3D_NR; k++) if (last[k] != s->r[k].cls) break;
-    if (k == T3D_NR && last[T3D_NR] == s->ver) return;
-    for (k = 0; k < T3D_NR; k++) last[k] = s->r[k].cls;
-    last[T3D_NR] = s->ver;
+    for (k = 0; k < T3D_NR; k++) key = (key ^ (u32)(s->r[k].cls + 1) ^ ((u32)s->r[k].base << 8)) * 16777619u;
+    if (t3d_seen(key)) return;
     t3d_stat[4]++;
     for (k = 0; k < T3D_NR; k++) {
         if (s->r[k].cls >= 0) o += snprintf(b + o, sizeof b - o, "%s=%d@%03x ", t3d_rname[k], s->r[k].cls, s->r[k].base);
