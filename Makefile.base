@@ -39,6 +39,10 @@ ifdef T3D_VTX_EXTRA
 CXXFLAGS += -DT3D_VTX_EXTRA
 CFLAGS += -DT3D_VTX_EXTRA
 endif
+ifdef T3D_FV_INTERP
+CXXFLAGS += -DT3D_FV_INTERP
+CFLAGS += -DT3D_FV_INTERP
+endif
 # T3D_TRYFAST=1: let the triangle fast path run on tiny3d variants not yet marked verified (use with FF7_FASTVERIFY)
 ifdef T3D_TRYFAST
 CXXFLAGS += -DT3D_TRYFAST

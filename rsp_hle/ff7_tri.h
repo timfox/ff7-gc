@@ -190,6 +190,9 @@ static int fv_hook(u32 cur, int native_ok)
     memcpy(save, DRAM + off, 176);
     tri_save(&fv0);
     ff7_cmdend_hold = 1; ff7_cmdend_n = 0;
+#ifdef T3D_FV_INTERP
+    native_ok = 0; /* diagnostic: interpreter as the reference even for the generated build */
+#endif
     if (native_ok) { ff7_tri_exitpc = 0; (void)ff7_tri_native(); }
     else { /* other tiny3d variants: the reference is the interpreter */
         u32 ra = SR[31] & 0xFFC;
@@ -224,6 +227,7 @@ static int fv_hook(u32 cur, int native_ok)
               if (opR & 2) { float s = (float)(i16)(c1[o + i] >> 16) / 32.0f, t = (float)(i16)(c1[o + i] & 0xFFFF) / 32.0f, d = fabsf(s - S0[bj]) + fabsf(t - T0[bj]); if (d > ds) ds = d; } }
         }
         if (dxy > 1.0f) bad |= 2; if (dc > 0.05f) bad |= 4; if (ds > 1.5f) { int on = 1; for (i = 0; i < 3; i++) if (X0[i] < 0.0f || X0[i] > 640.0f || Y0[i] < 0.0f || Y0[i] > 480.0f) on = 0; { u32 o2 = (opR & 4) ? 24 : 8; for (i = 0; i < 3; i++) { i16 ss = (i16)(c1[o2 + i] >> 16), tt = (i16)(c1[o2 + i] & 0xFFFF); if (ss > 8000 || ss < -8000 || tt > 8000 || tt < -8000) on = 0; } } if (on) bad |= 8; else fv_soff++; } if (bad & 2) fv_xb++; if (bad & 4) fv_cb++; if (bad & 8) fv_sb++; if (bad & 1) fv_zb++;
+        if ((bad & 1) && fv_n[4] < 1000) { static int pz; if (pz++ < 6) { u32 o2 = 8 + ((opR & 4) ? 16 : 0) + ((opR & 2) ? 16 : 0); FF7_DIAG_CALL(ff7_diag_printf("FASTV z mismatch op=%x real z %.4f %.4f %.4f fast raw %d %d %d zrec %08x %08x %08x", opR, Z0[0], Z0[1], Z0[2], (s32)c1[4], (s32)c1[5], (s32)c1[6], fv_rec[o2], fv_rec[o2 + 1], fv_rec[o2 + 2])); } }
         if (bad) { fv_n[4]++; if ((bad & 8) && fv_pv++ < 8) { FF7_DIAG_CALL(ff7_diag_printf("FASTV vtx mismatch bad=%d dxy=%.2f dcol=%.3f dst=%.2f op=%x", bad, dxy, dc, ds, opR));
             FF7_DIAG_CALL(ff7_diag_printf("  real (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f) (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f) (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f)", X0[0], Y0[0], Z0[0], C0[0][0], C0[0][1], C0[0][2], S0[0], T0[0], X0[1], Y0[1], Z0[1], C0[1][0], C0[1][1], C0[1][2], S0[1], T0[1], X0[2], Y0[2], Z0[2], C0[2][0], C0[2][1], C0[2][2], S0[2], T0[2]));
             { u32 o = (opR & 4) ? 24 : 8; FF7_DIAG_CALL(ff7_diag_printf("  fast (%.2f,%.2f) (%.2f,%.2f) (%.2f,%.2f) rgba0=%08x st0=%08x st1=%08x st2=%08x", (float)(i16)(c1[1] >> 16) * .25f, (float)(i16)(c1[1] & 0xFFFF) * .25f, (float)(i16)(c1[2] >> 16) * .25f, (float)(i16)(c1[2] & 0xFFFF) * .25f, (float)(i16)(c1[3] >> 16) * .25f, (float)(i16)(c1[3] & 0xFFFF) * .25f, c1[8], c1[o], c1[o + 1], c1[o + 2])); } } }
