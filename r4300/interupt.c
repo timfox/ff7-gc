@@ -333,8 +333,10 @@ int chk_status(int chk) {
   return 1;
 }
 
+extern unsigned int ff7_idle_n;
 void gen_interupt()
 {
+  ff7_idle_n = 0;
   if(!interrupt_unsafe_state && savestates_queued_load()) {
 	return;
   }

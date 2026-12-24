@@ -231,6 +231,7 @@ static void run_interp(struct hle_t* hle)
     unsigned int n = cxd4_run(hle);
     FF7_PROF_END(FF7P_RSP, pt);
     FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, 0, 0, *hle->sp_status));
+    FF7_DIAG_CALL(ff7_prof_report());
     rsp_interp_ran = 1;
     /* cxd4 raised MI_INTR_SP itself on BREAK with intr-on-break and on mtc0 SET_INTR (syncpoints) */
     if ((*hle->sp_status & SP_STATUS_INTR_ON_BREAK) || (*hle->mi_intr & MI_INTR_SP)) HleCheckInterrupts(hle->user_defined);
