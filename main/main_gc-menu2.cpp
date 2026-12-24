@@ -265,7 +265,7 @@ void load_config(const char *loaded_path) {
 
 extern "C" void ScanPADSandReset(u32 _) {
 	drcNeedScan = padNeedScan = wpadNeedScan = 1;
-#ifdef FF7_TEST_AUTORETURN
+#ifdef FF7_TEST_AUTOSTOP
 #ifdef FF7_DIAG
 #define FF7_TEST_LOG() ff7_diag_printf("ff7menu: TEST autoreturn stop_it()")
 #else

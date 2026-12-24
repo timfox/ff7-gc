@@ -21,6 +21,9 @@
  *
 **/
 
+#ifdef FF7_DIAG
+#include "../main/ff7_diag.h"
+#endif
 #include <string.h>
 #include <stdio.h>
 
@@ -208,7 +211,13 @@ EXPORT void CALL GetKeys(int Control, BUTTONS * Keys )
 			assign_controller(Control, &controller_Classic, virtualControllers[Control].number);
 	}
 #endif
+#ifdef FF7_DIAG
+	{ static unsigned n; if (ff7_diag_gate(++n, 3, 600)) ff7_diag_printf("input: GetKeys call #%u (ctrl %d)", n, Control); }
+#endif
 	if(DO_CONTROL(Control, GetKeys, Keys, virtualControllers[Control].config)) {
+#ifdef FF7_DIAG
+		ff7_diag_printf("input: exit combo seen in GetKeys -> stop_it()");
+#endif
 		memset(Keys, 0, sizeof(BUTTONS));
 		stop_it();
 	}
@@ -327,7 +336,8 @@ EXPORT void CALL WM_KeyDown( WPARAM wParam, LPARAM lParam )
 EXPORT void CALL WM_KeyUp( WPARAM wParam, LPARAM lParam )
 {
 }
-void pauseInput(void){
+
+void pauseInput(void){
 	int i;
 	for(i=0; i<4; ++i)
 		if(virtualControllers[i].inUse) DO_CONTROL(i, pause);

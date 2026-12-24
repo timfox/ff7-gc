@@ -38,6 +38,7 @@ extern int loadROM(fileBrowser_file* rom);
 extern void Func_PlayGame();
 extern void Func_SetPlayGame();
 extern "C" void control_info_init(void);
+extern void handleConfigPair(char* kv);
 extern char shutdown;
 
 namespace menu {
@@ -222,6 +223,7 @@ void FF7Menu::scan()
 		if (s.present) found = 1;
 	}
 	readNames();
+	applyDiscSettings();
 	FM_LOG("ff7menu: scan sd=%d dvd=%d found=%d: %s%s %s%s %s%s %s%s", sdOk, dvdOk, found,
 	       slots[0].present ? slots[0].path : "-", slots[0].present ? (slots[0].src ? "(sd)" : "(disc)") : "",
 	       slots[1].present ? slots[1].path : "-", slots[1].present ? (slots[1].src ? "(sd)" : "(disc)") : "",
@@ -229,6 +231,23 @@ void FF7Menu::scan()
 	       slots[3].present ? slots[3].path : "-", slots[3].present ? (slots[3].src ? "(sd)" : "(disc)") : "");
 	sel = 0;
 	for (int i = 0; i < 4; i++) if (slots[i].present) { sel = i; break; }
+}
+
+// Optional disc-borne settings (ff7/settings.cfg, same "Key = value" lines as sd:/wii64/settings.cfg),
+// applied once on top of the defaults/SD file. Lets a port disc ship e.g. "Core = 2" (pure interpreter).
+void FF7Menu::applyDiscSettings()
+{
+	static bool done = false;
+	if (done || !dvdOk) return;
+	done = true;
+	static char buf[512];
+	if (fileBrowser_DVD_fstReadText("ff7/settings.cfg", buf, sizeof(buf)) < 0) return;
+	int n = 0;
+	for (char* line = strtok(buf, "\r\n"); line; line = strtok(NULL, "\r\n")) {
+		if (line[0] == '#' || !strpbrk(line, " \t:=")) continue;
+		handleConfigPair(line); n++;
+	}
+	FM_LOG("ff7menu: applied %d setting(s) from disc ff7/settings.cfg", n);
 }
 
 void FF7Menu::readNames()

@@ -56,6 +56,7 @@ private:
 	void freeThumbs();
 	bool loadThumb(int i);
 	void readNames();
+	void applyDiscSettings();
 	void input(Pads& p);
 	void drawScene(Graphics& gfx, bool customBg);
 	void drawWindow(Graphics& gfx, int x, int y, int w, int h, float a, bool opaque = false);
