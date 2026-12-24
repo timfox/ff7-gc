@@ -115,6 +115,13 @@ static bool is_task(struct hle_t* hle);
 
 void hle_execute(struct hle_t* hle)
 {
+    /* This port targets libdragon ROMs only: rspq/rdpq/tiny3d/mixer run their own ucode and use
+       DMEM[0xFC0..0xFFF] as ucode state, so OSTask detection would hash garbage RDRAM addresses
+       (misaligned dram_u32 assert -> abort on 04_t3d_00_quad). Always run the cxd4 reference core. */
+    if (!hle->hle_force_detect) {
+        run_interp(hle);
+        return;
+    }
     uint32_t uc_start = *dmem_u32(hle, TASK_UCODE);
     uint32_t uc_dstart = *dmem_u32(hle, TASK_UCODE_DATA);
     uint32_t uc_dsize = *dmem_u32(hle, TASK_UCODE_DATA_SIZE);

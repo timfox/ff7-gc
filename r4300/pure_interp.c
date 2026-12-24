@@ -88,7 +88,7 @@ static void NI()
    print_gecko("NI:%x\n", (unsigned int)op);
 #endif
    FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp NI (stops CPU)", r4300.pc, op));
-   r4300.stop=1; 
+   FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1; 
 #ifdef DEBUGON
   _break();
 #endif     
@@ -490,7 +490,7 @@ static void TEQ()
 #ifdef PRINTGECKO
 	print_gecko("trap exception in teq\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1152,7 +1152,7 @@ static void ERET()
 #ifdef PRINTGECKO
 	print_gecko("erreur dans ERET\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1194,7 +1194,7 @@ static void MFC0()
 #ifdef PRINTGECKO
 	print_gecko("lecture de Random\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1216,7 +1216,7 @@ static void MTC0()
 #ifdef PRINTGECKO
 	     print_gecko ("il y a plus de 32 TLB\n");
 #endif
-	     r4300.stop=1;
+	     FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
        _break();
 #endif     
@@ -1307,7 +1307,7 @@ static void MTC0()
 #ifdef PRINTGECKO
 	print_gecko("unknown mtc0 write : %d\n", PC.f.r.nrd);
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1672,7 +1672,7 @@ static void C_SF_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1688,7 +1688,7 @@ static void C_NGLE_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1704,7 +1704,7 @@ static void C_SEQ_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1722,7 +1722,7 @@ static void C_NGL_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1740,7 +1740,7 @@ static void C_LT_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1758,7 +1758,7 @@ static void C_NGE_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1776,7 +1776,7 @@ static void C_LE_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -1794,7 +1794,7 @@ static void C_NGT_S()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2038,7 +2038,7 @@ static void C_SF_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2054,7 +2054,7 @@ static void C_NGLE_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2070,7 +2070,7 @@ static void C_SEQ_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2088,7 +2088,7 @@ static void C_NGL_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2106,7 +2106,7 @@ static void C_LT_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2124,7 +2124,7 @@ static void C_NGE_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2142,7 +2142,7 @@ static void C_LE_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -2160,7 +2160,7 @@ static void C_NGT_D()
 #ifdef PRINTGECKO
 	print_gecko("Invalid operation exception in C opcode\n");
 #endif
-	r4300.stop=1;
+	FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
   _break();
 #endif     
@@ -3349,7 +3349,7 @@ void prefetch()
 #ifdef PRINTGECKO
 		 print_gecko("prefetch exit: pc=%08x\r\n", (unsigned int)r4300.pc);
 #endif
-	     r4300.stop=1;
+	     FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp stop line " "L", (unsigned long)__LINE__, (unsigned long)r4300.pc)); r4300.stop=1;
 #ifdef DEBUGON
        _break();
 #endif     
@@ -3373,4 +3373,5 @@ void pure_interpreter()
 	if (debugger_mode) update_debugger();
 #endif
      }
+   FF7_DIAG_CALL(ff7_diag_printf("pure_interpreter loop EXIT pc=%08lx op=%08lx", (unsigned long)r4300.pc, (unsigned long)op));
 }

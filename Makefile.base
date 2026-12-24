@@ -2,6 +2,7 @@
 ifdef FF7_DIAG
 CXXFLAGS += -DFF7_DIAG
 CFLAGS += -DFF7_DIAG
+LDFLAGS += -Wl,--wrap=exit -Wl,--wrap=_exit -Wl,--wrap=abort -Wl,--wrap=SYS_ResetSystem -Wl,--wrap=__assert_func
 endif
 
 # Makefile variables and targets used in all builds

@@ -231,3 +231,24 @@ void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc
 	}
 }
 #endif
+
+#ifdef FF7_DIAG
+/* Linked with -Wl,--wrap=exit,--wrap=_exit,--wrap=abort,--wrap=SYS_ResetSystem so a silent guest exit names its caller. */
+extern void __real_exit(int) __attribute__((noreturn));
+extern void __real__exit(int) __attribute__((noreturn));
+extern void __real_abort(void) __attribute__((noreturn));
+extern void __real_SYS_ResetSystem(int, unsigned int, int);
+void __wrap_exit(int c) { ff7_diag_printf("EXIT exit(%d) caller=%p", c, __builtin_return_address(0)); __real_exit(c); }
+void __wrap__exit(int c) { ff7_diag_printf("EXIT _exit(%d) caller=%p", c, __builtin_return_address(0)); __real__exit(c); }
+extern void __real___assert_func(const char*, int, const char*, const char*) __attribute__((noreturn));
+void __wrap___assert_func(const char*f,int l,const char*fn,const char*e){ ff7_diag_printf("ASSERT %s:%d %s: %s caller=%p", f,l,fn?fn:"",e,__builtin_return_address(0)); __real___assert_func(f,l,fn,e); }
+void __wrap_abort(void) { ff7_diag_printf("EXIT abort() caller=%p", __builtin_return_address(0)); __real_abort(); }
+void __wrap_SYS_ResetSystem(int a, unsigned int b, int c) { ff7_diag_printf("EXIT SYS_ResetSystem(%d,%u,%d) caller=%p", a, b, c, __builtin_return_address(0)); __real_SYS_ResetSystem(a, b, c); }
+#endif
+
+#ifdef FF7_DIAG
+__attribute__((noinline)) void ff7_u32_bad(unsigned address) { unsigned long *sp; ff7_diag_printf("u32 misaligned address=%08x caller=%p", address, __builtin_return_address(0));
+	__asm__ volatile("mr %0,1" : "=r"(sp)); for (int i = 0; i < 8 && sp; i++) { unsigned long *b = (unsigned long*)sp[0]; if (!b) break; ff7_diag_printf("  frame%d lr=%08lx", i, b[1]); sp = b; } }
+#else
+void ff7_u32_bad(unsigned address) { (void)address; }
+#endif
