@@ -65,6 +65,17 @@ void RDP_SetTImg( u32 w0, u32 w1 )
 						w1 );						// img
 }
 
+// Low-level RDP SET_TEXTURE_IMAGE: the width-1 field is 10 bits (bits 10-11 are
+// unused by the hardware; libdragon rdpq leaves other data there). The F3D
+// handler above reads 12 bits.
+void RDP_SetTImg_LLE( u32 w0, u32 w1 )
+{
+	gDPSetTextureImage( _SHIFTR( w0, 21,  3),
+						_SHIFTR( w0, 19,  2 ),
+						_SHIFTR( w0,  0, 10 ) + 1,
+						w1 );
+}
+
 void RDP_SetCombine( u32 w0, u32 w1 )
 {
 	gDPSetCombine( _SHIFTR( w0, 0, 24 ),	// muxs0
@@ -397,7 +408,7 @@ static void RDP_LLEInit()
 	RDP_lle[0x00] = RDP_NoOp;
 	RDP_lle[G_SETCIMG & 0x3F]		= RDP_SetCImg;
 	RDP_lle[G_SETZIMG & 0x3F]		= RDP_SetZImg;
-	RDP_lle[G_SETTIMG & 0x3F]		= RDP_SetTImg;
+	RDP_lle[G_SETTIMG & 0x3F]		= RDP_SetTImg_LLE;
 	RDP_lle[G_SETCOMBINE & 0x3F]	= RDP_SetCombine;
 	RDP_lle[G_SETENVCOLOR & 0x3F]	= RDP_SetEnvColor;
 	RDP_lle[G_SETPRIMCOLOR & 0x3F]	= RDP_SetPrimColor;
