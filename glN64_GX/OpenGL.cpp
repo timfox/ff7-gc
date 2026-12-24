@@ -2014,6 +2014,9 @@ extern "C" void ff7_diag_printf(const char* fmt, ...);
 // A run of consecutive RDP triangles shares all GX/combiner/texture state: set it up once (Begin), emit vertices (Emit), restore (End).
 static bool rdpTriTex = false, rdpTriRun = false, rdpTriFog = false;
 static u8 rdpTriFogStage;
+#ifndef FF7_FOGSEL
+#define FF7_FOGSEL GX_CC_RASA
+#endif
 
 // RDP fog blender in cycle 1, IN*SHADE_A + FOG*(1-SHADE_A) (libdragon RDPQ_FOG_STANDARD). The generic blend
 // table treated it as IN*A + MEM*(1-A), so fogged geometry faded to the background (99_testscene went black
@@ -2032,8 +2035,9 @@ static void OGL_RDPTriFogBegin()
 	rdpTriFogStage = ((TEVCombiner*)combiner.current->compiled)->numTevStages;
 	GXColor fc = { GXcastf32u8(gDP.fogColor.r), GXcastf32u8(gDP.fogColor.g), GXcastf32u8(gDP.fogColor.b), 255 };
 	GX_SetTevColor(GX_TEVREG0, fc);
+	GX_SetNumTevStages(rdpTriFogStage + 1);	// do not rely on the count left by the last combiner/VI draw
 	GX_SetTevOrder(rdpTriFogStage, GX_TEXMAP2, GX_TEXMAP2, GX_COLOR0A0);
-	GX_SetTevColorIn(rdpTriFogStage, GX_CC_C0, GX_CC_CPREV, GX_CC_RASA, GX_CC_ZERO);
+	GX_SetTevColorIn(rdpTriFogStage, GX_CC_C0, GX_CC_CPREV, FF7_FOGSEL, GX_CC_ZERO);
 	GX_SetTevColorOp(rdpTriFogStage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
 	GX_SetTevAlphaIn(rdpTriFogStage, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_APREV);
 	GX_SetTevAlphaOp(rdpTriFogStage, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
