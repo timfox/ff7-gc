@@ -154,7 +154,8 @@ static int t3d_seen(u32 key)
 {
     static u32 seen[16]; static int n; int i;
     for (i = 0; i < n; i++) if (seen[i] == key) return 1;
-    if (n < 16) seen[n++] = key;
+    if (n >= 16) return 1;                   /* table full: stop reporting rather than report on every overlay swap */
+    seen[n++] = key;
     return 0;
 }
 static void t3d_report(void)
@@ -172,7 +173,8 @@ static void t3d_report(void)
         t3d_osd_frames = 300;
         return;
     }
-    for (k = 0; k < T3D_NR; k++) key = (key ^ (u32)(s->r[k].cls + 1) ^ ((u32)s->r[k].base << 8)) * 16777619u;
+    /* base is only valid for matched routines (t3d_find leaves it unset otherwise; hashing it made every report 'new') */
+    for (k = 0; k < T3D_NR; k++) key = (key ^ (u32)(s->r[k].cls + 1) ^ (s->r[k].cls >= 0 ? (u32)s->r[k].base << 8 : 0u)) * 16777619u;
     if (t3d_seen(key)) return;
     t3d_stat[4]++;
     for (k = 0; k < T3D_NR; k++) {
