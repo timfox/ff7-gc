@@ -113,8 +113,8 @@ void ff7_diag_rsp_interp(unsigned int n, unsigned int pc, unsigned int op, unsig
 {
 	static unsigned int k;
 	if (ff7_diag_gate(k++, 64, 512))
-		ff7_diag_printf("RSP interp: ran %u instr, stop pc=%03x last_op=%08x vec_skipped=%u SP_STATUS=%08x",
-			n, pc, op, vskip, status);
+		ff7_diag_printf("RSP interp: ran %u instr, stop pc=%03x last_op=%08x vec_skipped=%u SP_STATUS=%08x MI_intr=%x MI_mask=%x",
+			n, pc, op, vskip, status, (unsigned)MI_register.mi_intr_reg, (unsigned)MI_register.mi_intr_mask_reg);
 }
 
 void ff7_diag_dp(unsigned long start, unsigned long end)
