@@ -28,6 +28,18 @@
 **/
 
 #include "../main/ff7_diag.h"
+
+/* Effective address: libdragon (and others) form 64-bit XKPHYS addresses (0x9000_0000_xxxx_xxxx
+ * uncached, 0x8000_.. cached). Map them to the equivalent KSEG1/KSEG0 address instead of
+ * truncating to 32 bits (which turned cart/IO accesses into TLB-mapped KUSEG misses). */
+static inline unsigned long ea64(long long base, long imm)
+{
+	if (((unsigned long long)base >> 62) == 2) {
+		unsigned long phys = ((unsigned long)base + imm) & 0x1FFFFFFF;
+		return ((((unsigned long long)base >> 59) & 3) == 2 ? 0xA0000000 : 0x80000000) | phys;
+	}
+	return (unsigned long)((unsigned long)base + imm);
+}
 #include <gctypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2736,7 +2748,7 @@ static void LDL()
    switch ((iimmediate + irs32) & 7)
      {
       case 0:
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	read_dword_in_memory();
 	if (!address) return;
 	irt = dword;
@@ -2845,7 +2857,7 @@ static void LDR()
 static void LB()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    read_byte_in_memory();
    if (!address) return;
    irt = byte;
@@ -2855,7 +2867,7 @@ static void LB()
 static void LH()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    read_hword_in_memory();
    if (!address) return;
    irt = hword;
@@ -2868,7 +2880,7 @@ static void LWL()
    switch ((iimmediate + irs32) & 3)
      {
       case 0:
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	read_word_in_memory();
 	if (!address) return;
 	irt = word;
@@ -2895,9 +2907,10 @@ static void LWL()
    sign_extended(irt);
 }
 
+
 static void LW()
 {
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    r4300.pc+=4;
    read_word_in_memory();
    if (!address) return;
@@ -2908,7 +2921,7 @@ static void LW()
 static void LBU()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    read_byte_in_memory();
    if (!address) return;
    irt = byte;
@@ -2917,7 +2930,7 @@ static void LBU()
 static void LHU()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    read_hword_in_memory();
    if (!address) return;
    irt = hword;
@@ -2957,7 +2970,7 @@ static void LWR()
 
 static void LWU()
 {
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    r4300.pc+=4;
    read_word_in_memory();
    if (!address) return;
@@ -2967,7 +2980,7 @@ static void LWU()
 static void SB()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    byte = (unsigned char)(irt & 0xFF);
    write_byte_in_memory();
    check_memory();
@@ -2976,7 +2989,7 @@ static void SB()
 static void SH()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    hword = (unsigned short)(irt & 0xFFFF);
    write_hword_in_memory();
    check_memory();
@@ -3008,7 +3021,7 @@ static void SWL()
 	check_memory();
 	break;
       case 3:
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	byte = (unsigned char)(irt >> 24);
 	write_byte_in_memory();
 	check_memory();
@@ -3019,7 +3032,7 @@ static void SWL()
 static void SW()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    word = (unsigned long)(irt & 0xFFFFFFFF);
    write_word_in_memory();
    check_memory();
@@ -3094,7 +3107,7 @@ static void SDR()
    switch ((iimmediate + irs32) & 7)
      {
       case 0:
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	read_dword_in_memory();
 	dword = (irt << 56) | (dword & 0x00FFFFFFFFFFFFFFLL);
 	write_dword_in_memory();
@@ -3157,7 +3170,7 @@ static void SWR()
    switch ((iimmediate + irs32) & 3)
      {
       case 0:
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	read_word_in_memory();
 	word = ((unsigned long)irt << 24) | (word & 0x00FFFFFF);
 	write_word_in_memory();
@@ -3194,7 +3207,7 @@ static void CACHE()
 
 static void LL()
 {
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    r4300.pc+=4;
    read_word_in_memory();
    if (!address) return;
@@ -3207,7 +3220,7 @@ static void LWC1()
 {
    if (check_cop1_unusable()) return;
    r4300.pc+=4;
-   address = lfoffset+r4300.gpr[lfbase];
+   address = ea64(r4300.gpr[lfbase], lfoffset);
    read_word_in_memory();
    if (!address) return;
    *((long*)r4300.fpr_single[lfft]) = word;
@@ -3217,7 +3230,7 @@ static void LDC1()
 {
    if (check_cop1_unusable()) return;
    r4300.pc+=4;
-   address = lfoffset+r4300.gpr[lfbase];
+   address = ea64(r4300.gpr[lfbase], lfoffset);
    read_dword_in_memory();
    if (!address) return;
    *((long long*)r4300.fpr_double[lfft]) = dword;
@@ -3226,7 +3239,7 @@ static void LDC1()
 static void LD()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    read_dword_in_memory();
    if (!address) return;
    irt = dword;
@@ -3237,7 +3250,7 @@ static void SC()
    r4300.pc+=4;
    if(r4300.llbit)
      {
-	address = iimmediate + irs32;
+	address = ea64(*PC.f.i.rs, iimmediate);
 	word = (unsigned long)(irt & 0xFFFFFFFF);
 	write_word_in_memory();
 	check_memory();
@@ -3254,7 +3267,7 @@ static void SWC1()
 {
    if (check_cop1_unusable()) return;
    r4300.pc+=4;
-   address = lfoffset+r4300.gpr[lfbase];
+   address = ea64(r4300.gpr[lfbase], lfoffset);
    word = *((long*)r4300.fpr_single[lfft]);
    write_word_in_memory();
    check_memory();
@@ -3264,7 +3277,7 @@ static void SDC1()
 {
    if (check_cop1_unusable()) return;
    r4300.pc+=4;
-   address = lfoffset+r4300.gpr[lfbase];
+   address = ea64(r4300.gpr[lfbase], lfoffset);
    dword = *((unsigned long long*)r4300.fpr_double[lfft]);
    write_dword_in_memory();
    check_memory();
@@ -3273,11 +3286,38 @@ static void SDC1()
 static void SD()
 {
    r4300.pc+=4;
-   address = iimmediate + irs32;
+   address = ea64(*PC.f.i.rs, iimmediate);
    dword = irt;
    write_dword_in_memory();
    check_memory();
 }
+
+static void LLD()
+{
+   r4300.pc+=4;
+   address = ea64(*PC.f.i.rs, iimmediate);
+   read_dword_in_memory();
+   if (!address) return;
+   irt = dword;
+   r4300.llbit = 1;
+}
+
+static void SCD()
+{
+   r4300.pc+=4;
+   if (r4300.llbit)
+     {
+	address = ea64(*PC.f.i.rs, iimmediate);
+	dword = irt;
+	write_dword_in_memory();
+	check_memory();
+	r4300.llbit = 0;
+	irt = 1;
+     }
+   else irt = 0;
+}
+
+static void PREF() { r4300.pc+=4; }
 
 /*static*/ void (*interp_ops[64])(void) =
 {
@@ -3287,8 +3327,8 @@ static void SD()
    DADDI  , DADDIU, LDL , LDR  , NI  , NI  , NI   , NI   ,
    LB     , LH    , LWL , LW   , LBU , LHU , LWR  , LWU  ,
    SB     , SH    , SWL , SW   , SDL , SDR , SWR  , CACHE,
-   LL     , LWC1  , NI  , NI   , NI  , LDC1, NI   , LD   ,
-   SC     , SWC1  , NI  , NI   , NI  , SDC1, NI   , SD
+   LL     , LWC1  , NI  , PREF , LLD , LDC1, NI   , LD   ,
+   SC     , SWC1  , NI  , NI   , SCD , SDC1, NI   , SD
 };
 
 void prefetch()
@@ -3323,6 +3363,11 @@ void pure_interpreter()
      {
 	prefetch();
 	interp_ops[((op >> 26) & 0x3F)]();
+#ifdef FF7_DIAG
+	if ((unsigned long)r4300.pc == 0x80000910) ff7_diag_printf("ABORT cause=%08lx epc=%08lx sr=%08lx bad=%08lx", (unsigned long)r4300.reg_cop0[13], (unsigned long)r4300.reg_cop0[14], (unsigned long)r4300.reg_cop0[12], (unsigned long)r4300.reg_cop0[8]); if ((unsigned long)r4300.pc == 0x80000910) ff7_diag_printf("ABORT entry ra=%08lx a0=%08lx a1=%08lx sp=%08lx", (unsigned long)r4300.gpr[31], (unsigned long)r4300.gpr[4], (unsigned long)r4300.gpr[5], (unsigned long)r4300.gpr[29]);
+	{ static unsigned int n; if ((++n & 0x3FFFFF) == 0 && (n >> 22) <= 24) ff7_diag_printf("PCSAMPLE #%u pc=%08lx ra=%08lx a0=%08lx", n >> 22, (unsigned long)r4300.pc, (unsigned long)r4300.gpr[31], (unsigned long)r4300.gpr[4]);
+   { unsigned long sp=(unsigned long)r4300.gpr[29]&0x7FFFFF; unsigned long*r=(unsigned long*)rdram; if((n&0x3FFFFF)==0 && (n>>22)==1) { int k; for(k=0;k<24;k++) ff7_diag_printf("STK sp+%02x=%08lx",k*4,r[sp/4+k]); } } }
+#endif
 #ifdef DBG
 	if (debugger_mode) update_debugger();
 #endif
