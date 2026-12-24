@@ -15,6 +15,7 @@
 #include "../libgui/Gui.h"
 #include "../libgui/InputManager.h"
 #include "../main/wii64config.h"
+#include "../main/rom.h"
 extern "C" {
 #include "../fileBrowser/fileBrowser.h"
 #include "../fileBrowser/fileBrowser-DVD.h"
@@ -395,10 +396,13 @@ void FF7Menu::drawText(Graphics& g, int x, int y, float size, const char* s, GXC
 	GX_SetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_TEXA, GX_CA_RASA, GX_CA_ZERO);
 	g.enableBlending(true);
 	float sc = size / FF7FONT_SIZE;
-	for (int pass = shadow ? 0 : 1; pass < 2; pass++) {
-		int ox = pass ? 0 : (size >= 22 ? 2 : 1), oy = ox;
-		GXColor col = pass ? c : BLACK;
-		col.a = (u8)((pass ? c.a : 210) * clamp01(a));
+	// pass 0..7: dark outline in 8 directions (1 px, 2 px for big text); pass 8: the text itself
+	static const int DX[8] = { -1, 1, 0, 0, -1, 1, -1, 1 }, DY[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
+	int o = size >= 24 ? 2 : 1;
+	for (int pass = shadow ? 0 : 8; pass < 9; pass++) {
+		int ox = pass < 8 ? DX[pass] * o : 0, oy = pass < 8 ? DY[pass] * o : 0;
+		GXColor col = pass == 8 ? c : (GXColor){6, 8, 24, 255};
+		col.a = (u8)((pass == 8 ? c.a : 235) * clamp01(a));
 		g.setColor(col);
 		float cx = (float)(x + ox);
 		for (const char* p = s; *p; p++) {
@@ -429,20 +433,21 @@ void FF7Menu::drawGrad(Graphics& g, int x, int y, int w, int h, GXColor top, GXC
 	g.fillRect(x, y, w, h);
 }
 
-void FF7Menu::drawWindow(Graphics& g, int x, int y, int w, int h, float a)
+void FF7Menu::drawWindow(Graphics& g, int x, int y, int w, int h, float a, bool opaque)
 {
 	g.setTEV(GX_PASSCLR);
 	g.enableBlending(true);
 	const int R = 9, T = 3;
 	GXColor border[4] = { {255, 255, 255, 255}, {200, 206, 224, 255}, {105, 110, 138, 255}, {200, 206, 224, 255} };
 	GXColor dark[4]   = { {8, 10, 28, 255}, {8, 10, 28, 255}, {8, 10, 28, 255}, {8, 10, 28, 255} };
-	GXColor fill[4]   = { {58, 92, 200, 224}, {26, 48, 148, 224}, {6, 14, 70, 226}, {22, 40, 132, 224} };
+	const u8 FA = opaque ? 255 : 150;   // body alpha: see-through so the art shows; borders stay opaque
+	GXColor fill[4]   = { {58, 92, 200, FA}, {26, 48, 148, FA}, {6, 14, 70, FA}, {22, 40, 132, FA} };
 	for (int i = 0; i < 4; i++) { border[i].a = (u8)(border[i].a * a); dark[i].a = (u8)(dark[i].a * a * 0.85f); fill[i].a = (u8)(fill[i].a * a); }
 	// dark 1px outer edge, then light bevelled ring, then the gradient body
 	roundedRing(g, dark, x - 1, y - 1, w + 2, h + 2, R + 1, 1);
 	roundedRing(g, border, x, y, w, h, R, T - 1);
 	GXColor inner[4] = { {20, 24, 60, 255}, {20, 24, 60, 255}, {20, 24, 60, 255}, {20, 24, 60, 255} };
-	for (int i = 0; i < 4; i++) inner[i].a = (u8)(110 * a);
+	for (int i = 0; i < 4; i++) inner[i].a = (u8)((opaque ? 255 : 110) * a);
 	roundedRing(g, inner, x + T - 1, y + T - 1, w - 2 * (T - 1), h - 2 * (T - 1), R - 2, 1);
 	roundedFill(g, fill, x + T, y + T, w - 2 * T, h - 2 * T, x + T, y + T, w - 2 * T, h - 2 * T, R - T + 1);
 }
@@ -474,6 +479,65 @@ void FF7Menu::drawHand(Graphics& g, int ox, int oy, float a)
 
 // ---------------------------------------------------------------- scene
 
+// Shared "Loading Part N" window (menu banner and the in-game-start screen).
+static char gLoadName[48] = "";
+static int gLoadPart = 0;
+
+void FF7Menu::loadingWindow(Graphics& g, float a)
+{
+	drawWindow(g, 150, 188, 340, 104, a);
+	char buf[64];
+	snprintf(buf, sizeof(buf), "Loading Part %d", gLoadPart > 0 ? gLoadPart : 1);
+	drawText(g, 320 - (int)(textWidth(buf, 28) / 2), 202, 28, buf, WHITE, a);
+	char nm[64]; fitText(gLoadName, 20, 300, nm, sizeof(nm));
+	drawText(g, 320 - (int)(textWidth(nm, 20) / 2), 245, 20, nm, LABEL, a);
+}
+
+void FF7Menu::drawLoadingScreen(Graphics& g)
+{
+	// GX state for 2D drawing; no texture is loaded or allocated here besides the compiled-in font atlas.
+	GX_SetZTexture(GX_ZT_DISABLE, GX_TF_Z8, 0);
+	GX_SetZCompLoc(GX_TRUE);
+	GX_SetFog(GX_FOG_NONE, 0, 1, 0, 1, (GXColor){0, 0, 0, 255});
+	GX_SetCoPlanar(GX_DISABLE);
+	GX_SetClipMode(GX_CLIP_ENABLE);
+	GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+	GX_SetZMode(GX_ENABLE, GX_ALWAYS, GX_TRUE);
+	GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+	GX_SetColorUpdate(GX_ENABLE); GX_SetAlphaUpdate(GX_ENABLE);
+	GX_SetCullMode(GX_CULL_NONE);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_NRM, GX_NRM_XYZ, GX_F32, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
+	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+	GX_ClearVtxDesc();
+	GX_SetVtxDesc(GX_VA_PTNMTXIDX, GX_PNMTX0);
+	GX_SetVtxDesc(GX_VA_TEX0MTXIDX, GX_TEXMTX0);
+	GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_CLR0, GX_DIRECT);
+	GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+	GX_InvVtxCache();
+	g.setTEV(GX_PASSCLR);
+	g.newModelView(); g.loadModelView(); g.loadOrthographic();
+	g.setDepth(0.0f);
+	g.setTransparency(1.0f);
+	Mtx tm; guMtxIdentity(tm); GX_LoadTexMtxImm(tm, GX_TEXMTX0, GX_MTX2x4);
+	g.clearEFB((GXColor){0, 0, 0, 0xFF}, GX_MAX_Z24);
+	drawFallbackBg(g);
+	g.enableBlending(true);
+	loadingWindow(g, 1.0f);
+#ifdef FF7_DIAG
+	{
+		char buf[96];
+		snprintf(buf, sizeof(buf), "ROM: %s CRC %08X:%08X", ROM_SETTINGS.goodname, (unsigned)ROM_HEADER.CRC1, (unsigned)ROM_HEADER.CRC2);
+		drawText(g, 36, 430, 17, buf, (GXColor){150, 255, 150, 255}, 1.0f);
+	}
+#endif
+	g.setTEV(GX_PASSCLR);
+}
+
+void ff7menu_draw_loading_screen(Graphics& g) { FF7Menu::getInstance().drawLoadingScreen(g); }
+
 void FF7Menu::drawScene(Graphics& g, bool customBg)
 {
 	(void)customBg;
@@ -483,22 +547,22 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 	float open = (now - screenT0) / 1000.0f;
 	const float DUR = 0.35f;
 	float p1 = easeOut((open - 0.00f) / DUR), p2 = easeOut((open - 0.08f) / DUR);
-	float p3 = easeOut((open - 0.16f) / DUR), p4 = easeOut((open - 0.12f) / DUR);
+	float p4 = easeOut((open - 0.12f) / DUR);
+	bool credits = (mode == MODE_CREDITS);
 
-	// geometry
-	const int PX = 40, PY = 34, PW = 390, PH = 292;
-	const int CX = 440, CY = 34, CW = 160, CH = 198;
-	const int SX = 440, SY = 244, SW = 160, SH = 82;
-	const int IX = 40, IY = 338, IW = 560, IH = 96;
-	int ox1 = -(int)((1 - p1) * 90), ox2 = (int)((1 - p2) * 90), ox3 = (int)((1 - p3) * 90), oy4 = (int)((1 - p4) * 70);
+	// geometry: side columns, open middle; all inside x 32-608, y 28-452
+	const int PX = 36, PY = 36, PW = 200, PH = 294;
+	const int CX = 480, CY = 36, CW = 124, CH = 294;
+	const int IX = 244, IY = 344, IW = 360, IH = 100;
+	int ox1 = -(int)((1 - p1) * 90), ox2 = (int)((1 - p2) * 90), oy4 = (int)((1 - p4) * 70);
+	int handTx = 0, handTy = 0;
 
+	if (!credits) {
 	// -- parts window
 	drawWindow(g, PX + ox1, PY, PW, PH, p1);
-	int handTx = 0, handTy = 0;
 	for (int i = 0; i < 4; i++) {
 		Slot& s = slots[i];
-		int rx = PX + ox1, ry = PY + 12 + i * 68;
-		float dim = s.present ? 1.0f : 0.55f;
+		int rx = PX + ox1, ry = PY + 7 + i * 70;
 		int shx = 0; float flash = 0;
 		if (shakeSlot == i) {
 			float el = (now - shakeT0) / 1000.0f;
@@ -508,83 +572,69 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 		rx += shx;
 		if (!inCmd && i == sel) {
 			GXColor hi[4] = { {255, 255, 255, (u8)(46 * p1)}, {255, 255, 255, (u8)(12 * p1)}, {255, 255, 255, (u8)(12 * p1)}, {255, 255, 255, (u8)(46 * p1)} };
-			g.setTEV(GX_PASSCLR); g.enableBlending(true); g.setColor(hi); g.fillRect(rx + 8, ry, PW - 16, 64);
+			g.setTEV(GX_PASSCLR); g.enableBlending(true); g.setColor(hi); g.fillRect(rx + 6, ry, PW - 12, 66);
 		}
 		if (flash > 0) {
 			g.setTEV(GX_PASSCLR); g.enableBlending(true);
-			g.setColor((GXColor){255, 40, 40, (u8)(120 * flash * p1)}); g.fillRect(rx + 8, ry, PW - 16, 64);
+			g.setColor((GXColor){255, 40, 40, (u8)(120 * flash * p1)}); g.fillRect(rx + 6, ry, PW - 12, 66);
 		}
-		if (i < 3) { g.setTEV(GX_PASSCLR); g.setColor((GXColor){150, 170, 230, (u8)(70 * p1)}); g.fillRect(rx + 12, ry + 66, PW - 24, 1); }
-		// thumbnail frame
-		int tx = rx + 54, ty = ry + 4;
+		if (i < 3) { g.setTEV(GX_PASSCLR); g.setColor((GXColor){150, 170, 230, (u8)(70 * p1)}); g.fillRect(rx + 10, ry + 68, PW - 20, 1); }
+		// thumbnail frame 40x40 (hand gutter on the left)
+		int tx = rx + 36, ty = ry + 13;
 		g.setTEV(GX_PASSCLR); g.enableBlending(true);
-		g.setColor((GXColor){200, 206, 224, (u8)(255 * p1)}); g.fillRect(tx - 2, ty - 2, 60, 60);
+		g.setColor((GXColor){200, 206, 224, (u8)(255 * p1)}); g.fillRect(tx - 2, ty - 2, 44, 44);
 		if (s.thumbOk) {
 			GX_LoadTexObj(&s.thumb, GX_TEXMAP0);
 			g.setTEV(GX_MODULATE);
 			u8 al = (u8)((s.present ? 255 : 110) * p1);
-			g.setColor((GXColor){255, 255, 255, al}); g.drawImage(0, tx, ty, 56, 56, 0, 1, 0, 1);
+			g.setColor((GXColor){255, 255, 255, al}); g.drawImage(0, tx, ty, 40, 40, 0, 1, 0, 1);
 			g.setTEV(GX_PASSCLR);
 		} else {
 			GXColor q[4] = { {40, 56, 120, 255}, {30, 40, 100, 255}, {10, 16, 56, 255}, {30, 40, 100, 255} };
 			for (int k = 0; k < 4; k++) q[k].a = (u8)(255 * p1);
-			g.setColor(q); g.fillRect(tx, ty, 56, 56);
+			g.setColor(q); g.fillRect(tx, ty, 40, 40);
 		}
-		// text
-		char nm[48], buf[64];
-		if (s.title[0]) snprintf(nm, sizeof(nm), "%s", s.title); else snprintf(nm, sizeof(nm), "Part %d", i + 1);
-		fitText(nm, 23, 190, buf, sizeof(buf));
-		drawText(g, rx + 124, ry + 6, 23, buf, s.present ? WHITE : DIMTXT, p1 * dim + (s.present ? 0 : 0.25f));
-		if (s.present) {
-			const char* fn = strrchr(s.path, '/'); fn = fn ? fn + 1 : s.path;
-			fitText(fn, 17, 190, buf, sizeof(buf));
-			drawText(g, rx + 124, ry + 37, 17, buf, DIMTXT, p1);
-			drawTextRight(g, rx + PW - 16, ry + 6, 17, "Ready", LABEL, p1);
-			if (s.size >= (1u << 20)) snprintf(buf, sizeof(buf), "%u MB", (s.size + (1u << 19)) >> 20);
-			else snprintf(buf, sizeof(buf), "%u KB", s.size >> 10);
-			drawTextRight(g, rx + PW - 16, ry + 37, 17, buf, WHITE, p1);
-		} else {
-			drawText(g, rx + 124, ry + 37, 17, "Empty", DIMTXT, p1);
-		}
-		if (!inCmd && i == sel) { handTx = PX + ox1 + 8; handTy = ry + 20; }
+		char nm[48];
+		snprintf(nm, sizeof(nm), "Part %d", i + 1);
+		drawText(g, rx + 84, ry + 11, 20, nm, s.present ? WHITE : DIMTXT, p1);
+		drawText(g, rx + 84, ry + 37, 17, s.present ? "Ready" : "Empty", s.present ? LABEL : DIMTXT, p1);
+		if (!inCmd && i == sel) { handTx = PX + ox1 + 4; handTy = ry + 25; }
 	}
 
-	// -- command window
+	// -- command + storage window (right column)
 	drawWindow(g, CX + ox2, CY, CW, CH, p2);
 	static const char* cmdNames[CMD_COUNT] = { "Play", "Settings", "Controls", "Credits", "Quit" };
 	for (int i = 0; i < CMD_COUNT; i++) {
-		int cy = CY + 18 + i * 34;
+		int cy = CY + 14 + i * 32;
 		bool disabled = (i == CMD_PLAY && !slots[sel].present);
-		drawText(g, CX + ox2 + 56, cy + 3, 20, cmdNames[i], disabled ? DIMTXT : WHITE, p2);
-		if (inCmd && i == cmdSel) { handTx = CX + ox2 + 6; handTy = cy + 1; }
+		drawText(g, CX + ox2 + 30, cy + 3, 18, cmdNames[i], disabled ? DIMTXT : WHITE, p2);
+		if (inCmd && i == cmdSel) { handTx = CX + ox2 + 2; handTy = cy; }
 	}
-
-	// -- storage window
-	drawWindow(g, SX + ox3, SY, SW, SH, p3);
-	drawText(g, SX + ox3 + 14, SY + 8, 17, "Storage", LABEL, p3);
-	drawText(g, SX + ox3 + 14, SY + 30, 16, "Disc", WHITE, p3);
-	drawTextRight(g, SX + ox3 + SW - 14, SY + 30, 16, dvdOk ? "ready" : "none", dvdOk ? WHITE : DIMTXT, p3);
-	drawText(g, SX + ox3 + 14, SY + 52, 16, "SD", WHITE, p3);
-	drawTextRight(g, SX + ox3 + SW - 14, SY + 52, 16, sdOk ? "ready" : "none", sdOk ? WHITE : DIMTXT, p3);
+	g.setTEV(GX_PASSCLR); g.enableBlending(true);
+	g.setColor((GXColor){150, 170, 230, (u8)(110 * p2)}); g.fillRect(CX + ox2 + 12, CY + 182, CW - 24, 1);
+	drawText(g, CX + ox2 + 16, CY + 192, 17, "Storage", LABEL, p2);
+	drawText(g, CX + ox2 + 16, CY + 218, 17, "Disc", WHITE, p2);
+	drawTextRight(g, CX + ox2 + CW - 12, CY + 218, 17, dvdOk ? "OK" : "None", dvdOk ? WHITE : DIMTXT, p2);
+	drawText(g, CX + ox2 + 16, CY + 244, 17, "SD", WHITE, p2);
+	drawTextRight(g, CX + ox2 + CW - 12, CY + 244, 17, sdOk ? "OK" : "None", sdOk ? WHITE : DIMTXT, p2);
 
 	// -- info window
 	drawWindow(g, IX, IY + oy4, IW, IH, p4);
 	{
 		Slot& s = slots[sel]; char buf[128], line[160];
 		if (s.title[0]) snprintf(line, sizeof(line), "Part %d - %s", sel + 1, s.title); else snprintf(line, sizeof(line), "Part %d", sel + 1);
-		drawText(g, IX + 20, IY + oy4 + 8, 25, line, s.present ? WHITE : DIMTXT, p4);
+		fitText(line, 22, IW - 40, buf, sizeof(buf));
+		drawText(g, IX + 18, IY + oy4 + 9, 22, buf, s.present ? WHITE : DIMTXT, p4);
 		if (s.present) {
-			snprintf(line, sizeof(line), "%s: %s", s.src ? "SD card" : "Disc", s.path);
-			fitText(line, 16, IW - 40, buf, sizeof(buf));
-			drawText(g, IX + 20, IY + oy4 + 42, 16, buf, LABEL, p4);
-			drawText(g, IX + 20, IY + oy4 + 66, 16, "Press A to start this part", DIMTXT, p4);
+			snprintf(line, sizeof(line), "%s: %s", s.src ? "SD" : "Disc", s.path);
+			fitText(line, 17, IW - 36, buf, sizeof(buf));
+			drawText(g, IX + 18, IY + oy4 + 40, 17, buf, LABEL, p4);
+			drawText(g, IX + 18, IY + oy4 + 66, 17, "A: Select   B: Back", WHITE, p4);
 		} else {
-			drawText(g, IX + 20, IY + oy4 + 42, 16, "Empty - no ROM file for this part", DIMTXT, p4);
-			snprintf(line, sizeof(line), "Add part%d.z64 to ff7/ (disc) or the SD card", sel + 1);
-			fitText(line, 15, IW - 190, buf, sizeof(buf));
-			drawText(g, IX + 20, IY + oy4 + 66, 15, buf, DIMTXT, p4);
+			drawText(g, IX + 18, IY + oy4 + 40, 17, "Empty - no ROM for this part", DIMTXT, p4);
+			snprintf(line, sizeof(line), "Add part%d.z64 to ff7/", sel + 1);
+			drawText(g, IX + 18, IY + oy4 + 66, 17, line, DIMTXT, p4);
 		}
-		drawTextRight(g, IX + IW - 20, IY + oy4 + 66, 15, "A: Select   B: Back", WHITE, p4 * 0.8f);
 	}
 
 	// -- hand cursor (slides, idles)
@@ -593,14 +643,15 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 	float k = 1 - expf(-dtf * 16.0f);
 	handX += (handTx - handX) * k; handY += (handTy - handY) * k;
 	drawHand(g, (int)(handX + sinf(tt * 6.0f) * 3.0f), (int)handY, p1);
+	}
 
-	// -- credits overlay
-	if (mode == MODE_CREDITS) {
+	// -- credits: the menu is not drawn at all; dark backdrop + opaque window
+	if (credits) {
 		float c = easeOut((now - screenT0) / 1000.0f / 0.3f);
 		g.setTEV(GX_PASSCLR); g.enableBlending(true);
-		g.setColor((GXColor){0, 0, 0, (u8)(190 * c)}); g.fillRect(0, 0, 640, 480);
+		g.setColor((GXColor){0, 0, 0, (u8)(200 * c)}); g.fillRect(0, 0, 640, 480);
 		int wy = 52 + (int)((1 - c) * 30);
-		drawWindow(g, 50, wy, 540, 346, c);
+		drawWindow(g, 50, wy, 540, 346, c, true);
 		drawText(g, 320 - (int)(textWidth("Credits", 28) / 2), wy + 14, 28, "Credits", WHITE, c);
 		static const char* L[] = {
 			"Launcher menu for the FF7 N64 port disc.",
@@ -613,21 +664,19 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 			"Windows and cursor are drawn in code.",
 			"This build contains no game data." };
 		for (unsigned i = 0; i < sizeof(L) / sizeof(L[0]); i++) {
-			char buf[96]; fitText(L[i], 16, 490, buf, sizeof(buf));
-			drawText(g, 78, wy + 60 + i * 26 + (i >= 1 ? 6 : 0) + (i >= 3 ? 6 : 0) + (i >= 5 ? 6 : 0), 16, buf, (i == 1 || i == 2) ? LABEL : WHITE, c);
+			char buf[96]; fitText(L[i], 17, 490, buf, sizeof(buf));
+			drawText(g, 78, wy + 60 + i * 26 + (i >= 1 ? 6 : 0) + (i >= 3 ? 6 : 0) + (i >= 5 ? 6 : 0), 17, buf, (i == 1 || i == 2) ? LABEL : WHITE, c);
 		}
-		drawTextRight(g, 566, wy + 346 - 30, 15, "B: Back", WHITE, c * 0.8f);
+		drawTextRight(g, 566, wy + 346 - 30, 17, "B: Back", WHITE, c);
 	}
 
 	// -- loading / error banner
 	if (pendingLaunch >= 0 || busy) {
 		g.setTEV(GX_PASSCLR); g.enableBlending(true);
 		g.setColor((GXColor){0, 0, 0, 140}); g.fillRect(0, 0, 640, 480);
-		drawWindow(g, 170, 190, 300, 90, 1.0f);
-		const char* m = "Loading...";
-		drawText(g, 320 - (int)(textWidth(m, 28) / 2), 204, 28, m, WHITE, 1.0f);
-		char buf[64]; snprintf(buf, sizeof(buf), "Part %d", (pendingLaunch >= 0 ? pendingLaunch : sel) + 1);
-		drawText(g, 320 - (int)(textWidth(buf, 18) / 2), 242, 18, buf, LABEL, 1.0f);
+		int part = (pendingLaunch >= 0 ? pendingLaunch : sel);
+		setLoadingInfo(part);
+		loadingWindow(g, 1.0f);
 	} else if (errMsg[0] && now - errT0 < 3000) {
 		g.setTEV(GX_PASSCLR); g.enableBlending(true);
 		g.setColor((GXColor){0, 0, 0, 120}); g.fillRect(0, 0, 640, 480);
@@ -635,6 +684,14 @@ void FF7Menu::drawScene(Graphics& g, bool customBg)
 		drawText(g, 320 - (int)(textWidth(errMsg, 20) / 2), 218, 20, errMsg, WHITE, 1.0f);
 	}
 	g.setTEV(GX_PASSCLR);
+}
+
+void FF7Menu::setLoadingInfo(int part)
+{
+	const Slot& s = slots[part];
+	gLoadPart = part + 1;
+	if (s.title[0]) snprintf(gLoadName, sizeof(gLoadName), "%s", s.title);
+	else { const char* fn = strrchr(s.path, '/'); snprintf(gLoadName, sizeof(gLoadName), "%s", fn ? fn + 1 : s.path); }
 }
 
 void FF7Menu::drawFallbackBg(Graphics& g)
@@ -734,6 +791,7 @@ void FF7Menu::doLaunch()
 {
 	int idx = pendingLaunch;
 	Slot s = slots[idx]; // copy: thumbs are freed below
+	setLoadingInfo(idx);
 	logMem("before releasing menu art");
 	freeThumbs();
 	MenuBackground::getInstance().freeAll();

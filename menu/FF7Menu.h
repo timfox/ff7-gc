@@ -19,6 +19,8 @@ namespace menu {
 
 // Shared one-time DVD drive init (cached): the drive is reset at most once per boot.
 bool ff7menu_dvd_ok();
+// Called from Graphics::setInGameVMode() when a ROM starts.
+void ff7menu_draw_loading_screen(Graphics& gfx);
 
 class FF7Menu
 {
@@ -34,6 +36,8 @@ public:
 	void stockFrame(Graphics& gfx);
 	// After swapBuffers: runs a pending ROM launch outside of the frame.
 	void afterFrame();
+	// Replaces the old black "Starting ROM" screen: sets its own GX state, clears and draws the loading window.
+	void drawLoadingScreen(Graphics& gfx);
 
 private:
 	FF7Menu();
@@ -54,7 +58,7 @@ private:
 	void readNames();
 	void input(Pads& p);
 	void drawScene(Graphics& gfx, bool customBg);
-	void drawWindow(Graphics& gfx, int x, int y, int w, int h, float a);
+	void drawWindow(Graphics& gfx, int x, int y, int w, int h, float a, bool opaque = false);
 	void drawText(Graphics& gfx, int x, int y, float size, const char* s, GXColor c, float a, bool shadow = true);
 	void drawTextRight(Graphics& gfx, int xr, int y, float size, const char* s, GXColor c, float a);
 	float textWidth(const char* s, float size);
@@ -67,6 +71,8 @@ private:
 	void logMem(const char* tag);
 	void enterStock(int frameIndex);
 	void openedNow();
+	void loadingWindow(Graphics& gfx, float a);
+	void setLoadingInfo(int part);
 
 	Mode mode;
 	bool scanned, sdOk, dvdOk, thumbsLoaded, fontReady;

@@ -29,6 +29,7 @@
 #endif
 
 #include "../main/rom.h"
+#include "../menu/FF7Menu.h"
 
 extern "C" void ScanPADSandReset(u32 _);
 void video_mode_init(GXRModeObj *rmode, unsigned int *fb1, unsigned int *fb2);
@@ -592,20 +593,10 @@ void Graphics::setInGameVMode() {
 	//GX_SetCopyFilter(vmode->aa,vmode->sample_pattern,deflicker ? GX_TRUE : GX_FALSE,vmode->vfilter);
 
 	if(r4300.pc == 0xa4000040) {
-		GXColor fontColor = {150, 255, 150, 255};
-		IplFont::getInstance().drawInit(fontColor);
-
-		char countryString[32];
-		char buf[400];
-		countrycodestring(ROM_HEADER.Country_code & 0xFF, countryString);
-
+		// FF7 menu style loading screen (replaces the black screen with green debug text).
 		for (int i = 0; i < 2; i++)
 		{
-			clearEFB((GXColor){0, 0, 0, 0xFF}, GX_MAX_Z24);
-			sprintf(buf, "Starting ROM: [%s]", ROM_SETTINGS.goodname);
-			IplFont::getInstance().drawString(80,280,buf, 0.5, false);
-			sprintf(buf, "Region: [%s] CRC [%08X:%08X]", countryString, ROM_HEADER.CRC1, ROM_HEADER.CRC2 );
-			IplFont::getInstance().drawString(80,310,buf, 0.5, false);
+			ff7menu_draw_loading_screen(*this);
 			GX_CopyDisp(xfb[which_fb], GX_TRUE);
 			GX_DrawDone();
 			VIDEO_SetNextFramebuffer(xfb[which_fb]);

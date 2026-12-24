@@ -26,7 +26,26 @@ extern "C" {
 
 namespace menu {
 
-enum { HOLD_MS = 7000, FADE_MS = 1750, PRELOAD_MS = 1000, CHUNK = 64*1024, DIM_ALPHA = 55 };
+enum { HOLD_MS = 7000, FADE_MS = 1750, PRELOAD_MS = 1000, CHUNK = 64*1024, DIM_ALPHA = 0, DIM_FULL = 22 };
+
+// Per-background framing (numbers only). Index = file number 1..10.
+// scale: enlargement of the 640x480 picture; shiftL: pixels the picture moves LEFT (0..640*(scale-1));
+// vy: vertical position inside the enlarged picture, 0 = top edge aligned, 1 = bottom edge aligned.
+// Values are clamped so the enlarged picture always covers the whole screen (no borders).
+struct Framing { float scale, shiftL, vy; };
+static const Framing kFrame[11] = {
+	{1.00f,   0, 0.5f},                 // unused
+	{1.20f, 120, 0.5f},                 // 01 Cloud (subject on the right)
+	{1.00f,   0, 0.5f},                 // 02
+	{1.00f,   0, 0.5f},                 // 03
+	{1.00f,   0, 0.5f},                 // 04
+	{1.10f,  40, 0.5f},                 // 05 Tifa
+	{1.20f,   0, 1.0f},                 // 06 Cid (sits low: show lower part, move up)
+	{1.00f,   0, 0.5f},                 // 07
+	{1.00f,   0, 0.5f},                 // 08
+	{1.00f,   0, 0.5f},                 // 09
+	{1.00f,   0, 0.5f},                 // 10
+};
 
 static unsigned long long nowMs() { return ticks_to_millisecs(gettime()); }
 
@@ -178,9 +197,15 @@ void MenuBackground::drawTex(Graphics& gfx, Slot& s, int alpha)
 	gfx.setTEV(GX_MODULATE);
 	gfx.setColor((GXColor){255, 255, 255, (u8)alpha});
 	gfx.enableBlending(alpha < 255);
-	// Same geometry as the stock backdrop: 4:3 fills 640x480, widescreen fills the 848 wide logical area.
-	if (screenMode) gfx.drawImage(0, -104, 0, 848, 480, 0, 1, 0, 1);
-	else            gfx.drawImage(0, 0, 0, 640, 480, 0, 1, 0, 1);
+	// Base geometry as the stock backdrop: 4:3 fills 640x480, widescreen fills the 848 wide logical area.
+	int bx = screenMode ? -104 : 0, bw = screenMode ? 848 : 640, bh = 480;
+	const Framing& f = kFrame[(s.idx >= 1 && s.idx <= 10) ? s.idx : 0];
+	float sc = f.scale < 1.0f ? 1.0f : f.scale;
+	int w = (int)(bw * sc + 0.5f), h = (int)(bh * sc + 0.5f);
+	int sl = (int)f.shiftL; if (sl < 0) sl = 0; if (sl > w - bw) sl = w - bw;
+	float vy = f.vy < 0 ? 0 : (f.vy > 1 ? 1 : f.vy);
+	int up = (int)((h - bh) * vy + 0.5f);
+	gfx.drawImage(0, bx - sl, -up, w, h, 0, 1, 0, 1);
 }
 
 bool MenuBackground::draw(Graphics& gfx)
@@ -206,12 +231,15 @@ bool MenuBackground::draw(Graphics& gfx)
 				if (!nxt.mem && !beginLoad(nxt, avail[nextPos])) { multi = false; count = 1; }
 				else if (nxt.mem && !stepLoad(nxt, CHUNK)) { freeSlot(nxt); multi = false; count = 1; }
 			}
-			if (multi && el >= HOLD_MS && nxt.ready) { state = 1; stateT0 = t; el = 0; }
+			if (multi && el >= HOLD_MS && nxt.ready) {
+				state = 1; stateT0 = t; el = 0;
+				MBG_LOG("menubg: fade start cur=#%d next=#%d emu_ms=%llu retrace=%u", avail[curPos], avail[nextPos], t, (unsigned)VIDEO_GetRetraceCount());
+			}
 		}
 		if (state == 1 && el >= FADE_MS) {
 			freeSlot(cur); cur = nxt; memset(&nxt, 0, sizeof(nxt));
 			curPos = nextPos; state = 0; stateT0 = t;
-			MBG_LOG("menubg: now showing #%d", avail[curPos]);
+			MBG_LOG("menubg: now showing #%d emu_ms=%llu retrace=%u", avail[curPos], nowMs(), (unsigned)VIDEO_GetRetraceCount());
 		}
 	}
 
@@ -225,10 +253,9 @@ bool MenuBackground::draw(Graphics& gfx)
 	// Readability: subtle dark dimming over the whole picture, a bit more behind the menu area.
 	gfx.setTEV(GX_PASSCLR);
 	gfx.enableBlending(true);
-	gfx.setColor((GXColor){0, 0, 0, 40});
+	gfx.setColor((GXColor){0, 0, 0, DIM_FULL});
 	if (screenMode) gfx.fillRect(-104, 0, 848, 480); else gfx.fillRect(0, 0, 640, 480);
-	gfx.setColor((GXColor){0, 0, 0, DIM_ALPHA});
-	gfx.fillRect(40, 50, 560, 380);
+	if (DIM_ALPHA) { gfx.setColor((GXColor){0, 0, 0, DIM_ALPHA}); gfx.fillRect(40, 50, 560, 380); }
 	gfx.setTEV(GX_PASSCLR);
 	return true;
 }
