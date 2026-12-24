@@ -25,6 +25,7 @@ extern "C" {
 #include "GBI.h"
 #include "RSP.h"
 #include "gDP.h"
+extern unsigned int RDP_lleCmds;
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
@@ -1500,6 +1501,10 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 	textureTileOrg[1] = gSP.textureTile[1];
 	gSP.textureTile[0] = &gDP.tiles[tile];
 	gSP.textureTile[1] = needReplaceTex1ByTex0() ? &gDP.tiles[tile] : &gDP.tiles[(tile + 1) & 7];
+	// Low-level YUV blits (libdragon: combiner (TEX1-K4)*K5+TEX1 in 2-cycle) mean the converted texel of this
+	// tile; tile+1 is the next video line (or unrelated), so sample the same tile in both GX stages.
+	if (RDP_lleCmds != 0 && gDP.tiles[tile].format == G_IM_FMT_YUV)
+		gSP.textureTile[1] = &gDP.tiles[tile];
 	// A texrect names its own tile: make sure the texture cache is re-validated for it
 	// (otherwise consecutive rects using different tiles/palettes reuse a stale texture).
 	gDP.changed |= CHANGED_TILE | CHANGED_TMEM;

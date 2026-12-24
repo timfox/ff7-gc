@@ -1244,8 +1244,12 @@ void SUV(unsigned vt, unsigned element, signed offset, unsigned base)
         DMEM[addr + BES(0x002)] = (u8)(VR[vt][06] >> 7);
         DMEM[addr + BES(0x003)] = (u8)(VR[vt][07] >> 7);
         break;
-    default: /* Completely legal, just never seen it be done. */
-        message("SUV\nWeird addr.");
+    default: /* Completely legal: libdragon's MPEG-1 motion compensation stores rows at any byte offset. */
+        {
+            register unsigned int i;
+            for (i = 0; i < 8; i++)
+                DMEM[BES((addr + b + i) & 0x00000FFF)] = (u8)(VR[vt][i] >> 7);
+        }
     }
     return;
 }

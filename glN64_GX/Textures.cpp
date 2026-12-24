@@ -156,6 +156,33 @@ inline u32 GXGetRGBA5551_RGB5A3( u64 *src, u16 x, u16 i, u8 palette )
 	return (u32) c;
 }
 
+// Real RDP YUV16 TMEM layout, as written explicitly by low-level RDP lists (libdragon yuv blitter loads the Y
+// plane with an I8 tile at TMEM+2048 and the interleaved U/V plane with an IA16 tile in the low half): texel s
+// of a row at byte b takes U,V from the 16-bit word at b + (s>>1)*2 in the low half and Y from byte
+// 2048 + b + s in the high half. Converts with K0..K3 like the interleaved loader below.
+extern unsigned int RDP_lleCmds;
+static inline u32 GXGetYUV16Split_RGBA8( u64 *src, u16 x, u16 i, u8 palette )
+{
+	const u8 *tm = (const u8*)TMEM;
+	const u32 b = (u32)(src - TMEM) << 3;
+	s32 u = (s32)tm[(b + ((x >> 1) << 1)) & 0x7FF] - 0x80;
+	s32 v = (s32)tm[(b + ((x >> 1) << 1) + 1) & 0x7FF] - 0x80;
+	s32 y = tm[0x800 | ((b + x) & 0x7FF)];
+	s32 r, g, bl;
+	(void)i;
+	if (palette & 1)
+	{
+		g = y + ((gDP.convert.k1 * u + gDP.convert.k2 * v + 0x80) >> 8);
+		if (g & ~0xFF) g = ~g >> 31 & 0xFF;
+		bl = y + ((gDP.convert.k3 * u + 0x80) >> 8);
+		if (bl & ~0xFF) bl = ~bl >> 31 & 0xFF;
+		return (u32)((g << 8) | bl);
+	}
+	r = y + ((gDP.convert.k0 * v + 0x80) >> 8);
+	if (r & ~0xFF) r = ~r >> 31 & 0xFF;
+	return (u32)((0xFF << 8) | r);
+}
+
 inline u32 GXGetUYVY8888_RGBA8( u64 *src, u16 x, u16 i, u8 palette )
 {
 	u16 color = ((u16*)src)[x^i];
@@ -1480,6 +1507,13 @@ void TextureCache_Load( CachedTexture *texInfo )
 	GetTexel = imageFormat[gDP.otherMode.textureLUT][texInfo->size][texInfo->format].GetGX;
 	texInfo->GXtexfmt = imageFormat[gDP.otherMode.textureLUT][texInfo->size][texInfo->format].GXtexfmt;
 	GXsize = imageFormat[gDP.otherMode.textureLUT][texInfo->size][texInfo->format].GXsize;
+	const bool yuvSplit = (RDP_lleCmds != 0) && (texInfo->format == G_IM_FMT_YUV) && (texInfo->size == G_IM_SIZ_16b);
+	if (yuvSplit)
+	{
+		GetTexel = GXGetYUV16Split_RGBA8;
+		texInfo->GXtexfmt = GX_TF_RGBA8;
+		GXsize = 4;
+	}
 
 	//If realWidth or realHeight do not match the GX texture block size, then specify a compatible blocksize
 	int blockWidth = (GXsize == 1) ? 8 : 4;
@@ -1524,7 +1558,7 @@ void TextureCache_Load( CachedTexture *texInfo )
 
 	line = texInfo->line;
 
-	if (((texInfo->format == G_IM_FMT_YUV) && (texInfo->size == G_IM_SIZ_16b)) || (texInfo->size == G_IM_SIZ_32b))
+	if ((((texInfo->format == G_IM_FMT_YUV) && (texInfo->size == G_IM_SIZ_16b)) && !yuvSplit) || (texInfo->size == G_IM_SIZ_32b))
 		line <<= 1;
 
 	const bool mirrorFix = TextureCache_UseMirrorFixes();
@@ -2201,6 +2235,31 @@ static void TextureCache_LoadMipChain( CachedTexture *texInfo, u32 baseTile )
 	texInfo->textureBytes = totalBytes;
 }
 
+extern u32 RDP_lleMipLevels;
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+// Hash TMEM of mip levels 1..levels (tiles base+1..), each half the size of the one before.
+static u32 _TextureCache_HashMipTiles( u32 crc, u32 base, u32 levels, u32 width, u32 height )
+{
+	for (u32 l = 1; l <= levels; l++)
+	{
+		const gDPTile *tile = &gDP.tiles[(base + l) & 7];
+		u32 w = (width >> l) ? (width >> l) : 1, h = (height >> l) ? (height >> l) : 1;
+		u32 bpl = w << tile->size >> 1;
+		u32 line = tile->line;
+		if (tile->size == G_IM_SIZ_32b) line <<= 1;
+		for (u32 y = 0; y < h; y++)
+		{
+			const u32 offset = (tile->tmem + line * y) & 0x1FF;
+			const u32 avail = (512 - offset) << 3;
+			crc = Hash_Calculate( crc, &TMEM[offset], (bpl < avail) ? bpl : avail );
+		}
+		crc = Hash_Calculate( crc, (void*)tile, 16 );
+	}
+	return crc;
+}
+
 void TextureCache_Update( u32 t )
 {
 	CachedTexture *current;
@@ -2406,6 +2465,27 @@ void TextureCache_Update( u32 t )
 	}
 
 	crc = TextureCache_CalculateCRC( t, width, height );
+	if (RDP_lleCmds != 0 && gSP.textureTile[t]->format == G_IM_FMT_YUV && gSP.textureTile[t]->size == G_IM_SIZ_16b)
+	{
+		const u8 *tm = (const u8*)TMEM;
+		for (u32 y = 0; y < height; y++)
+		{
+			const u32 b = ((gSP.textureTile[t]->tmem + gSP.textureTile[t]->line * y) << 3) & 0x7FF;
+			const u32 n = (width < 0x800 - b) ? width : 0x800 - b;
+			crc = Hash_Calculate( crc, (void*)&tm[0x800 + b], n );
+		}
+#ifdef FF7_DIAG
+		{ static unsigned int nd;
+		  if (nd < 400 && (++nd % 40) == 1) { const u32 b = (gSP.textureTile[t]->tmem << 3) & 0x7FF;
+			ff7_diag_printf("YUVTEX t=%u tile=%d tmem=%u line=%u w=%u h=%u uls=%.0f ult=%.0f Y: %02x %02x %02x %02x %02x %02x %02x %02x %02x | UV: %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x",
+			t, (int)(gSP.textureTile[t] - gDP.tiles), (unsigned)gSP.textureTile[t]->tmem, (unsigned)gSP.textureTile[t]->line, width, height, gSP.textureTile[t]->fuls, gSP.textureTile[t]->fult,
+			tm[0x800+b+5], tm[0x800+b+45], tm[0x800+b+85], tm[0x800+b+125], tm[0x800+b+165], tm[0x800+b+205], tm[0x800+b+245], tm[0x800+b+285], tm[0x800+b+300],
+			tm[b+4], tm[b+5], tm[b+44], tm[b+45], tm[b+84], tm[b+85], tm[b+124], tm[b+125], tm[b+164], tm[b+165], tm[b+204], tm[b+205]); } }
+#endif
+	}
+	const u32 lleMip = (gDP.textureMode == TEXTUREMODE_NORMAL || gDP.textureMode == TEXTUREMODE_TEXRECT) ? RDP_lleMipLevels : 0;
+	if (lleMip)
+		crc = _TextureCache_HashMipTiles( crc ^ (lleMip * 0x9E3779B1u), (u32)(gSP.textureTile[t] - gDP.tiles), lleMip, width, height );
 
 //	if (!TextureCache_Verify())
 //		current = cache.top;
@@ -2414,6 +2494,7 @@ void TextureCache_Update( u32 t )
  	while (current)
   	{
 		if ((current->crc == crc) &&
+			(current->lleMip == lleMip) &&
 //			(current->address == gDP.textureImage.address) &&
 //			(current->palette == gSP.textureTile[t]->palette) &&
 			(current->width == width) &&
@@ -2466,6 +2547,7 @@ void TextureCache_Update( u32 t )
 
 	cache.current[t]->address = gDP.textureImage.address;
 	cache.current[t]->crc = crc;
+	cache.current[t]->lleMip = (u8)lleMip;
 
 	cache.current[t]->format = gSP.textureTile[t]->format;
 	cache.current[t]->size = gSP.textureTile[t]->size;
@@ -2553,6 +2635,11 @@ void TextureCache_Update( u32 t )
 
 		cache.current[t]->max_level = (u8)levels;
 		TextureCache_LoadMipChain( cache.current[t], gSP.texture.tile + 1 );
+	}
+	else if (lleMip)
+	{
+		cache.current[t]->max_level = (u8)lleMip;
+		TextureCache_LoadMipChain( cache.current[t], (u32)(gSP.textureTile[t] - gDP.tiles) );
 	}
 	else
 		TextureCache_Load( cache.current[t] );

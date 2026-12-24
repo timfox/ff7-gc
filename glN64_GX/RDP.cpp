@@ -464,6 +464,9 @@ static inline f32 _rdpS16_16( u32 hi, u32 lo, int shift )
 }
 
 static int s_triKey = -1;
+// Highest mip level of the current low-level triangle run (0 = no mipmapping). With texture LOD on, the
+// RDP picks tile+level from the per-pixel LOD; the texture cache builds a GX mip chain from those tiles.
+u32 RDP_lleMipLevels = 0;
 static u32 s_gm;
 static gDPTile *s_tileOrg0, *s_tileOrg1;
 // End the current run of low-level triangles: restore the saved RSP/RDP state and the GX state.
@@ -472,6 +475,7 @@ static void RDP_LLETriEnd()
 	if (s_triKey < 0) return;
 	s_triKey = -1;
 	OGL_RDPTriRunEnd();
+	RDP_lleMipLevels = 0;
 	gSP.geometryMode = s_gm;
 	gSP.textureTile[0] = s_tileOrg0; gSP.textureTile[1] = s_tileOrg1;
 	gDP.changed |= CHANGED_TILE | CHANGED_RENDERMODE;
@@ -591,7 +595,8 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 	}
 
 	// A run of consecutive triangles with the same tile / Z / texture mode shares one GX state setup.
-	int key = (int)tile | (zz ? 8 : 0) | (tx ? 16 : 0);
+	u32 mip = (tx && gDP.otherMode.textureLOD == G_TL_LOD && gDP.otherMode.textureDetail == G_TD_CLAMP) ? ((c[0] >> 19) & 7) : 0;
+	int key = (int)tile | (zz ? 8 : 0) | (tx ? 16 : 0) | (int)(mip << 5);
 	if (key != s_triKey)
 	{
 		RDP_LLETriEnd();
@@ -599,6 +604,10 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 		s_tileOrg0 = gSP.textureTile[0]; s_tileOrg1 = gSP.textureTile[1];
 		gSP.textureTile[0] = &gDP.tiles[tile];
 		gSP.textureTile[1] = &gDP.tiles[(tile + 1) & 7];
+		// Mipmapped: tile+1.. are the next levels, not a second texture. Both GX stages sample the same
+		// mip chain, so the 2-cycle LOD_FRAC lerp of TEX0/TEX1 (MIPMAP_INTERPOLATE) becomes GX trilinear.
+		RDP_lleMipLevels = mip;
+		if (mip) gSP.textureTile[1] = &gDP.tiles[tile];
 		gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
 		gSP.changed |= CHANGED_TEXTURE;
 		s_gm = gSP.geometryMode;
@@ -612,7 +621,7 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 	}
 
 #ifdef FF7_DIAG
-	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
+	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x lvl=%u tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, (unsigned)((c[0] >> 19) & 7), tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
 #endif
 	FF7_PROF_BEGIN(pd);
 	OGL_RDPTriEmit( X, Y, Z, col, S, T );
