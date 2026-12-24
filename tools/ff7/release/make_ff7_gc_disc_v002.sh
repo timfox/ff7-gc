@@ -29,9 +29,9 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 REL_ABS=/home/tim/gc-port/ff7/work/release-v002
 WORK_ABS=/home/tim/gc-port/ff7/work
-if [[ -f "$HERE/dols/ff7-release_v715.dol" && -f "$HERE/bin/build_gc_iso.py" ]]; then REL="$HERE"; else REL="$REL_ABS"; fi
+if [[ -f "$HERE/dols/ff7-release_v717.dol" && -f "$HERE/bin/build_gc_iso.py" ]]; then REL="$HERE"; else REL="$REL_ABS"; fi
 if [[ -d "$(dirname "$REL")/menu-bg-v001/art" ]]; then WORK="$(dirname "$REL")"; else WORK="$WORK_ABS"; fi
-DOL_DEFAULT="$REL/dols/ff7-release_v715.dol"
+DOL_DEFAULT="$REL/dols/ff7-release_v717.dol"
 ISO_PY="$REL/bin/build_gc_iso.py"
 ART="$WORK/menu-bg-v001/art"
 THUMBS="$REL/art/thumbs-v001"
