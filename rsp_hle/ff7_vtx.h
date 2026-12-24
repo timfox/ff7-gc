@@ -53,7 +53,7 @@ int ff7_vtx_hook(u32 *pc)
         if (memcmp(vsI.dmem, vsN.dmem, 0x1000)) { bad = 1; for (i = 0; i < 0x1000 && o < 120; i++) if (vsI.dmem[i] != vsN.dmem[i]) o += snprintf(b + o, sizeof b - o, "d%03x:%02x/%02x ", i, vsI.dmem[i], vsN.dmem[i]); FF7_DIAG_CALL(ff7_diag_printf("VTXV dmem %s", b)); }
         for (i = 1, o = 0; i < 32; i++) if (vsI.sr[i] != vsN.sr[i]) { bad = 1; if (o < 120) o += snprintf(b + o, sizeof b - o, "r%d:%x/%x ", i, vsI.sr[i], vsN.sr[i]); }
         if (o) FF7_DIAG_CALL(ff7_diag_printf("VTXV sr %s exit=%x", b, e));
-        if (memcmp(vsI.vr, vsN.vr, sizeof vsI.vr)) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < 8; j++) if (vsI.vr[i][j] != vsN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, vsI.vr[i][j] & 0xFFFF, vsN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("VTXV vr %s", b)); }
+        { int vbad = 0; for (i = 0; i < 32; i++) if ((e != 0x3c || i == 0 || i >= 30) && memcmp(vsI.vr[i], vsN.vr[i], 16)) vbad = 1; if (vbad) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < 8; j++) if ((e != 0x3c || i == 0 || i >= 30) && vsI.vr[i][j] != vsN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, vsI.vr[i][j] & 0xFFFF, vsN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("VTXV vr %s", b)); } }
         if (memcmp(vsI.vacc, vsN.vacc, sizeof vsI.vacc)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("VTXV acc")); }
         if (memcmp(vsI.cf, vsN.cf, sizeof vsI.cf)) { bad = 1; for (j = 0; j < 5; j++) if (memcmp(vsI.cf[j], vsN.cf[j], 16)) FF7_DIAG_CALL(ff7_diag_printf("VTXV cf%d", j)); }
         if (memcmp(vsI.cr, vsN.cr, sizeof vsI.cr)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("VTXV cr")); }

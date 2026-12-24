@@ -39,3 +39,21 @@
 #define LN_VMRG(M, D, S, i, t) do { i16 r = FVU_MERGE(cf_comp[i], VR[S][i], (i16)(t)); if ((M) & 2) VACC_L[i] = r; LD_(M, D, i, r); FLG_(M, i, 0, 0); } while (0)
 #define LN_VOR(M, D, S, i, t) do { i16 r = (i16)(VR[S][i] | (i16)(t)); if ((M) & 2) VACC_L[i] = r; LD_(M, D, i, r); } while (0)
 #define LN_VSAW(M, D, el, i) do { LD_(M, D, i, VACC[el][i]); } while (0)
+/* vce flag bit = 256 in M */
+#define VCEF_(M, i, v) do { if ((M) & 256) cf_vce[i] = (v); } while (0)
+#define LN_VAND(M, D, S, i, t) do { i16 r = (i16)(VR[S][i] & (i16)(t)); if ((M) & 2) VACC_L[i] = r; LD_(M, D, i, r); } while (0)
+#define LN_VCL(M, D, S, i, t) do { i16 vs_ = VR[S][i]; u16 VB = (u16)vs_, VC = (u16)(t); \
+    i16 sn = cf_co[i], eq = cf_ne[i] ^ 1; \
+    VC = (u16)(VC ^ (u16)(-sn)); VC = (u16)(VC + sn); \
+    i16 diff = (i16)(VB - VC); i16 uz = (i16)(((int)VB + (int)(u16)(t) - 65536) >> 31); i16 lz = (diff == 0); \
+    i16 gen = lz | uz, len = lz & uz; gen = gen & cf_vce[i]; len = len & (cf_vce[i] ^ 1); len = len | gen; gen = (VB >= VC); \
+    i16 le = FVU_MERGE(eq & sn, len, cf_comp[i]); i16 ge = FVU_MERGE(eq & (sn ^ 1), gen, cf_clip[i]); i16 c3 = FVU_MERGE(sn, le, ge); \
+    i16 r = FVU_MERGE(c3, (i16)VC, vs_); \
+    if ((M) & 2) VACC_L[i] = r; LD_(M, D, i, r); \
+    if ((M) & 32) cf_ne[i] = 0; if ((M) & 16) cf_co[i] = 0; if ((M) & 128) cf_clip[i] = ge; if ((M) & 64) cf_comp[i] = le; VCEF_(M, i, 0); } while (0)
+#define LN_VCH(M, D, S, i, t) do { i16 t_ = (i16)(t), s_ = VR[S][i]; i16 cch = (t_ == -32768) ? ~0 : 0; i16 VC = t_, sn = s_ ^ t_; \
+    sn = (sn < 0) ? ~0 : 0; VC ^= sn; i16 vce = (s_ == VC); vce &= sn; VC -= sn & ~cch; i16 eq = (s_ == VC); eq |= vce; \
+    i16 diff = sn | s_; i16 ge = (diff >= t_); sn = (u16)(sn) >> 15; i16 df2 = (VC >= s_); i16 le = (t_ < 0); le = FVU_MERGE(sn, df2, le); \
+    VC ^= (VC ^ t_) & cch; i16 comp = FVU_MERGE(sn, le, ge); i16 r = FVU_MERGE(comp, VC, s_); \
+    if ((M) & 2) VACC_L[i] = r; LD_(M, D, i, r); \
+    VCEF_(M, i, vce); if ((M) & 128) cf_clip[i] = ge; if ((M) & 64) cf_comp[i] = le; if ((M) & 32) cf_ne[i] = eq ^ 1; if ((M) & 16) cf_co[i] = sn; } while (0)
