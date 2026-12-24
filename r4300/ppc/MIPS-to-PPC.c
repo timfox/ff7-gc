@@ -25,7 +25,10 @@
  */
 /* Stage 4: inline DSRL (64-bit shift right) produced intermittent garbage in 02_rdpqdemo/07 (purple stripes,
  * runaway hex-print loop in libdragon's inspector). Root cause inside the inline sequence not found; run it
- * through the pure interpreter, which is correct. Cost is negligible (DSRL is rare). */
+ * through the pure interpreter, which is correct. Cost is negligible (DSRL is rare).
+ * Session 25 A/B (working harness, 100 s waits): two different inline sequences (rlwimi merge, and rlwinm->R0 + or)
+ * both fail identically: 02 blank, 07 'Exception (Trap)' inside dlfree (heap corruption, via gen_interupt), 05 fine.
+ * So the shift sequence is not the defect; suspect the 64-bit register state (hi word / sign flag) feeding DSRL. */
 #define INTERPRET_DSRL 1
 #include "../../main/ff7_diag.h"
 #include <string.h>
