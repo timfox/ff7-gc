@@ -219,6 +219,17 @@ void ff7_diag_vi_sample(void)
 	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx ra=%08lx s0=%08lx",
 		vi, pc, (unsigned long)r4300.last_pc, (unsigned long)r4300.reg_cop0[9],
 		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg, (unsigned long)r4300.gpr[31], (unsigned long)r4300.gpr[29]);
+	if (vi == 181 || vi == 61) {
+		unsigned long o = ((unsigned long)vi_register.vi_origin) & 0x7FFFFF; unsigned long* q = (unsigned long*)rdram + (o >> 2); unsigned int h = 2166136261u, nz = 0, k;
+		for (k = 0; k < 640*240/2; k++) { h ^= q[k]; h *= 16777619u; nz += (q[k] != 0); }
+		ff7_diag_printf("FB origin=%06lx hash=%08x nonzero=%u first: %08lx %08lx %08lx %08lx @+0x4000: %08lx %08lx", o, h, nz, q[0], q[1], q[2], q[3], q[0x1000], q[0x1001]);
+	}
+	if (same == 2) {
+		unsigned long a = (pc & 0x7FFFFC) - 0x30, k;
+		ff7_diag_printf("STUCK Status=%08lx Cause=%08lx EPC=%08lx Compare=%08lx", (unsigned long)r4300.reg_cop0[12], (unsigned long)r4300.reg_cop0[13], (unsigned long)r4300.reg_cop0[14], (unsigned long)r4300.reg_cop0[11]);
+		{ unsigned long e = ((unsigned long)r4300.reg_cop0[14] & 0x7FFFFC) - 0x20; for (k = 0; k < 12; k += 4) { unsigned long* q = (unsigned long*)rdram + ((e + k*4) >> 2); ff7_diag_printf("EPCCODE %06lx: %08lx %08lx %08lx %08lx", e + k*4, q[0], q[1], q[2], q[3]); } }
+		for (k = 0; k < 24; k += 4) { unsigned long* q = (unsigned long*)rdram + ((a + k*4) >> 2); ff7_diag_printf("STUCKCODE %06lx: %08lx %08lx %08lx %08lx", a + k*4, q[0], q[1], q[2], q[3]); }
+	}
 	(void)last_ok;
 }
 void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc)

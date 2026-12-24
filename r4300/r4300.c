@@ -213,11 +213,14 @@ void go()
 	} else {
 		interpcore = 0;
 		dynacore = 1;
+		FF7_DIAG_CALL(ff7_diag_printf("[go] dynarec init cpu_inited=%d", cpu_inited));
 		if(cpu_inited) {
 			RecompCache_Init();
+			FF7_DIAG_CALL(ff7_diag_printf("[go] RecompCache_Init done"));
 			init_blocks();
 			cpu_inited = 0;
 		}
+		FF7_DIAG_CALL(ff7_diag_printf("[go] dynarec start pc=%08x", (unsigned)r4300.pc));
 		dynarec(r4300.pc);
 	}
 }

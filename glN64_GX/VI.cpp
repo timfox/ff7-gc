@@ -1,3 +1,8 @@
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+#include <ogc/system.h>
+#include <malloc.h>
 /**
  * glN64_GX - VI.cpp
  * Copyright (C) 2003 Orkin
@@ -460,7 +465,11 @@ void VI_GX_renderCpuFramebuffer()
 #ifdef HW_RVL
 		__lwp_heap_init(GXtexCache, TEXCACHE_LO,GX_TEXTURE_CACHE_SIZE, 32);
 #else //HW_RVL
-		__lwp_heap_init(GXtexCache, memalign(32,GX_TEXTURE_CACHE_SIZE),GX_TEXTURE_CACHE_SIZE, 32);
+		void* ff7_tc = memalign(32,GX_TEXTURE_CACHE_SIZE);
+#ifdef FF7_DIAG
+		ff7_diag_printf("CPUFB texcache memalign(%u)=%p a1free=%u", (unsigned)GX_TEXTURE_CACHE_SIZE, ff7_tc, (unsigned)SYS_GetArena1Size());
+#endif
+		__lwp_heap_init(GXtexCache, ff7_tc,GX_TEXTURE_CACHE_SIZE, 32);
 #endif //!HW_RVL
 #ifdef SHOW_DEBUG
 		DEBUG_registerHeap(GXtexCache, "TEX");

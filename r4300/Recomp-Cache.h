@@ -32,7 +32,7 @@
 #else
 # ifdef USE_EXPANSION
 #  ifdef GLN64_GX
-#   define RECOMP_CACHE_SIZE (7*1024*1024) //7 MB for GC with expansion pak + glN64
+#   define RECOMP_CACHE_SIZE (5*1024*1024) //5 MB (was 7): 8 MB N64 RDRAM now lives in MEM1 on Cube64, 7 MB left no room for the node heap
 #  else
 #   define RECOMP_CACHE_SIZE (6*1024*1024) //6 MB for GC with expansion pak + Rice
 #  endif

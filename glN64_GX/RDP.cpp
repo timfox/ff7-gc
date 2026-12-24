@@ -1,3 +1,5 @@
+#include <ogc/system.h>
+#include <malloc.h>
 /**
  * glN64_GX - RDP.cpp
  * Copyright (C) 2003 Orkin
@@ -595,6 +597,8 @@ BOOL RDP_ProcessList()
 
 		RDP_lleCmds++;
 #ifdef FF7_DIAG
+		{ static unsigned int fh = 2166136261u, fnum = 0, fcmd = 0; u32 k; for (k = 0; k < len; k += 4) { fh ^= *(const u32*)&mem[cur + k]; fh *= 16777619u; } fcmd++;
+		  if (op == 0x29) { if (fnum < 16) { struct mallinfo mi = mallinfo(); ff7_diag_printf("FRAME %u cmdhash=%08x cmds=%u heap used=%d free=%d arena=%d a1free=%u", fnum, fh, fcmd, mi.uordblks, mi.fordblks, mi.arena, (unsigned)SYS_GetArena1Size()); } fnum++; fh = 2166136261u; fcmd = 0; } }
 		{ static unsigned int nd; if ((op == 0x3F || op == 0x2F || op == 0x38) && nd < 24) { nd++; ff7_diag_printf("RDP cmd op=%02x w0=%08x w1=%08x cur=%06x", op, w0, w1, cur); } }
 #endif
 		if (op == 0x29)

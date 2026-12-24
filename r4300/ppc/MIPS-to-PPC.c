@@ -23,6 +23,10 @@
 /* TODO: Optimize idle branches (generate a call to gen_interrupt)
          Optimize instruction scheduling & reduce branch instructions
  */
+/* Stage 4: inline DSRL (64-bit shift right) produced intermittent garbage in 02_rdpqdemo/07 (purple stripes,
+ * runaway hex-print loop in libdragon's inspector). Root cause inside the inline sequence not found; run it
+ * through the pure interpreter, which is correct. Cost is negligible (DSRL is rare). */
+#define INTERPRET_DSRL 1
 #include "../../main/ff7_diag.h"
 #include <string.h>
 #include "MIPS-to-PPC.h"
@@ -2009,7 +2013,8 @@ static int SDC1(MIPS_instr mips){
 }
 
 static int CACHE(MIPS_instr mips){
-	return CONVERT_ERROR;
+	/* No emulated cache: CACHE ops are no-ops (matches pure_interp.c). */
+	return CONVERT_SUCCESS;
 }
 
 static int LL(MIPS_instr mips){
@@ -2723,7 +2728,7 @@ static int DSRA(MIPS_instr mips){
 
 	RegMapping rt = mapRegister64(_rt);
 	RegMapping rd = mapConstant64New(_rd, isRegisterConstant(_rt));
-	setRegisterConstant64(_rd, getRegisterConstant64(_rt) << sa);
+	setRegisterConstant64(_rd, getRegisterConstant64(_rt) >> sa); /* arithmetic; was '<<' (constant-tracking bug) */
 
 	if(sa){
 		// Shift LSW right by SA
@@ -3058,10 +3063,10 @@ static int (*gen_tlb[64])(MIPS_instr) =
    TLBP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    ERET, NI  , NI   , NI, NI, NI, NI   , NI,
-   COP0_CO_NOP, NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI
+   COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP,
+   COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP,
+   COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP,
+   COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP, COP0_CO_NOP
 };
 
 static int MFC0(MIPS_instr mips){
@@ -3226,9 +3231,15 @@ static int TLB(MIPS_instr mips){
 #endif
 }
 
+/* DMFC0/DMTC0: run the pure-interpreter implementation (libdragon uses DMFC0 on BadVAddr/EPC in its exception handler). */
+static int DMXC0_INTERP(MIPS_instr mips){
+	genCallInterp(mips);
+	return INTERPRETED;
+}
+
 static int (*gen_cop0[32])(MIPS_instr) =
 {
-   MFC0, NI, NI, NI, MTC0, NI, NI, NI,
+   MFC0, DMXC0_INTERP, NI, NI, MTC0, DMXC0_INTERP, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI,
    TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB,
    TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB
@@ -4361,6 +4372,11 @@ static int COP1(MIPS_instr mips){
 	return gen_cop1[MIPS_GET_RS(mips)](mips);
 }
 
+/* LLD/SCD/PREF: handled by the pure-interpreter implementations. */
+static int LLD_I(MIPS_instr mips){ genCallInterp(mips); return INTERPRETED; }
+static int SCD_I(MIPS_instr mips){ genCallInterp(mips); return INTERPRETED; }
+static int PREF_I(MIPS_instr mips){ return CONVERT_SUCCESS; }
+
 static int (*gen_ops[64])(MIPS_instr) =
 {
    SPECIAL, REGIMM, J   , JAL  , BEQ , BNE , BLEZ , BGTZ ,
@@ -4369,8 +4385,8 @@ static int (*gen_ops[64])(MIPS_instr) =
    DADDI  , DADDIU, LDL , LDR  , NI  , NI  , NI   , NI   ,
    LB     , LH    , LWL , LW   , LBU , LHU , LWR  , LWU  ,
    SB     , SH    , SWL , SW   , SDL , SDR , SWR  , CACHE,
-   LL     , LWC1  , NI  , NI   , NI  , LDC1, NI   , LD   ,
-   SC     , SWC1  , NI  , NI   , NI  , SDC1, NI   , SD
+   LL     , LWC1  , NI  , PREF_I, LLD_I, LDC1, NI   , LD   ,
+   SC     , SWC1  , NI  , NI   , SCD_I, SDC1, NI   , SD
 };
 
 
@@ -4657,6 +4673,11 @@ static void genCallDynaMem(memType type, int count, int reverse, int _rs, int _r
 		isPhysical = 0;
 		isVirtual = 1;
 	}
+	/* constant KSEG1 SD: always via dyna_mem (MI init-mode repeat) */
+	if(type == MEM_SD && isConstant && constant >= 0xA0000000 && constant < 0xC0000000){
+		isPhysical = 0;
+		isVirtual = 1;
+	}
 	
 	if(type < MEM_SW || type > MEM_SD)
 		isUnsafe = 0;
@@ -4702,7 +4723,9 @@ static void genCallDynaMem(memType type, int count, int reverse, int _rs, int _r
 		// If base in physical memory
 		GEN_XORIS(R0, rs, 0x8000);
 	#ifdef USE_EXPANSION
-		GEN_ANDIS(R0, R0, 0xDF80);
+		/* SD to uncached KSEG1 RDRAM must take dyna_mem: MI init-mode "hardware memset"
+		 * (libdragon) repeats the next 64-bit RDRAM store, handled in mi_repeat_store(). */
+		GEN_ANDIS(R0, R0, (type == MEM_SD) ? 0xFF80 : 0xDF80);
 	#else
 		GEN_ANDIS(R0, R0, 0xDFC0);
 	#endif
