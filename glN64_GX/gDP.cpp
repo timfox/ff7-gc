@@ -10,6 +10,7 @@
 **/
 
 #ifdef __GX__
+
 #include <gccore.h>
 #include <string.h>
 #include <stdio.h>
@@ -1477,6 +1478,10 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 	textureTileOrg[1] = gSP.textureTile[1];
 	gSP.textureTile[0] = &gDP.tiles[tile];
 	gSP.textureTile[1] = needReplaceTex1ByTex0() ? &gDP.tiles[tile] : &gDP.tiles[(tile + 1) & 7];
+	// A texrect names its own tile: make sure the texture cache is re-validated for it
+	// (otherwise consecutive rects using different tiles/palettes reuse a stale texture).
+	gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
+	gSP.changed |= CHANGED_TEXTURE;
 
 	f32 lrs = s + (lrx - ulx - 1) * dsdx;
 	f32 lrt = t + (lry - uly - 1) * dtdy;
@@ -1517,6 +1522,8 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 
 	gSP.textureTile[0] = textureTileOrg[0];
 	gSP.textureTile[1] = textureTileOrg[1];
+	gDP.changed |= CHANGED_TILE;
+	gSP.changed |= CHANGED_TEXTURE;
 
 	if (depthBuffer.current) depthBuffer.current->cleared = FALSE;
 	gDPBufferChanged( gDP.scissor.lry );
@@ -1556,6 +1563,8 @@ static void _gDPCopyWhiteToRDRAM()
 	FrameBuffer_RestampMarkers( gDP.colorImage.address, gDP.colorImage.address + numBytes - 1 );
 }
 
+extern "C" void rdp_raise_dp_int_delayed(void);
+int gDP_lleSync = 0;
 void gDPFullSync()
 {
 	FB_frame++;
@@ -1571,9 +1580,17 @@ void gDPFullSync()
 	_gDPResolveArtifactDepths();
 	gDPArtifactSynced = FALSE;
 
-	*REG.MI_INTR |= MI_INTR_DP;
+	if (gDP_lleSync)
+	{
+		// low-level RDP list (libdragon rdpq): the interrupt arrives a little after the RSP sent the list
+		rdp_raise_dp_int_delayed();
+	}
+	else
+	{
+		*REG.MI_INTR |= MI_INTR_DP;
 
-	CheckInterrupts();
+		CheckInterrupts();
+	}
 
 #ifdef DEBUG
 	DebugMsg( DEBUG_HIGH | DEBUG_HANDLED, "gDPFullSync();\n" );

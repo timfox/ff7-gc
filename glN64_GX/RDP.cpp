@@ -458,6 +458,10 @@ static void RDP_LLEEndFrame()
 }
 
 // Returns TRUE if a SYNC_FULL was executed (caller raises the DP interrupt).
+#ifdef FF7_DIAG
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+extern int gDP_lleSync;
 BOOL RDP_ProcessList()
 {
 	static BOOL inited = FALSE;
@@ -469,7 +473,6 @@ BOOL RDP_ProcessList()
 	u32 cur = *REG.DPC_CURRENT & mask & ~7u;
 	u32 end = *REG.DPC_END & mask & ~7u;
 	BOOL synced = FALSE;
-
 	while (cur < end)
 	{
 		u32 w0 = *(const u32*)&mem[cur];
@@ -479,10 +482,15 @@ BOOL RDP_ProcessList()
 		if (cur + len > end) break;	// incomplete command, resume when DPC_END advances
 
 		RDP_lleCmds++;
+#ifdef FF7_DIAG
+		{ static unsigned int nd; if ((op == 0x3F || op == 0x2F || op == 0x38) && nd < 24) { nd++; ff7_diag_printf("RDP cmd op=%02x w0=%08x w1=%08x cur=%06x", op, w0, w1, cur); } }
+#endif
 		if (op == 0x29)
 		{
 			RDP_LLEBeginFrame();
+			gDP_lleSync = 1;
 			RDP_FullSync( w0, w1 );
+			gDP_lleSync = 0;
 			RDP_LLEEndFrame();
 			synced = TRUE;
 		}

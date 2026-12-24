@@ -55,6 +55,7 @@ pu32 CR[NUMBER_OF_CP0_REGISTERS];
 u8 conf[32];
 
 int MF_SP_STATUS_TIMEOUT;
+int cxd4_yielded; /* Cube64: RSP stopped only because it polled SP_STATUS for the CPU; resume when the CPU acts */
 
 void SP_CP0_MF(unsigned int rt, unsigned int rd)
 {
@@ -70,7 +71,10 @@ void SP_CP0_MF(unsigned int rt, unsigned int rd)
 #ifdef WAIT_FOR_CPU_HOST
     if (rd == 0x4) {
         MFC0_count[rt] += 1;
-        GET_RCP_REG(SP_STATUS_REG) |= (MFC0_count[rt] >= MF_SP_STATUS_TIMEOUT);
+        if (MFC0_count[rt] >= MF_SP_STATUS_TIMEOUT) {
+            GET_RCP_REG(SP_STATUS_REG) |= SP_STATUS_HALT;
+            cxd4_yielded = 1;
+        }
     }
 #endif
     return;
@@ -151,7 +155,7 @@ static void MT_SP_RESERVED(unsigned int rt)
 }
 static void MT_CMD_START(unsigned int rt)
 {
-    const u32 source = SR[rt] & 0xFFFFFFF8ul; /* Funnelcube demo by marshallh */
+    const u32 source = SR[rt] & 0x00FFFFF8ul; /* Funnelcube demo by marshallh; DPC regs are 24-bit (Cube64: upper bits made libdragon's rdpq validator read bogus buffers) */
 
     if (GET_RCP_REG(DPC_BUFBUSY_REG)) /* lock hazards not implemented */
         message("MTC0\nCMD_START");
@@ -165,7 +169,7 @@ static void MT_CMD_END(unsigned int rt)
 {
     if (GET_RCP_REG(DPC_BUFBUSY_REG))
         message("MTC0\nCMD_END"); /* This is just CA-related. */
-    GET_RCP_REG(DPC_END_REG) = SR[rt] & 0xFFFFFFF8ul;
+    GET_RCP_REG(DPC_END_REG) = SR[rt] & 0x00FFFFF8ul;
     GBI_phase();
     return;
 }

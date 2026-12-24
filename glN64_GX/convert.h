@@ -515,15 +515,12 @@ DWordInterleaveLoop:
 	: "S"(mem), "D"(mem), "c"(numDWords)
 	: "memory", "%eax", "%edx" );
 # elif defined(GEKKO)
+	// Integer swap: the old lfs/stfs version round-tripped texel data through single-precision
+	// floats, which quiets signaling NaNs and flushes denormals (corrupting pixels).
 	do {
-		__asm__ volatile(
-			"lfs	2, 0(%0)	\n\t"
-			"lfs	3, 4(%0)	\n\t"
-			"stfs	2, 4(%0)	\n\t"
-			"stfs	3, 0(%0)	\n\t"
-			"addi	%0, %0, 8	\n\t"
-			:  "+b" (mem)
-			:: "memory", "fr2", "fr3" );
+		u32 *p = (u32*)mem;
+		u32 t = p[0]; p[0] = p[1]; p[1] = t;
+		mem = (void*)(p + 2);
 	} while( --numDWords );
 # else
 	// ok

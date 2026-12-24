@@ -344,17 +344,17 @@ EXPORT void CALL ProcessDList(void)
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
 
+extern "C" void rdp_raise_dp_int_delayed(void);
 EXPORT void CALL ProcessRDPList(void)
 {
 	// DPC_END was written (by the CPU or by the RSP via mtc0 $c9): execute DPC_CURRENT..DPC_END.
 	if (RDP_ProcessList())
 	{
 		// SYNC_FULL completed: raise the DP interrupt
-		*REG.MI_INTR |= MI_INTR_DP;
+		// the DP interrupt was scheduled by gDPFullSync (delayed, see rdp_raise_dp_int_delayed)
 #ifdef FF7_DIAG
 		{ static unsigned int n; if (n++ < 40 || (n & 63) == 0) ff7_diag_printf("RDP SYNC_FULL #%u: cmds=%u frames=%u tris_skipped=%u", n, RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped); }
 #endif
-		CheckInterrupts();
 	}
 }
 

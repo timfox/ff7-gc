@@ -132,7 +132,12 @@ unsigned int cxd4_run(struct hle_t *h)
     cxd4_kicks++;
     for (i = 0; i < NUMBER_OF_SCALAR_REGISTERS; i++) MFC0_count[i] = 0;
     *h->sp_pc = 0x04001000 | (*h->sp_pc & 0xFFC);
+    cxd4_yielded = 0;
     run_task();
     *h->sp_pc &= 0xFFC;
+    /* The RSP only 'halted' because it was spinning on SP_STATUS waiting for the CPU (e.g.
+       libdragon rdpq validator handshake: SET_SIG0|SET_INTR then wait for the CPU to clear SIG0).
+       Report it as still running; rsp_resume_if_yielded() continues it once the CPU acts. */
+    if (cxd4_yielded) *h->sp_status &= ~SP_STATUS_HALT;
     return cxd4_kicks;
 }
