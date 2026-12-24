@@ -365,6 +365,7 @@ int savestates_load(unsigned int slot)
 	// RSP, r4300 struct and interrupt queue (95%->100%)
 	stateRead(f, SP_DMEM, 0x1000);
 	stateRead(f, SP_IMEM, 0x1000);
+	{ extern void ff7_imem_touch_all(void); ff7_imem_touch_all(); }	/* invalidate native overlay signature caches */
 	stateRead(f, PIF_RAM, 0x40);
 	stateRead(f, &flashRAMInfo, sizeof(_FlashRAMInfo));
 	stateRead(f, &r4300, sizeof(r4300));

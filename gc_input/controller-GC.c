@@ -103,6 +103,7 @@ static unsigned int getButtons(int Control)
 
 #ifdef FF7_DIAG
 unsigned ff7_pad_polls;
+char ff7_pad_script;
 #endif
 static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 {
@@ -115,16 +116,41 @@ static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 
 	unsigned int b = getButtons(Control);
 #ifdef FF7_DIAG
-	/* scripted input for headless audio tests: Z starts music, A cannon, B tap (laser), Z stops music */
+	/* scripted input for headless audio tests (autoboot.cfg PadScript=N; default map: N64 Z = GC L)
+	 * 0: Z starts music, A cannon, short B tap (laser), Z stops music
+	 * 1: Z music, A cannon, then B held for ~1500 polls (looped Opus laser), release, A cannon, Z stop
+	 * 2: B held/released in 8 cycles of 180 polls held + 20 released, then A cannon
+	 * 3: music only (Z at 150)   4: looped Opus laser only (B held 150..6000) */
 	if (Control == 0) {
 		unsigned t = ff7_pad_polls++;
-		if (t >= 150 && t < 160) b |= PAD_TRIGGER_L; /* default map: N64 Z = GC L */
-		if (t >= 220 && t < 230) b |= PAD_BUTTON_A;
-		if (t >= 280 && t < 286) b |= PAD_BUTTON_B; /* held B loops the Opus laser and hits a libdragon wrap read */
-		if (t >= 400 && t < 410) b |= PAD_TRIGGER_L;
+		switch (ff7_pad_script) {
+		default:
+			if (t >= 150 && t < 160) b |= PAD_TRIGGER_L;
+			if (t >= 220 && t < 230) b |= PAD_BUTTON_A;
+			if (t >= 280 && t < 286) b |= PAD_BUTTON_B;
+			if (t >= 400 && t < 410) b |= PAD_TRIGGER_L;
+			break;
+		case 1:
+			if (t >= 150 && t < 160) b |= PAD_TRIGGER_L;
+			if (t >= 220 && t < 230) b |= PAD_BUTTON_A;
+			if (t >= 300 && t < 1800) b |= PAD_BUTTON_B;
+			if (t >= 1850 && t < 1860) b |= PAD_BUTTON_A;
+			if (t >= 1950 && t < 1960) b |= PAD_TRIGGER_L;
+			break;
+		case 2:
+			if (t >= 200 && t < 1800 && ((t - 200) % 200) < 180) b |= PAD_BUTTON_B;
+			if (t >= 1850 && t < 1860) b |= PAD_BUTTON_A;
+			break;
+		case 3: /* music (PCM8) only */
+			if (t >= 150 && t < 160) b |= PAD_TRIGGER_L;
+			break;
+		case 4: /* looped Opus laser only, held */
+			if (t >= 150 && t < 6000) b |= PAD_BUTTON_B;
+			break;
+		}
 	}
-	/* later A taps walk eepromfstest through its prompts (write scores, read back, keep data) */
-	if (Control == 0) {
+	/* later A taps walk eepromfstest through its prompts (write scores, read back, keep data); default PadScript only */
+	if (Control == 0 && ff7_pad_script == 0) {
 		unsigned t = ff7_pad_polls - 1;
 		if ((t >= 700 && t < 710) || (t >= 900 && t < 910) || (t >= 1100 && t < 1110) || (t >= 1300 && t < 1310)) b |= PAD_BUTTON_A;
 	}

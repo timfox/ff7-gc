@@ -37,6 +37,7 @@ void ff7_prof_report(void)
 		100.0*(ff7_prof[2]-last[2])/dt, ff7_prof_cnt[2]-lastc[2], 100.0*(ff7_prof[3]-last[3])/dt, ff7_prof_cnt[3]-lastc[3],
 		100.0*(ff7_prof[4]-last[4])/dt, ff7_prof_cnt[4]-lastc[4]);
 	{ extern unsigned int ff7_idle_skips; static unsigned int lis; ff7_diag_printf("PROF2 native_tri=%.1f%%(%u) native_vtx=%.1f%%(%u) idle_skips=%u", 100.0*(ff7_prof[5]-last[5])/dt, ff7_prof_cnt[5]-lastc[5], 100.0*(ff7_prof[6]-last[6])/dt, ff7_prof_cnt[6]-lastc[6], ff7_idle_skips - lis); lis = ff7_idle_skips; }
+	{ extern void ff7_ovt_report(unsigned int dt); ff7_ovt_report(dt); }
 #ifdef FF7_RSPHIST
 	{
 		extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];

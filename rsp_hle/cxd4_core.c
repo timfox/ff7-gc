@@ -51,9 +51,22 @@ p_func GBI_phase;
 
 NOINLINE void message(const char *body)
 {
-    /* cxd4 reports unimplemented/odd cases here; no host I/O on GameCube. */
-    static unsigned int n;
-    if (n++ < 32) FF7_DIAG_CALL(ff7_diag_printf("cxd4: %s", body));
+    /* cxd4 reports unimplemented/odd cases here; no host I/O on GameCube.
+     * FF7_DIAG: print each distinct (message, instruction word) once, with the RSP PC. */
+#ifdef FF7_DIAG
+    static const char *seen_b[96]; static u32 seen_w[96]; static unsigned nseen, total;
+    unsigned i; char t[64], *q = t; const char *c;
+    total++;
+    for (i = 0; i < nseen; i++) if (seen_b[i] == body && seen_w[i] == inst_word) return;
+    if (nseen >= 96) return;
+    seen_b[nseen] = body; seen_w[nseen] = inst_word; nseen++;
+    for (c = body; *c && q < t + 60; c++) *q++ = (*c == '\n') ? ' ' : *c;
+    *q = 0;
+    ff7_diag_printf("cxd4: %s op=%08x pc=%03x (distinct #%u, total %u)", t, (unsigned)inst_word,
+        (unsigned)(GET_RCP_REG(SP_PC_REG) & 0xFFF), nseen, total);
+#else
+    (void)body;
+#endif
 }
 NOINLINE void update_conf(const char *source) { (void)source; memset(conf, 0, 32); }
 NOINLINE void export_data_cache(void) {}
@@ -67,7 +80,27 @@ void export_SP_memory(void) {}
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #include "ff7_vtx.h"
 #endif
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+#include "ff7_ovl.h"
+#endif
 
+#ifdef FF7_DIAG
+/* per-IMEM-image RSP time since the last report (called from ff7_prof_report every ~5 s) */
+void ff7_ovt_report(unsigned int dt)
+{
+#ifdef FF7_OVT
+    static unsigned long long last[8]; static unsigned int lastk[8]; unsigned int k;
+    for (k = 0; k < 8; k++) { unsigned long long d = ff7_ovt_tb[k] - last[k]; unsigned int kk = ff7_ovt_kick[k] - lastk[k];
+        if (d * 200ull > dt) ff7_diag_printf("OVT %u sig=%08x w=%08x,%08x,%08x %.1f%% kicks=%u", k, k < ff7_ovt_n ? ff7_ovt_sig[k] : 0, ff7_ovt_w[k][1], ff7_ovt_w[k][2], ff7_ovt_w[k][3], 100.0 * d / dt, kk);
+        last[k] = ff7_ovt_tb[k]; lastk[k] = ff7_ovt_kick[k]; }
+#if defined(FF7_MIX)
+    { extern void ff7_ovl_report_x(void); ff7_ovl_report_x(); }
+#endif
+#else
+    (void)dt;
+#endif
+}
+#endif
 static struct hle_t *g_h;
 static int g_init;
 unsigned int cxd4_kicks;
@@ -135,6 +168,9 @@ static void cxd4_init(struct hle_t *h)
     MF_SP_STATUS_TIMEOUT = 64;          /* single-threaded: a status poll loop cannot be satisfied */
     GBI_phase = cxd4_dp_end;
     ff7_fastvu_install();
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+    ff7_ovl_init();
+#endif
 }
 
 /* Run the microcode until BREAK / HALT. Called when the CPU clears SP_STATUS.HALT. */
@@ -162,7 +198,13 @@ unsigned int cxd4_run(struct hle_t *h)
         if ((cxd4_kicks % 600) == 0) { unsigned int t2 = 0; for (k = 0; k < 1024; k++) t2 += ff7_rsp_pchist[k];
             o = 0; for (k = 0; k < 1024; k += 8) { unsigned int sm = 0; int q; for (q = 0; q < 8; q++) sm += ff7_rsp_pchist[k + q];
                 if (sm * 100ull > t2 && o < 200) o += snprintf(b + o, sizeof b - o, "%03x:%u%% ", k * 4, (unsigned)(sm * 100ull / t2)); }
-            ff7_diag_printf("PCHIST %s", b); }
+            ff7_diag_printf("PCHIST %s", b);
+            { extern unsigned int ff7_ovl_pchist[8][256], ff7_ovl_sig[8], ff7_ovl_n; unsigned int ov;
+              for (ov = 0; ov < ff7_ovl_n; ov++) { unsigned int ot = 0, j;
+                for (j = 0; j < 256; j++) ot += ff7_ovl_pchist[ov][j];
+                o = snprintf(b, sizeof b, "OVL%u sig=%08x instr=%u(%u%%):", ov, ff7_ovl_sig[ov], ot, (unsigned)(ot * 100ull / (t2 ? t2 : 1)));
+                for (j = 0; j < 256; j++) if (ff7_ovl_pchist[ov][j] * 25ull > ot && o < 200) o += snprintf(b + o, sizeof b - o, " %03x:%u%%", j * 16, (unsigned)(ff7_ovl_pchist[ov][j] * 100ull / ot));
+                ff7_diag_printf("%s", b); } } }
     }
 #endif
     *h->sp_pc &= 0xFFC;
@@ -172,3 +214,6 @@ unsigned int cxd4_run(struct hle_t *h)
     if (cxd4_yielded) *h->sp_status &= ~SP_STATUS_HALT;
     return cxd4_kicks;
 }
+#if defined(FF7_MIX) && defined(FF7_DIAG)
+void ff7_ovl_report_x(void) { ff7_ovl_report(); }
+#endif

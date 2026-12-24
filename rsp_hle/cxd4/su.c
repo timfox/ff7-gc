@@ -231,8 +231,30 @@ MT_CMD_CLOCK       ,MT_READ_ONLY       ,MT_READ_ONLY       ,MT_READ_ONLY
 };
 
 unsigned int ff7_imem_gen;
+/* IMEM byte range written since the native overlay signatures were last checked (rsp_hle/ff7_ovl.h) */
+unsigned int ff7_imem_dlo = 0, ff7_imem_dhi = 0x1000;
+void ff7_imem_touch_all(void) { ff7_imem_gen++; ff7_imem_dlo = 0; ff7_imem_dhi = 0x1000; }   /* CPU-side IMEM writes */
+#if defined(FF7_DIAG) && !defined(FF7_MIXVERIFY) && !defined(FF7_TRIVERIFY) && !defined(FF7_VTXVERIFY)
+#define FF7_OVT 1
+/* RSP wall time per IMEM image (overlay), charged at run_task exit and at each IMEM DMA */
+static inline unsigned int ff7_ovt_tbr(void) { unsigned int t; __asm__ volatile("mftb %0" : "=r"(t)); return t; }
+unsigned long long ff7_ovt_tb[8]; unsigned int ff7_ovt_sig[8], ff7_ovt_w[8][4], ff7_ovt_kick[8], ff7_ovt_n, ff7_ovt_cur = 7, ff7_ovt_t0;
+static void ff7_ovt_charge(void) { unsigned int t = ff7_ovt_tbr(); ff7_ovt_tb[ff7_ovt_cur] += (unsigned int)(t - ff7_ovt_t0); ff7_ovt_t0 = t; }
+static void ff7_ovt_ident(void)
+{
+    unsigned int sig = 0, k;
+    for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
+    for (k = 0; k < ff7_ovt_n; k++) if (ff7_ovt_sig[k] == sig) break;
+    if (k == ff7_ovt_n) { if (ff7_ovt_n < 7) { ff7_ovt_sig[ff7_ovt_n] = sig; for (sig = 0; sig < 4; sig++) ff7_ovt_w[k][sig] = *(pi32)(IMEM + 0x400 + sig * 0x200); ff7_ovt_n++; } else k = 7; }
+    ff7_ovt_cur = k;
+}
+#endif
 void SP_DMA_READ(void)
 {
+#ifdef FF7_OVT
+    int ff7_ovt_imem = (*CR[0x0] & 0x1000u) != 0;
+    if (ff7_ovt_imem) ff7_ovt_charge();
+#endif
     if (*CR[0x0] & 0x1000u) ff7_imem_gen++;
     unsigned int offC, offD; /* SP cache and dynamic DMA pointers */
     register unsigned int length;
@@ -247,6 +269,12 @@ void SP_DMA_READ(void)
 #endif
     ++length;
     ++count;
+    if (*CR[0x0] & 0x1000u) {
+        unsigned int lo = *CR[0x0] & 0xFF8u, hi = lo + ((length + 7u) & ~7u) * count;
+        if (hi > 0x1000u) { lo = 0; hi = 0x1000u; }   /* wraps */
+        if (lo < ff7_imem_dlo) ff7_imem_dlo = lo;
+        if (hi > ff7_imem_dhi) ff7_imem_dhi = hi;
+    }
     skip += length;
     do {
         register unsigned int i;
@@ -268,6 +296,9 @@ void SP_DMA_READ(void)
 
     GET_RCP_REG(SP_DMA_BUSY_REG)  =  0x00000000;
     GET_RCP_REG(SP_STATUS_REG)   &= ~SP_STATUS_DMA_BUSY;
+#ifdef FF7_OVT
+    if (ff7_ovt_imem) ff7_ovt_ident();
+#endif
     return;
 }
 void SP_DMA_WRITE(void)
@@ -584,6 +615,7 @@ void CTC2(unsigned int rt, unsigned int rd)
 }
 
 /*** scalar, coprocessor operations (vector unit, scalar cache transfers) ***/
+#include "ls_exact.h"
 
 void LBV(unsigned vt, unsigned element, signed offset, unsigned base)
 {
@@ -601,14 +633,12 @@ void LSV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LSV\nIllegal element.");
-        return;
+        { EX_HIT(1); ex_load_run(vt, element, offset, base, 2); return; }
     }
     addr = (SR[base] + 2*offset) & 0x00000FFF;
     correction = (signed)(addr % 0x004);
     if (correction == 0x003) {
-        message("LSV\nWeird addr.");
-        return;
+        { EX_HIT(1); ex_load_run(vt, element, offset, base, 2); return; }
     }
     correction = (correction - 1) * HES(0x000);
     VR_S(vt, e) = *(pi16)(DMEM + addr - correction);
@@ -621,8 +651,7 @@ void LLV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LLV\nOdd element.");
-        return;
+        { EX_HIT(2); ex_load_run(vt, element, offset, base, 4); return; }
     } /* Illegal (but still even) elements are used by Boss Game Studios. */
     addr = (SR[base] + 4*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
@@ -647,8 +676,7 @@ void LDV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LDV\nOdd element.");
-        return;
+        { EX_HIT(3); ex_load_run(vt, element, offset, base, 8); return; }
     } /* Illegal (but still even) elements are used by Boss Game Studios. */
     addr = (SR[base] + 8*offset) & 0x00000FFF;
 
@@ -753,13 +781,11 @@ void SLV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if ((e & 0x1) || e > 0xC) {
-        message("SLV\nIllegal element.");
-        return;
+        { EX_HIT(18); ex_store_run(vt, element, offset, base, 4); return; }
     } /* must support illegal even elements in F3DEX2 */
     addr = (SR[base] + 4*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("SLV\nOdd addr.");
-        return;
+        { EX_HIT(18); ex_store_run(vt, element, offset, base, 4); return; }
     }
     correction = HES(0x000)*(addr%0x004 - 1);
     *(pi16)(DMEM + addr - correction) = VR_S(vt, e+0x0);
@@ -877,8 +903,7 @@ void LPV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LPV\nIllegal element.");
-        return;
+        { EX_HIT(6); ex_LPUV(vt, element, offset, base, 8); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1104,8 +1129,7 @@ void SPV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SPV\nIllegal element.");
-        return;
+        { EX_HIT(22); ex_SPUV(vt, element, offset, base, 0); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1215,8 +1239,7 @@ void SUV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SUV\nIllegal element.");
-        return;
+        { EX_HIT(23); ex_SPUV(vt, element, offset, base, 1); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1264,13 +1287,11 @@ void LHV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LHV\nIllegal element.");
-        return;
+        { EX_HIT(8); ex_LHV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000E) {
-        message("LHV\nIllegal addr.");
-        return;
+        { EX_HIT(8); ex_LHV(vt, element, offset, base); return; }
     }
     addr ^= MES(00);
     VR[vt][07] = DMEM[addr + HES(0x00E)] << 7;
@@ -1284,8 +1305,8 @@ void LHV(unsigned vt, unsigned element, signed offset, unsigned base)
     return;
 }
 void LFV(unsigned vt, unsigned element, signed offset, unsigned base)
-{ /* Dummy implementation only:  Do any games execute this? */
-    res_lsw(vt, element, offset, base);
+{
+    EX_HIT(9); ex_LFV(vt, element, offset, base);
     return;
 }
 void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
@@ -1294,13 +1315,11 @@ void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SHV\nIllegal element.");
-        return;
+        { EX_HIT(24); ex_SHV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000E) {
-        message("SHV\nIllegal addr.");
-        return;
+        { EX_HIT(24); ex_SHV(vt, element, offset, base); return; }
     }
     addr ^= MES(00);
     DMEM[addr + HES(0x00E)] = (u8)(VR[vt][07] >> 7);
@@ -1315,28 +1334,7 @@ void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
 }
 void SFV(unsigned vt, unsigned element, signed offset, unsigned base)
 {
-    register u32 addr;
-    const unsigned int e = element;
-
-    addr = (SR[base] + 16*offset) & 0x00000FFF;
-    addr &= 0x00000FF3;
-    addr ^= BES(00);
-    switch (e) {
-    case 0x0:
-        DMEM[addr + 0x000] = (u8)(VR[vt][00] >> 7);
-        DMEM[addr + 0x004] = (u8)(VR[vt][01] >> 7);
-        DMEM[addr + 0x008] = (u8)(VR[vt][02] >> 7);
-        DMEM[addr + 0x00C] = (u8)(VR[vt][03] >> 7);
-        break;
-    case 0x8:
-        DMEM[addr + 0x000] = (u8)(VR[vt][04] >> 7);
-        DMEM[addr + 0x004] = (u8)(VR[vt][05] >> 7);
-        DMEM[addr + 0x008] = (u8)(VR[vt][06] >> 7);
-        DMEM[addr + 0x00C] = (u8)(VR[vt][07] >> 7);
-        break;
-    default:
-        message("SFV\nIllegal element.");
-    }
+    EX_HIT(25); ex_SFV(vt, element, offset, base);
     return;
 }
 
@@ -1351,13 +1349,11 @@ void LQV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element; /* Boss Game Studios illegal elements */
 
     if (e & 0x1) {
-        message("LQV\nOdd element.");
-        return;
+        { EX_HIT(4); ex_LQV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("LQV\nOdd addr.");
-        return;
+        { EX_HIT(4); ex_LQV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
 
@@ -1425,13 +1421,11 @@ void LRV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LRV\nIllegal element.");
-        return;
+        { EX_HIT(5); ex_LRV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("LRV\nOdd addr.");
-        return;
+        { EX_HIT(5); ex_LRV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
     addr &= ~0x0000000F;
@@ -1541,7 +1535,7 @@ void SQV(unsigned vt, unsigned element, signed offset, unsigned base)
         *(pi16)(DMEM + addr + HES(0x00E)) = VR[vt][04];
         break;
     default:
-        message("SQV\nWeird addr.");
+        { EX_HIT(20); ex_SQV(vt, element, offset, base); return; }
     }
     return;
 }
@@ -1552,13 +1546,11 @@ void SRV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SRV\nIllegal element.");
-        return;
+        { EX_HIT(21); ex_SRV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("SRV\nOdd addr.");
-        return;
+        { EX_HIT(21); ex_SRV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
 
@@ -1623,25 +1615,22 @@ void LTV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 1) {
-        message("LTV\nIllegal element.");
-        return;
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; }
     }
     if (vt & 07) {
-        message("LTV\nUncertain case!");
-        return; /* For LTV I am not sure; for STV I have an idea. */
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; } /* For LTV I am not sure; for STV I have an idea. */
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000F) {
-        message("LTV\nIllegal addr.");
-        return;
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; }
     }
     for (i = 0; i < 8; i++) /* SGI screwed LTV up on N64.  See STV instead. */
         VR[vt + i][(i - e/2) & 07] = *(pi16)(DMEM + addr + HES(2*i));
     return;
 }
 void SWV(unsigned vt, unsigned element, signed offset, unsigned base)
-{ /* Dummy implementation only:  Do any games execute this? */
-    res_lsw(vt, element, offset, base);
+{
+    EX_HIT(26); ex_SWV(vt, element, offset, base);
     return;
 }
 void STV(unsigned vt, unsigned element, signed offset, unsigned base)
@@ -1651,17 +1640,14 @@ void STV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 1) {
-        message("STV\nIllegal element.");
-        return;
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; }
     }
     if (vt & 07) {
-        message("STV\nUncertain case!");
-        return; /* vt &= 030; */
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; } /* vt &= 030; */
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000F) {
-        message("STV\nIllegal addr.");
-        return;
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; }
     }
     for (i = 0; i < 8; i++)
         *(pi16)(DMEM + addr + HES(2*i)) = VR[vt + (e/2 + i)%8][i];
@@ -1982,7 +1968,19 @@ PROFILE_MODE void COP2(u32 inst)
 
 #ifdef FF7_RSPHIST
 unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp_pchist[1024];
-#define FF7_HIST(w) do { ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
+/* per-overlay PC histogram: overlays share IMEM addresses, so bucket by an IMEM signature
+   recomputed after each IMEM DMA (ids in order of first appearance, max 8) */
+unsigned int ff7_ovl_pchist[8][256], ff7_ovl_sig[8], ff7_ovl_n, ff7_ovl_cur, ff7_ovl_gen = ~0u;
+static void ff7_ovl_update(void)
+{
+    unsigned int sig = 0, k;
+    for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
+    for (k = 0; k < ff7_ovl_n; k++) if (ff7_ovl_sig[k] == sig) break;
+    if (k == ff7_ovl_n) { if (ff7_ovl_n < 8) ff7_ovl_sig[ff7_ovl_n++] = sig; else k = 7; }
+    ff7_ovl_cur = k; ff7_ovl_gen = ff7_imem_gen;
+}
+#define FF7_HIST(w) do { if (ff7_ovl_gen != ff7_imem_gen) ff7_ovl_update(); ff7_ovl_pchist[ff7_ovl_cur][(PC >> 4) & 255]++; \
+    ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
     if (_o == 022) ff7_rsp_vhist[(w) & 63]++; \
     else if (_o == 062) ff7_rsp_lshist[0][((w) >> 11) & 31]++; \
     else if (_o == 072) ff7_rsp_lshist[1][((w) >> 11) & 31]++; } while (0)
@@ -1992,7 +1990,12 @@ unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
 #endif
-#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+extern int ff7_mix_hook(u32 pc, u32 *npc);
+unsigned short ff7_ovlx_entry[1024];         /* native program entry bitmask per IMEM word (rsp_hle/ff7_ovl.h) */
+unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native program matches IMEM */
+#endif
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
 #endif
@@ -2006,8 +2009,14 @@ NOINLINE void run_task(void)
     register u32 PC;
 
     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
+#ifdef FF7_OVT
+    ff7_ovt_t0 = ff7_ovt_tbr(); ff7_ovt_kick[ff7_ovt_cur]++;
+#endif
     for (;;) {
-#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+#if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
+        if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; if (ff7_mix_hook(PC, &npc)) { PC = npc; continue; } }
+#endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == 0x280u) { u32 npc; int r;
 #ifdef FF7_DIAG
@@ -2169,6 +2178,9 @@ set_branch_delay:
     }
 RSP_halted_CPU_exit_point:
     GET_RCP_REG(SP_PC_REG) = 0x04001000 | FIT_IMEM(PC);
+#ifdef FF7_OVT
+    ff7_ovt_charge();
+#endif
 
     return;
 }
