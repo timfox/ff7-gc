@@ -1,3 +1,4 @@
+#include "../main/ff7_diag.h"
 #include <ogc/system.h>
 #include <malloc.h>
 /**
@@ -447,6 +448,23 @@ static inline f32 _rdpS16_16( u32 hi, u32 lo, int shift )
 	return (f32)v / 65536.0f;
 }
 
+static int s_triKey = -1;
+static u32 s_gm;
+static gDPTile *s_tileOrg0, *s_tileOrg1;
+// End the current run of low-level triangles: restore the saved RSP/RDP state and the GX state.
+static void RDP_LLETriEnd()
+{
+	if (s_triKey < 0) return;
+	s_triKey = -1;
+	OGL_RDPTriRunEnd();
+	gSP.geometryMode = s_gm;
+	gSP.textureTile[0] = s_tileOrg0; gSP.textureTile[1] = s_tileOrg1;
+	gDP.changed |= CHANGED_TILE | CHANGED_RENDERMODE;
+	gSP.changed |= CHANGED_TEXTURE;
+}
+
+void RDP_LLEFlushTris() { RDP_LLETriEnd(); }
+
 static void RDP_LLETriangle( u32 op, const u32 *c )
 {
 	u32 off = 8;	// words
@@ -524,26 +542,33 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 		}
 	}
 
-	// bind the tile like a texrect does
-	gDPTile *tileOrg0 = gSP.textureTile[0], *tileOrg1 = gSP.textureTile[1];
-	gSP.textureTile[0] = &gDP.tiles[tile];
-	gSP.textureTile[1] = &gDP.tiles[(tile + 1) & 7];
-	gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
-	gSP.changed |= CHANGED_TEXTURE;
-	u32 gm = gSP.geometryMode;
-	if (zz) gSP.geometryMode |= G_ZBUFFER; else gSP.geometryMode &= ~G_ZBUFFER;
-	if (gDP.textureMode == TEXTUREMODE_NORMAL) gDP.textureMode = TEXTUREMODE_TEXRECT;
-	gDP.changed |= CHANGED_RENDERMODE;
+	// A run of consecutive triangles with the same tile / Z / texture mode shares one GX state setup.
+	int key = (int)tile | (zz ? 8 : 0) | (tx ? 16 : 0);
+	if (key != s_triKey)
+	{
+		RDP_LLETriEnd();
+		// bind the tile like a texrect does
+		s_tileOrg0 = gSP.textureTile[0]; s_tileOrg1 = gSP.textureTile[1];
+		gSP.textureTile[0] = &gDP.tiles[tile];
+		gSP.textureTile[1] = &gDP.tiles[(tile + 1) & 7];
+		gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
+		gSP.changed |= CHANGED_TEXTURE;
+		s_gm = gSP.geometryMode;
+		if (zz) gSP.geometryMode |= G_ZBUFFER; else gSP.geometryMode &= ~G_ZBUFFER;
+		if (gDP.textureMode == TEXTUREMODE_NORMAL) gDP.textureMode = TEXTUREMODE_TEXRECT;
+		gDP.changed |= CHANGED_RENDERMODE;
+		s_triKey = key;
+		FF7_PROF_BEGIN(pb);
+		OGL_RDPTriRunBegin( tx != NULL );
+		FF7_PROF_END(FF7P_TRIDRAW, pb);
+	}
 
 #ifdef FF7_DIAG
 	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
 #endif
-	OGL_DrawRDPTriangle( X, Y, Z, col, S, T, tx != NULL );
-
-	gSP.geometryMode = gm;
-	gSP.textureTile[0] = tileOrg0; gSP.textureTile[1] = tileOrg1;
-	gDP.changed |= CHANGED_TILE | CHANGED_RENDERMODE;
-	gSP.changed |= CHANGED_TEXTURE;
+	FF7_PROF_BEGIN(pd);
+	OGL_RDPTriEmit( X, Y, Z, col, S, T );
+	FF7_PROF_END(FF7P_TRIDRAW, pd);
 	RDP_lleTris++;
 }
 
@@ -587,6 +612,7 @@ BOOL RDP_ProcessList()
 	u32 cur = *REG.DPC_CURRENT & mask & ~7u;
 	u32 end = *REG.DPC_END & mask & ~7u;
 	BOOL synced = FALSE;
+	FF7_PROF_BEGIN(plist);
 	while (cur < end)
 	{
 		u32 w0 = *(const u32*)&mem[cur];
@@ -595,10 +621,13 @@ BOOL RDP_ProcessList()
 		u32 len = RDP_CmdLength( op );
 		if (cur + len > end) break;	// incomplete command, resume when DPC_END advances
 
+		if (!(op >= 0x08 && op <= 0x0F)) RDP_LLETriEnd();
 		RDP_lleCmds++;
 #ifdef FF7_DIAG
+#ifdef FF7_DIAG_HASH
 		{ static unsigned int fh = 2166136261u, fnum = 0, fcmd = 0; u32 k; for (k = 0; k < len; k += 4) { fh ^= *(const u32*)&mem[cur + k]; fh *= 16777619u; } fcmd++;
 		  if (op == 0x29) { if (fnum < 16) { struct mallinfo mi = mallinfo(); ff7_diag_printf("FRAME %u cmdhash=%08x cmds=%u heap used=%d free=%d arena=%d a1free=%u", fnum, fh, fcmd, mi.uordblks, mi.fordblks, mi.arena, (unsigned)SYS_GetArena1Size()); } fnum++; fh = 2166136261u; fcmd = 0; } }
+#endif
 		{ static unsigned int nd; if ((op == 0x3F || op == 0x2F || op == 0x38) && nd < 24) { nd++; ff7_diag_printf("RDP cmd op=%02x w0=%08x w1=%08x cur=%06x", op, w0, w1, cur); } }
 #endif
 		if (op == 0x29)
@@ -622,7 +651,9 @@ BOOL RDP_ProcessList()
 		else if (op >= 0x08 && op <= 0x0F)
 		{
 			RDP_LLEBeginFrame();
+			FF7_PROF_BEGIN(pt);
 			RDP_LLETriangle( op, (const u32*)&mem[cur] );
+			FF7_PROF_END(FF7P_TRI, pt);
 		}
 		else
 		{
@@ -631,6 +662,11 @@ BOOL RDP_ProcessList()
 		}
 		cur += len;
 	}
+	// the triangle run stays open across lists (tiny3d flushes DPC_END per batch); it is closed by any other command, SYNC_FULL or VI_UpdateScreen
 	*REG.DPC_CURRENT = (cur < end) ? cur : *REG.DPC_END;
+	FF7_PROF_END(FF7P_RDPLIST, plist);
+#ifdef FF7_DIAG
+	if (synced) { ff7_prof_cnt[FF7P_FRAME]++; ff7_prof_report(); }
+#endif
 	return synced;
 }

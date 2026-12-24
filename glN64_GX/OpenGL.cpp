@@ -2008,7 +2008,9 @@ extern "C" void ff7_diag_printf(const char* fmt, ...);
 #ifdef __GX__
 // Draw one low-level RDP triangle (already converted to screen space, texel units).
 // Texcoords are affine per vertex (perspective-divided at the vertices).
-void OGL_DrawRDPTriangle( const f32 *x, const f32 *y, const f32 *z, const f32 (*col)[4], const f32 *s, const f32 *t, bool tex )
+// A run of consecutive RDP triangles shares all GX/combiner/texture state: set it up once (Begin), emit vertices (Emit), restore (End).
+static bool rdpTriTex = false, rdpTriRun = false;
+void OGL_RDPTriRunBegin( bool tex )
 {
 	OGL.GXrenderTexRect = true;
 	OGL_UpdateStates();
@@ -2027,14 +2029,10 @@ void OGL_DrawRDPTriangle( const f32 *x, const f32 *y, const f32 *z, const f32 (*
 	GX_LoadPosMtxImm(OGL.GXmodelViewIdent,GX_PNMTX0);
 	GX_SetViewport((f32) OGL.GXorigX,(f32) OGL.GXorigY,(f32) OGL.GXwidth,(f32) OGL.GXheight, 0.0f, 1.0f);
 
-	f32 s0[3] = {0,0,0}, t0[3] = {0,0,0};
-	if (tex && combiner.usesT0 && cache.current[0]->GXtexture != NULL)
+	rdpTriTex = tex && combiner.usesT0 && cache.current[0]->GXtexture != NULL;
+	rdpTriRun = true;
+	if (rdpTriTex)
 	{
-		for (int i = 0; i < 3; i++)
-		{
-			s0[i] = (s[i] * cache.current[0]->shiftScaleS - gSP.textureTile[0]->fuls + cache.current[0]->offsetS) * cache.current[0]->scaleS;
-			t0[i] = (t[i] * cache.current[0]->shiftScaleT - gSP.textureTile[0]->fult + cache.current[0]->offsetT) * cache.current[0]->scaleT;
-		}
 		GX_InitTexObj(&cache.current[0]->GXtex, cache.current[0]->GXtexture, (u16) cache.current[0]->realWidth,
 			(u16) cache.current[0]->realHeight, cache.current[0]->GXtexfmt,
 			(cache.current[0]->clampS) ? GX_CLAMP : GX_REPEAT,
@@ -2066,6 +2064,19 @@ void OGL_DrawRDPTriangle( const f32 *x, const f32 *y, const f32 *z, const f32 (*
 #ifdef FF7_DIAG
 	{ static unsigned int nd; if (nd++ < 6) ff7_diag_printf("TRIDRAW scissor=%.0f,%.0f-%.0f,%.0f gx=%.0f,%.0f %.0fx%.0f usesT0=%d tex=%p vcol=%d alpha=%d blend: mode=%08x mux=%08x tile fmt=%d siz=%d line=%d tmem=%d texW=%d texH=%d gxfmt=%d img=%08x tex0=%08x", gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, (double)OGL.GXorigX, (double)OGL.GXorigY, (double)OGL.GXwidth, (double)OGL.GXheight, (int)combiner.usesT0, cache.current[0]->GXtexture, (int)combiner.vertex.color, (int)combiner.vertex.alpha, (unsigned)gDP.otherMode.h, (unsigned)gDP.combine.mux, (int)gSP.textureTile[0]->format, (int)gSP.textureTile[0]->size, (int)gSP.textureTile[0]->line, (int)gSP.textureTile[0]->tmem, (int)cache.current[0]->realWidth, (int)cache.current[0]->realHeight, (int)cache.current[0]->GXtexfmt, (unsigned)gDP.textureImage.address, cache.current[0]->GXtexture ? *(unsigned*)cache.current[0]->GXtexture : 0); ff7_diag_printf("TRIDRAW2 usesT1=%d t1=%dx%d fmt=%d tile1: fmt=%d siz=%d line=%d", (int)combiner.usesT1, (int)cache.current[1]->realWidth, (int)cache.current[1]->realHeight, (int)cache.current[1]->GXtexfmt, (int)gSP.textureTile[1]->format, (int)gSP.textureTile[1]->size, (int)gSP.textureTile[1]->line); }
 #endif
+}
+
+void OGL_RDPTriEmit( const f32 *x, const f32 *y, const f32 *z, const f32 (*col)[4], const f32 *s, const f32 *t )
+{
+	f32 s0[3] = {0,0,0}, t0[3] = {0,0,0};
+	if (rdpTriTex)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			s0[i] = (s[i] * cache.current[0]->shiftScaleS - gSP.textureTile[0]->fuls + cache.current[0]->offsetS) * cache.current[0]->scaleS;
+			t0[i] = (t[i] * cache.current[0]->shiftScaleT - gSP.textureTile[0]->fult + cache.current[0]->offsetT) * cache.current[0]->scaleT;
+		}
+	}
 	GX_Begin(GX_TRIANGLES, GX_VTXFMT0, 3);
 	for (int i = 0; i < 3; i++)
 	{
@@ -2078,7 +2089,12 @@ void OGL_DrawRDPTriangle( const f32 *x, const f32 *y, const f32 *z, const f32 (*
 		GX_TexCoord2f32( 0.0f, 0.0f );
 	}
 	GX_End();
-skipdraw:
+}
+
+void OGL_RDPTriRunEnd()
+{
+	if (!rdpTriRun) return;
+	rdpTriRun = false;
 	OGL.GXrenderTexRect = false;
 	GX_SetFog(OGL.GXfogType, OGL.GXfogStartZ, OGL.GXfogEndZ, -1.0f, 1.0f, OGL.GXfogColor);
 	OGL.GXupdateMtx = true;

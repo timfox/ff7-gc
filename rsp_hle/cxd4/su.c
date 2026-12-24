@@ -1844,6 +1844,7 @@ PROFILE_MODE void COP0(u32 inst)
     }
 }
 
+i16 *fvu_dst; int fvu_direct;   /* see cxd4_fast.h */
 PROFILE_MODE void COP2(u32 inst)
 {
     const unsigned int op = (inst >> 21) % (1 << 5); /* inst.R.rs */
@@ -1855,6 +1856,7 @@ PROFILE_MODE void COP2(u32 inst)
     const unsigned int e  = op & 0xF; /* With Intel, LEA offsets beat ANDing. */
 #endif
 
+    fvu_dst = &VR[vd][0];
     switch (op) {
         static ALIGNED i16 shuffle_temporary[N];
 #ifdef ARCH_MIN_SSE2
@@ -1881,7 +1883,7 @@ PROFILE_MODE void COP2(u32 inst)
         *(v16 *)(VR[vd]) = COP2_C2[func](*(v16 *)VR[vs], *(v16 *)VR[vt]);
 #else
         COP2_C2[func](&VR[vs][0], &VR[vt][0]);
-        vector_copy(&VR[vd][0], &V_result[0]);
+        if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
         break;
     case 022:
@@ -1906,7 +1908,7 @@ PROFILE_MODE void COP2(u32 inst)
         for (i = 0; i < N; i++)
             shuffle_temporary[i] = VR[vt][(i & 0xE) + (e & 0x1)];
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
-        vector_copy(&VR[vd][0], &V_result[0]);
+        if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
         break;
     case 024:
@@ -1929,7 +1931,7 @@ PROFILE_MODE void COP2(u32 inst)
         for (i = 0; i < N; i++)
             shuffle_temporary[i] = VR[vt][(i & 0xC) + (e & 0x3)];
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
-        vector_copy(&VR[vd][0], &V_result[0]);
+        if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
         break;
     case 030:
@@ -1949,7 +1951,7 @@ PROFILE_MODE void COP2(u32 inst)
         for (i = 0; i < N; i++)
             shuffle_temporary[i] = VR[vt][e % N];
         COP2_C2[func](&VR[vs][0], &shuffle_temporary[0]);
-        vector_copy(&VR[vd][0], &V_result[0]);
+        if (fvu_direct) fvu_direct = 0; else vector_copy(&VR[vd][0], &V_result[0]);
 #endif
         break;
     default:
@@ -1957,6 +1959,15 @@ PROFILE_MODE void COP2(u32 inst)
     }
 }
 
+#ifdef FF7_RSPHIST
+unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
+#define FF7_HIST(w) do { unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
+    if (_o == 022) ff7_rsp_vhist[(w) & 63]++; \
+    else if (_o == 062) ff7_rsp_lshist[0][((w) >> 11) & 31]++; \
+    else if (_o == 072) ff7_rsp_lshist[1][((w) >> 11) & 31]++; } while (0)
+#else
+#define FF7_HIST(w) ((void)0)
+#endif
 NOINLINE void run_task(void)
 {
     register u32 PC;
@@ -1964,6 +1975,7 @@ NOINLINE void run_task(void)
     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
     for (;;) {
         inst_word = *(pi32)(IMEM + FIT_IMEM(PC));
+        FF7_HIST(inst_word);
 #ifdef EMULATE_STATIC_PC
         PC = (PC + 0x004);
 EX:

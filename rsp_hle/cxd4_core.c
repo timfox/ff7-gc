@@ -59,6 +59,8 @@ NOINLINE void export_data_cache(void) {}
 NOINLINE void export_instruction_cache(void) {}
 void export_SP_memory(void) {}
 
+#include "cxd4_fast.h"
+
 static struct hle_t *g_h;
 static int g_init;
 unsigned int cxd4_kicks;
@@ -122,6 +124,7 @@ static void cxd4_init(struct hle_t *h)
     su_max_address = 0x007FFFFFul;      /* 8 MB RDRAM (Expansion Pak) */
     MF_SP_STATUS_TIMEOUT = 64;          /* single-threaded: a status poll loop cannot be satisfied */
     GBI_phase = cxd4_dp_end;
+    ff7_fastvu_install();
 }
 
 /* Run the microcode until BREAK / HALT. Called when the CPU clears SP_STATUS.HALT. */

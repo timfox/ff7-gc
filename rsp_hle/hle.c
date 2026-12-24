@@ -227,7 +227,9 @@ static void task_done(struct hle_t* hle)
 static void run_interp(struct hle_t* hle)
 {
     /* reference path: run the real microcode (libdragon rspq etc.) in the vendored cxd4 RSP core */
+    FF7_PROF_BEGIN(pt);
     unsigned int n = cxd4_run(hle);
+    FF7_PROF_END(FF7P_RSP, pt);
     FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, 0, 0, *hle->sp_status));
     rsp_interp_ran = 1;
     /* cxd4 raised MI_INTR_SP itself on BREAK with intr-on-break and on mtc0 SET_INTR (syncpoints) */

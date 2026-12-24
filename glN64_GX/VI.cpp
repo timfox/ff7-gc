@@ -145,8 +145,10 @@ void GX_CheckResChange() {
 	}
 }
 
+extern void RDP_LLEFlushTris();
 void VI_UpdateScreen()
 {
+	RDP_LLEFlushTris();
 	if (GBI.current && GBI.current->type == F3DGOLDEN) {
 		F3DGOLDEN_NewFrame();
 	}

@@ -24,6 +24,40 @@ void ff7_diag_printf(const char* fmt, ...)
 	SYS_Report("[FF7] %s\n", buf);
 }
 
+unsigned long long ff7_prof[FF7P_N];
+unsigned int ff7_prof_cnt[FF7P_N];
+void ff7_prof_report(void)
+{
+	static unsigned int last_tb, n; static unsigned long long last[FF7P_N]; static unsigned int lastc[FF7P_N];
+	unsigned int now = ff7_tb(), dt = now - last_tb; int i;
+	if (!last_tb) { last_tb = now; return; }
+	if (dt < 40500000u * 5) return;		/* every ~5 emulated seconds (timebase 40.5 MHz) */
+	ff7_diag_printf("PROF #%u dt=%.2fs rsp=%.1f%%(%u) rdplist=%.1f%%(%u) tri=%.1f%%(%u) tridraw=%.1f%%(%u) frame=%.1f%%(%u)", n++, dt / 40500000.0,
+		100.0*(ff7_prof[0]-last[0])/dt, ff7_prof_cnt[0]-lastc[0], 100.0*(ff7_prof[1]-last[1])/dt, ff7_prof_cnt[1]-lastc[1],
+		100.0*(ff7_prof[2]-last[2])/dt, ff7_prof_cnt[2]-lastc[2], 100.0*(ff7_prof[3]-last[3])/dt, ff7_prof_cnt[3]-lastc[3],
+		100.0*(ff7_prof[4]-last[4])/dt, ff7_prof_cnt[4]-lastc[4]);
+#ifdef FF7_RSPHIST
+	{
+		extern unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32];
+		static unsigned int hn; unsigned int tot = 0, v = 0, ls = 0;
+		for (i = 0; i < 64; i++) tot += ff7_rsp_hist[i];
+		v = ff7_rsp_hist[022]; ls = ff7_rsp_hist[062] + ff7_rsp_hist[072];
+		ff7_diag_printf("RSPHIST total=%u cop2=%u lwc2/swc2=%u scalar=%u", tot, v, ls, tot - v - ls);
+		if (hn++ == 2) {
+			char b[190]; int k, o = 0;
+			for (k = 0; k < 64; k++) if (ff7_rsp_vhist[k] > tot / 200) o += snprintf(b + o, sizeof b - o, "v%02o=%u ", k, ff7_rsp_vhist[k]);
+			ff7_diag_printf("VOPS %s", b); o = 0;
+			for (k = 0; k < 32; k++) if (ff7_rsp_lshist[0][k] + ff7_rsp_lshist[1][k] > tot / 200) o += snprintf(b + o, sizeof b - o, "ls%02o=%u/%u ", k, ff7_rsp_lshist[0][k], ff7_rsp_lshist[1][k]);
+			ff7_diag_printf("LSOPS %s", b); o = 0;
+			for (k = 0; k < 64; k++) if (ff7_rsp_hist[k] > tot / 100) o += snprintf(b + o, sizeof b - o, "op%02o=%u ", k, ff7_rsp_hist[k]);
+			ff7_diag_printf("OPS %s", b);
+		}
+	}
+#endif
+	for (i = 0; i < FF7P_N; i++) { last[i] = ff7_prof[i]; lastc[i] = ff7_prof_cnt[i]; }
+	last_tb = now;
+}
+
 static unsigned int hash32(const void* p, unsigned int n)
 {
 	const unsigned char* b = p; unsigned int h = 2166136261u;
