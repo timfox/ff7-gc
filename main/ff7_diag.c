@@ -1,0 +1,160 @@
+/* ff7_diag.c - see ff7_diag.h */
+#ifdef FF7_DIAG
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <ogc/system.h>
+#include "ff7_diag.h"
+#include "rom.h"
+#include "../r4300/r4300.h"
+#include "../gc_memory/memory.h"
+#include "../main/wii64config.h"
+
+extern rom_header ROM_HEADER;
+extern int rom_length;
+extern unsigned long dynacore;
+extern char renderCpuFramebuffer;
+
+void ff7_diag_printf(const char* fmt, ...)
+{
+	char buf[200];
+	va_list ap; va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	SYS_Report("[FF7] %s\n", buf);
+}
+
+static unsigned int hash32(const void* p, unsigned int n)
+{
+	const unsigned char* b = p; unsigned int h = 2166136261u;
+	while (n--) { h ^= *b++; h *= 16777619u; }
+	return h;
+}
+
+void ff7_diag_rom_boot(void)
+{
+	unsigned long* d = (unsigned long*)SP_DMEM;
+	ff7_diag_printf("ROM name='%.20s' size=0x%x (%d MB) country=%02x crc=%08x/%08x",
+		(char*)ROM_HEADER.Name, rom_length, rom_length >> 20,
+		(unsigned)(ROM_HEADER.Country_code & 0xFF), (unsigned)ROM_HEADER.CRC1, (unsigned)ROM_HEADER.CRC2);
+	ff7_diag_printf("ROM header: clock=%08x entryPC(header)=%08x release=%08x",
+		(unsigned)ROM_HEADER.ClockRate, (unsigned)ROM_HEADER.PC, (unsigned)ROM_HEADER.Release);
+	ff7_diag_printf("boot: IPL3 hash(dmem 0x40..0x1000)=%08x cic_chip=%d start pc=%08x (IPL3 runs from ROM header)",
+		hash32((unsigned char*)d + 0x40, 0xFC0), r4300.cic_chip, (unsigned)r4300.pc);
+	ff7_diag_printf("cfg: core=%lu (0=cached-interp 1=dynarec 2=pure-interp) cpuFB=%d RDRAM backing=0x%x (%s)",
+		dynacore, renderCpuFramebuffer, (unsigned)sizeof(rdram),
+#ifdef USE_EXPANSION
+		"Expansion Pak 8MB"
+#else
+		"4MB only"
+#endif
+	);
+}
+
+void ff7_diag_pi_dma(unsigned long cart, unsigned long dram, unsigned long len, unsigned long done)
+{
+	static unsigned int n, big;
+	unsigned long off = (cart - 0x10000000) & 0x3FFFFFE;
+	int flag = off >= 0x1000000 || dram >= 0x400000 || done != len;
+	if (off >= 0x1000000) big++;
+	if (ff7_diag_gate(n++, 64, 512) || (flag && ff7_diag_gate(big, 32, 256)))
+		ff7_diag_printf("PI DMA cart=%08lx (rom+0x%lx%s) -> rdram=%08lx len=0x%lx copied=0x%lx%s%s",
+			cart, off, off >= 0x4000000 ? " >=64MB" : (off >= 0x1000000 ? " >=16MB" : ""),
+			dram, len, done, dram >= 0x400000 ? " [Expansion half]" : "",
+			done != len ? " [CLAMPED]" : "");
+}
+
+void ff7_diag_vi_write(unsigned int reg_off, unsigned long val)
+{
+	static unsigned int n;
+	static const char* names[] = { "STATUS","ORIGIN","WIDTH","V_INTR","CURRENT","BURST","V_SYNC","H_SYNC",
+	                               "LEAP","H_START","V_START","V_BURST","X_SCALE","Y_SCALE" };
+	unsigned int i = reg_off >> 2;
+	if (ff7_diag_gate(n++, 96, 256))
+		ff7_diag_printf("VI_%s <= %08lx%s", i < 14 ? names[i] : "?", val,
+			(i == 1 && (val & 0xFFFFFF) >= 0x400000) ? " [origin in Expansion half]" : "");
+}
+
+void ff7_diag_sp_status(unsigned long w)
+{
+	static unsigned int n;
+	if (ff7_diag_gate(n++, 48, 1024))
+		ff7_diag_printf("SP_STATUS write=%08lx (status=%08lx pc=%08lx)", w,
+			sp_register.sp_status_reg, rsp_register.rsp_pc);
+}
+
+void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt)
+{
+	static unsigned int n;
+	if (ff7_diag_gate(n++, 48, 1024))
+		ff7_diag_printf("SP DMA %s %s%04lx <-> rdram=%06lx len=0x%lx x%lu", to_rsp ? "RDRAM->RSP" : "RSP->RDRAM",
+			(mem & 0x1000) ? "IMEM+" : "DMEM+", mem & 0xFFF, dram, len, cnt);
+}
+
+void ff7_diag_rsp_dispatch(int mode)
+{
+	static unsigned int n[3];
+	unsigned int k = mode == 1 ? 0 : mode == 2 ? 1 : 2;
+	if (ff7_diag_gate(n[k]++, 32, 512))
+		ff7_diag_printf("RSP dispatch: %s (DMEM[FC0]=%d) rsp_pc=%03lx",
+			mode == 1 ? "OSTask GFX" : mode == 2 ? "OSTask AUDIO" : "NON-TASK (rspq/custom ucode)",
+			mode, rsp_register.rsp_pc & 0xFFF);
+}
+
+void ff7_diag_rsp_ucode(unsigned long uc_start, unsigned long uc_dstart, unsigned long uc_dsize,
+                        int is_task, const void* dmem, const void* imem, int known)
+{
+	ff7_diag_printf("RSP ucode: start=%08lx data=%08lx dsize=%lx is_task=%d DMEM hash=%08x IMEM hash=%08x %s",
+		uc_start, uc_dstart, uc_dsize, is_task, hash32(dmem, 0x1000), hash32(imem, 0x1000),
+		known ? "known" : "UNKNOWN ucode");
+}
+
+void ff7_diag_dp(unsigned long start, unsigned long end)
+{
+	static unsigned int n;
+	if (ff7_diag_gate(n++, 48, 512))
+		ff7_diag_printf("DP list start=%08lx end=%08lx (%ld bytes)", start, end, (long)(end - start));
+}
+
+void ff7_diag_unimpl(const char* what, unsigned long pc, unsigned long op)
+{
+	static unsigned int n;
+	if (ff7_diag_gate(n++, 32, 4096))
+		ff7_diag_printf("UNIMPLEMENTED %s at pc=%08lx op=%08lx", what, pc, op);
+}
+
+void ff7_diag_cop0(const char* what, unsigned long pc)
+{
+	static unsigned int n_tlb, n_cache, n_other;
+	unsigned int* c = !strncmp(what, "TLB", 3) ? &n_tlb : !strcmp(what, "CACHE") ? &n_cache : &n_other;
+	if (ff7_diag_gate((*c)++, 8, 4096))
+		ff7_diag_printf("COP0/%s #%u at pc=%08lx", what, *c, pc);
+}
+
+void ff7_diag_exception(unsigned long cause, unsigned long pc)
+{
+	static unsigned int n;
+	if (ff7_diag_gate(n++, 24, 1024))
+		ff7_diag_printf("EXCEPTION cause=%02lx epc/pc=%08lx badvaddr=%08lx", (cause >> 2) & 0x1F, pc,
+			(unsigned long)r4300.reg_cop0[8]);
+}
+
+/* Called from VI_INT. Samples PC, detects a stuck PC, and looks for any use of the upper 4MB. */
+void ff7_diag_vi_sample(void)
+{
+	static unsigned int vi, same, last_ok;
+	static unsigned long last_pc;
+	unsigned long pc = r4300.pc;
+	vi++;
+	if (vi % 60 != 1 && vi > 6) return;
+	if (pc == last_pc) same++; else same = 0;
+	last_pc = pc;
+	unsigned long* r = (unsigned long*)rdram;
+	unsigned int hi = 0, i;
+	for (i = 0x400000/4; i < 0x800000/4; i += 61) hi |= (r[i] != 0);
+	ff7_diag_printf("VI#%u pc=%08lx last_pc=%08lx count=%lu%s osMemSize@318=%08lx upper4MB_nonzero=%d MI_intr=%02lx",
+		vi, pc, (unsigned long)r4300.last_pc, (unsigned long)r4300.reg_cop0[9],
+		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg);
+	(void)last_ok;
+}
+#endif

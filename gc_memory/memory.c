@@ -29,6 +29,7 @@
 #define likely(x)       __builtin_expect((x),1)
 #define unlikely(x)     __builtin_expect((x),0)
 
+#include "../main/ff7_diag.h"
 #include "../config.h"
 
 #include <stdio.h>
@@ -623,6 +624,7 @@ void do_SP_task()
 			}
 		}
 
+		FF7_DIAG_CALL(ff7_diag_rsp_dispatch(1));
 		//processDList();
 		rsp_register.rsp_pc &= 0xFFF;
 		start_section(GFX_SECTION);
@@ -692,6 +694,7 @@ void do_SP_task()
 	}
 	else if (SP_DMEM[0xFC0/4] == 2)
     {
+        FF7_DIAG_CALL(ff7_diag_rsp_dispatch(2));
         //audio.processAList();
         rsp_register.rsp_pc &= 0xFFF;
         start_section(AUDIO_SECTION);
@@ -703,6 +706,7 @@ void do_SP_task()
     }
     else
     {
+        FF7_DIAG_CALL(ff7_diag_rsp_dispatch(0));
         rsp_register.rsp_pc &= 0xFFF;
         doRspCycles(0xffffffff);
         rsp_register.rsp_pc |= save_pc;
@@ -732,6 +736,7 @@ void do_SP_task()
 
 void update_SP()
 {
+	FF7_DIAG_CALL(ff7_diag_sp_status(sp_register.w_sp_status_reg));
 
 	if ((sp_register.w_sp_status_reg & 0x3) == 0x1) // clear halt
 		sp_register.sp_status_reg &= ~0x1;
@@ -1559,6 +1564,7 @@ void write_dp()
 			dpc_register.dpc_current = dpc_register.dpc_start;
 		break;
 		case 0x4:
+			FF7_DIAG_CALL(ff7_diag_dp(dpc_register.dpc_start, dpc_register.dpc_end));
 			processRDPList();
 			MI_register.mi_intr_reg |= 0x20;
 			check_interupt();
@@ -1902,6 +1908,7 @@ void read_vid()
 
 void write_vi()
 {
+	FF7_DIAG_CALL(ff7_diag_vi_write(*address_low, word));
 	switch(*address_low)
 	{
 		case 0x0:

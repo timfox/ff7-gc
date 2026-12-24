@@ -27,6 +27,7 @@
  *
 **/
 
+#include "../main/ff7_diag.h"
 #include <gctypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +75,7 @@ static void NI()
 #ifdef PRINTGECKO
    print_gecko("NI:%x\n", (unsigned int)op);
 #endif
+   FF7_DIAG_CALL(ff7_diag_unimpl("pure-interp NI (stops CPU)", r4300.pc, op));
    r4300.stop=1; 
 #ifdef DEBUGON
   _break();
@@ -821,6 +823,7 @@ void TLBR()
 
 void TLBWI()
 {
+   FF7_DIAG_CALL(ff7_diag_cop0("TLBWI", r4300.pc));
    unsigned int i;
    u32 idx = Index & 0x3F;
 
@@ -3179,6 +3182,7 @@ static void SWR()
 
 static void CACHE()
 {
+   FF7_DIAG_CALL(ff7_diag_cop0("CACHE", r4300.pc));
    r4300.pc+=4;
 }
 

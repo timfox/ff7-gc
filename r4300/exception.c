@@ -29,6 +29,7 @@
  *
 **/
 
+#include "../main/ff7_diag.h"
 #include "r4300.h"
 #include "macros.h"
 #include "exception.h"
@@ -114,6 +115,7 @@ void TLB_refill_exception(unsigned long address, int w)
 
 void exception_general()
 {
+  FF7_DIAG_CALL(ff7_diag_exception(Cause, r4300.pc));
   update_count();
   Status |= 2;
    

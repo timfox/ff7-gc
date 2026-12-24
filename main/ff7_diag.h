@@ -1,0 +1,40 @@
+/* ff7_diag.h - lightweight OSReport diagnostics for Cube64 (compile with -DFF7_DIAG).
+ *
+ * Everything routes through SYS_Report (Dolphin: OSREPORT log; hardware: USB Gecko / EXI).
+ * Hooks are rate limited per category (first N events, then every Mth) so no tight loop
+ * is flooded: dense SYS_Report output can stall EXI. With FF7_DIAG undefined every macro
+ * compiles to nothing.
+ */
+#ifndef FF7_DIAG_H
+#define FF7_DIAG_H
+
+#ifdef FF7_DIAG
+#ifdef __cplusplus
+extern "C" {
+#endif
+void ff7_diag_printf(const char* fmt, ...) __attribute__((format(printf,1,2)));
+/* Returns 1 if event number n of a category should be printed: first `first`, then every `every`th. */
+static inline int ff7_diag_gate(unsigned int n, unsigned int first, unsigned int every)
+{ return n < first || (every && (n % every) == 0); }
+void ff7_diag_rom_boot(void);
+void ff7_diag_pi_dma(unsigned long cart, unsigned long dram, unsigned long len, unsigned long done);
+void ff7_diag_vi_write(unsigned int reg_off, unsigned long val);
+void ff7_diag_sp_status(unsigned long w);
+void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt);
+void ff7_diag_rsp_dispatch(int mode);
+void ff7_diag_rsp_ucode(unsigned long uc_start, unsigned long uc_dstart, unsigned long uc_dsize,
+                        int is_task, const void* dmem, const void* imem, int known);
+void ff7_diag_dp(unsigned long start, unsigned long end);
+void ff7_diag_vi_sample(void);
+void ff7_diag_unimpl(const char* what, unsigned long pc, unsigned long op);
+void ff7_diag_cop0(const char* what, unsigned long pc);
+void ff7_diag_exception(unsigned long cause, unsigned long pc);
+#ifdef __cplusplus
+}
+#endif
+#define FF7_DIAG_CALL(x) x
+#else
+#define FF7_DIAG_CALL(x) ((void)0)
+#endif
+
+#endif

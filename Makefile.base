@@ -1,3 +1,8 @@
+# FF7_DIAG=1 make ... enables OSReport diagnostics (main/ff7_diag.c)
+ifdef FF7_DIAG
+CXXFLAGS += -DFF7_DIAG
+endif
+
 # Makefile variables and targets used in all builds
 
 CC  := $(DEVKITPPC)/bin/powerpc-eabi-gcc
@@ -27,6 +32,7 @@ CFLAGS	+= $(CXXFLAGS) -fgnu89-inline -Wno-multichar
 
 OBJ		+= \
 		main/gamehacks.o \
+		main/ff7_diag.o \
 		main/rom_gc.o \
 		main/ROM-Cache.o \
 		main/main_gc-menu2.o \

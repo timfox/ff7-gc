@@ -23,6 +23,7 @@
 /* TODO: Optimize idle branches (generate a call to gen_interrupt)
          Optimize instruction scheduling & reduce branch instructions
  */
+#include "../../main/ff7_diag.h"
 #include <string.h>
 #include "MIPS-to-PPC.h"
 #include "Register-Cache.h"
@@ -650,10 +651,12 @@ int convert(void){
 }
 
 static int NI(MIPS_instr mips){
+	FF7_DIAG_CALL(ff7_diag_unimpl("dynarec NI (op dropped)", get_src_pc(), *(unsigned int*)&mips));
 	return CONVERT_ERROR;
 }
 
 static int NI_COP(MIPS_instr mips, int _){
+	FF7_DIAG_CALL(ff7_diag_unimpl("dynarec NI_COP (op dropped)", get_src_pc(), *(unsigned int*)&mips));
 	return CONVERT_ERROR;
 }
 

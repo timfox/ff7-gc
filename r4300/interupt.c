@@ -29,6 +29,7 @@
  *
 **/
 
+#include "../main/ff7_diag.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "r4300.h"
@@ -351,6 +352,7 @@ void gen_interupt()
       return;
     break;
     case VI_INT:
+			FF7_DIAG_CALL(ff7_diag_vi_sample());
 			// If the DP is still frozen with a completion signal pending, this frame isn't
 			// really done yet. Defer presenting it until do_SP_task/update_DPC unfreezes
 			// and fires it for us, instead of showing a broken framw now.

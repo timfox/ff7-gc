@@ -27,6 +27,7 @@
  *
 **/
 
+#include "../main/ff7_diag.h"
 #include "../config.h"
 #include "../main/ROM-Cache.h"
 #include "r4300.h"
@@ -459,6 +460,7 @@ void cpu_init(void){
    
    // Hack for the interpreter
    cpu_inited = 1;
+   FF7_DIAG_CALL(ff7_diag_rom_boot());
 }
 
 void cpu_deinit(void){

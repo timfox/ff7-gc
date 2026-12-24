@@ -21,6 +21,7 @@
  *   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.          *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "../main/ff7_diag.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -105,6 +106,10 @@ void hle_init(struct hle_t* hle,
     hle->user_defined = user_defined;
 }
 
+static void unknown_ucode(struct hle_t* hle);
+static void unknown_task(struct hle_t* hle);
+static bool is_task(struct hle_t* hle);
+
 void hle_execute(struct hle_t* hle)
 {
     uint32_t uc_start = *dmem_u32(hle, TASK_UCODE);
@@ -133,6 +138,8 @@ void hle_execute(struct hle_t* hle)
         info->uc_dstart = uc_dstart;
         info->uc_dsize = uc_dsize;
         info->uc_pfunc = task_detection(hle);
+        FF7_DIAG_CALL(ff7_diag_rsp_ucode(uc_start, uc_dstart, uc_dsize, is_task(hle), hle->dmem, hle->imem,
+            info->uc_pfunc != unknown_ucode && info->uc_pfunc != unknown_task));
         cached_ucodes->count++;
         assert(cached_ucodes->count <= CACHED_UCODES_MAX_SIZE);
         assert(info->uc_pfunc != NULL);

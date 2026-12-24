@@ -29,6 +29,7 @@
  *
 **/
 
+#include "../main/ff7_diag.h"
 #include <stdio.h>
 #include <malloc.h>
 #include "dma.h"
@@ -243,12 +244,14 @@ void dma_pi_write()
 
 	if(i>rom_length || pi_register.pi_dram_addr_reg > MEMMASK)
 	{
+		FF7_DIAG_CALL(ff7_diag_pi_dma(pi_register.pi_cart_addr_reg, pi_register.pi_dram_addr_reg, req_length, 0));
 		pi_register.read_pi_status_reg |= 3;
 		PI_ADVANCE_ADDR(req_length);
 		update_count();
 		add_interupt_event(PI_INT, (dma_length/8) + add_random_interupt_time());
 		return;
 	}
+	FF7_DIAG_CALL(ff7_diag_pi_dma(pi_register.pi_cart_addr_reg, pi_register.pi_dram_addr_reg, req_length, dma_length));
 
 	/* DMA transfer
 		from cart address: ((pi_register.pi_cart_addr_reg-0x10000000)&0x3FFFFFF)^S8
@@ -316,6 +319,7 @@ void dma_sp_write()
 		dramaddr += length + skip;
 	}
 
+	FF7_DIAG_CALL(ff7_diag_sp_dma(1, sp_register.sp_mem_addr_reg, sp_register.sp_dram_addr_reg, length, count));
 	sp_register.sp_mem_addr_reg  = memaddr & 0xFFF;
 	sp_register.sp_dram_addr_reg = dramaddr & 0xFFFFFF;
 	sp_register.sp_rd_len_reg    = 0xFF8;
@@ -348,6 +352,7 @@ void dma_sp_read()
 		dramaddr += length + skip;
 	}
 
+	FF7_DIAG_CALL(ff7_diag_sp_dma(0, sp_register.sp_mem_addr_reg, sp_register.sp_dram_addr_reg, length, count));
 	sp_register.sp_mem_addr_reg  = memaddr & 0xFFF;
 	sp_register.sp_dram_addr_reg = dramaddr & 0xFFFFFF;
 	sp_register.sp_wr_len_reg    = 0xFF8;
