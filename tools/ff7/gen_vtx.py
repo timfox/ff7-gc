@@ -5,13 +5,27 @@ routine can leave to the interpreter at ANY branch/jump target with exact state 
 Vector ALU ops with an inline form use rsp_hle/ff7_tri_ops.h with all outputs live; everything else calls the cxd4 primitive.
 usage: gen_vtx.py rsp_tiny3d.elf out.h"""
 import os, struct, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't3d'))
+import t3d_sig
 elf, out = sys.argv[1], sys.argv[2]
 OBJCOPY = os.environ.get('OBJCOPY', 'mips64-elf-objcopy')
-BASE, END, ENTRY = 0x1808, 0x1bb8, 0x1814
+NM = os.environ.get('NM', OBJCOPY.replace('objcopy', 'nm'))
 with tempfile.TemporaryDirectory() as td:
     b = os.path.join(td, 't.bin')
     subprocess.check_call([OBJCOPY, '-O', 'binary', '-j', '.text', elf, b])
     data = open(b, 'rb').read()
+# region from the symbols (LOOP_TRAIL..loadCurrentMVPMat+4, entry LOOP_START), same definition as the variant table
+_lo, _hi, _en = t3d_sig.ranges(t3d_sig.syms_from_nm(subprocess.run([NM, '-n', elf], capture_output=True, text=True).stdout))['vtx']
+BASE, END, ENTRY = 0x1000 | _lo, 0x1000 | _hi, 0x1000 | _en
+_img = data + b'\0' * (0x1000 - len(data))
+NHASH = t3d_sig.nhash(_img, _lo, _hi)
+# Relocation slots: every word the normalized signature masks is read back from the matched IMEM copy at run time
+# (T3V[k], filled by t3d_vtx_reloc), so the same generated code runs any libdragon layout of this tiny3d variant.
+SLOTS = []   # (kind, rel): 0 imm16 of the word at rel, 1 imm7, 2 branch target, 3 jump target, 4 code address base+rel
+def slot(kind, rel):
+    if (kind, rel) not in SLOTS: SLOTS.append((kind, rel))
+    return 'T3V[%d]' % SLOTS.index((kind, rel))
+def masked(a, w): return t3d_sig.norm(w, a & 0xFFF, _lo, _hi) != w
 W = lambda a: struct.unpack('>I', data[a - 0x1000:a - 0x1000 + 4])[0]
 words = {a: W(a) for a in range(BASE, END, 4)}
 sig = 0
@@ -178,11 +192,14 @@ def instr(a, w):
     if op == 0:
         if fn in (8, 9, 13): raise Exception('jump/break in slot at %x' % a)
         emit('SPECIAL(0x%08x, 0);' % w)
-    elif op in SC: emit('%s(0x%08x);' % (SC[op], w))
+    elif op in SC:
+        if masked(a, w): emit('%s(0x%08xu | %s);' % (SC[op], w & 0xFFFF0000, slot(0, a - BASE)))
+        else: emit('%s(0x%08x);' % (SC[op], w))
     elif op == 0x10: raise Exception('cop0 at %x' % a)
     elif op == 0x32 or op == 0x3a:
         if inf.get('dead'): stat['dead'] += 1; return
-        emit(('MWC2_load(0x%08x);' if op == 0x32 else 'MWC2_store(0x%08x);') % w)
+        if masked(a, w): emit(('MWC2_load(0x%08xu | %s);' if op == 0x32 else 'MWC2_store(0x%08xu | %s);') % (w & 0xFFFFFF80, slot(1, a - BASE)))
+        else: emit(('MWC2_load(0x%08x);' if op == 0x32 else 'MWC2_store(0x%08x);') % w)
     elif op == 0x12:
         c = classify(w)
         if c['cls'] == 'alu':
@@ -212,9 +229,14 @@ def cond(w):
     if op == 1 and rt == 0: return '(s32)SR[%d] < 0' % rs
     if op == 1 and rt == 1: return '(s32)SR[%d] >= 0' % rs
     raise Exception('cond %08x' % w)
+RSPQ_SLOT = []
 def go(t, pc_at):
     if IN(t) and t in labels: return 'goto L%x;' % t
-    return '{ ACC_STORE_ALL(); ff7_vtx_exitpc = 0x%x; return; }' % (t & 0xFFF)
+    if IN(t): x = slot(4, t - BASE)
+    else:
+        x = slot(3 if (words[pc_at] >> 26) in (2, 3) else 2, pc_at - BASE)
+        if (t & 0xFFF) == 0x3c and not RSPQ_SLOT: RSPQ_SLOT.append(SLOTS.index((3 if (words[pc_at] >> 26) in (2, 3) else 2, pc_at - BASE)))
+    return '{ ACC_STORE_ALL(); ff7_vtx_exitpc = %s; return; } /* gen %x */' % (x, t & 0xFFF)
 a = BASE
 while a < END:
     w = words[a]
@@ -235,12 +257,12 @@ while a < END:
             instr(a + 4, ds); emit(go(t, a))
         elif op == 3:
             t = ((w & 0x3FFFFFF) << 2) & 0xFFC | 0x1000
-            emit('SR[31] = 0x%x;' % ((a + 8) & 0xFFC)); instr(a + 4, ds); emit(go(t, a))
+            emit('SR[31] = %s;' % slot(4, a + 8 - BASE)); instr(a + 4, ds); emit(go(t, a))
         else:  # jr / jalr
             emit('{ u32 t = SR[%d] & 0xFFC;' % rs)
-            if fn == 9 and rd: emit('  SR[%d] = 0x%x;' % (rd, (a + 8) & 0xFFC))
+            if fn == 9 and rd: emit('  SR[%d] = %s;' % (rd, slot(4, a + 8 - BASE)))
             instr(a + 4, ds)
-            emit('  switch (t) {')
+            emit('  switch ((t - t3d_vtx_cd) & 0xFFF) {')
             for l in sorted(labels): emit('  case 0x%x: goto L%x;' % (l & 0xFFF, l))
             emit('  default: ACC_STORE_ALL(); ff7_vtx_exitpc = t; return; } }')
         a += 8
@@ -248,8 +270,15 @@ while a < END:
             pass
         continue
     instr(a, w); a += 1 * 4
-L.append('    ACC_STORE_ALL(); ff7_vtx_exitpc = 0x%x; return;' % (END & 0xFFF))
+L.append('    ACC_STORE_ALL(); ff7_vtx_exitpc = %s; return;' % slot(4, END - BASE))
 body = '\n'.join(L)
+def slotval(k, r):
+    a = BASE + r; w = words.get(a, 0)
+    if k == 0: return w & 0xFFFF
+    if k == 1: return w & 0x7F
+    if k == 2: return (a + 4 + (s16(w & 0xFFFF) << 2)) & 0xFFF
+    if k == 3: return (w << 2) & 0xFFC
+    return a & 0xFFF
 body = body.replace('    /* ', '    /* ')
 R8 = range(8)
 PRE = '#undef FACC_L\n#define FACC_L ACCLOC_L\n#undef ALW_\n#define ALW_(M, i, v) do { if ((M) & 2) { ACCLOC_MM[i] += ACCLOC_L[i] >> 16; ACCLOC_L[i] = (u16)(v); } } while (0)\n'
@@ -257,8 +286,22 @@ PRE += '#define ACC_STORE_ALL() do { u32 mm; ' + ' '.join('mm=ACCLOC_MM[%d]+(ACC
 PRE += '#define ACC_RELOAD_ALL() do { ' + ' '.join('ACCLOC_L[%d]=(u16)VACC_L[%d]; ACCLOC_MM[%d]=((u32)(u16)VACC_H[%d]<<16)|(u32)(u16)VACC_M[%d];' % (i,i,i,i,i) for i in R8) + ' } while (0)\n'
 PRE += '#define ACC_RELOAD_L() do { ' + ' '.join('ACCLOC_MM[%d]+=ACCLOC_L[%d]>>16; ACCLOC_L[%d]=(u16)VACC_L[%d];' % (i,i,i,i) for i in R8) + ' } while (0)\n'
 POST = '#undef FACC_L\n#undef ALW_\n#define FACC_L VACC_L\n#define ALW_(M, i, v) do { if ((M) & 2) FACC_L[i] = (v); } while (0)\n'
+VID = os.environ.get('T3D_VTX_ID', '')   # set for an extra variant: names get a t3d_vx<ID>_ prefix (rsp_hle/ff7_vtx.h T3D_VTX_EXTRA)
+P = 't3d_vx%s_' % VID if VID else ''
+SR_ = ', '.join('0x%x' % r for k, r in SLOTS); SK_ = ', '.join(str(k) for k, r in SLOTS); SV_ = ', '.join('0x%x' % slotval(k, r) for k, r in SLOTS)
 with open(out, 'w') as fh:
-    fh.write('/* GENERATED by tools/ff7/gen_vtx.py from rsp_tiny3d.elf - do not edit */\n')
-    fh.write('#define FF7_VTX_SIG 0x%08xu\n#define FF7_VTX_BASE 0x%x\n#define FF7_VTX_END 0x%x\n#define FF7_VTX_ENTRY 0x%x\n' % (sig, BASE - 0x1000, END - 0x1000, ENTRY - 0x1000))
-    fh.write('#include "ff7_tri_ops.h"\nunsigned int ff7_vtx_exitpc;\n' + PRE + 'static void ff7_vtx_native(void)\n{\n    u32 ACCLOC_L[8], ACCLOC_MM[8];\n    ACC_RELOAD_ALL();\n    goto L%x;\n%s\n}\n' % (ENTRY, body) + POST)
-print('ok sig %08x labels %d %s' % (sig, len(labels), stat))
+    fh.write('/* GENERATED by tools/ff7/gen_vtx.py from %s - do not edit */\n' % os.path.basename(elf))
+    if not VID:
+        fh.write('#define FF7_VTX_SIG 0x%08xu\n#define FF7_VTX_BASE 0x%x\n#define FF7_VTX_END 0x%x\n#define FF7_VTX_ENTRY 0x%x\n' % (sig, BASE - 0x1000, END - 0x1000, ENTRY - 0x1000))
+        fh.write('#define FF7_VTX_NHASH 0x%08xu /* relocation-normalized class (tools/t3d/t3d_sig.py) */\n#define T3D_VTX_NSLOT %d\n#define T3D_VTX_RSPQ_SLOT %d\n' % (NHASH, len(SLOTS), RSPQ_SLOT[0] if RSPQ_SLOT else -1))
+        fh.write('static const u16 t3d_vtx_srel[%d] = { %s };\nstatic const u8 t3d_vtx_skind[%d] = { %s };\n' % (len(SLOTS), SR_, len(SLOTS), SK_))
+        fh.write('static u16 T3V[%d] = { %s }; /* values for the build this was generated from; t3d_vtx_reloc() rewrites them */\nstatic s32 t3d_vtx_cd; /* matched base - generated base */\n' % (len(SLOTS), SV_))
+        fh.write('#include "ff7_tri_ops.h"\nunsigned int ff7_vtx_exitpc;\n' + PRE + 'static void ff7_vtx_native(void)\n{\n    u32 ACCLOC_L[8], ACCLOC_MM[8];\n    ACC_RELOAD_ALL();\n    goto L%x;\n%s\n}\n' % (ENTRY, body) + POST)
+        fh.write('static const t3d_vtx_desc t3d_vx_main_desc = { FF7_VTX_NHASH, FF7_VTX_BASE, FF7_VTX_END, FF7_VTX_ENTRY, T3D_VTX_NSLOT, T3D_VTX_RSPQ_SLOT, t3d_vtx_srel, t3d_vtx_skind, T3V, &t3d_vtx_cd, ff7_vtx_native };\n')
+    else:
+        fh.write('static const u16 %ssrel[%d] = { %s };\nstatic const u8 %sskind[%d] = { %s };\nstatic u16 %sT3V[%d] = { %s };\nstatic s32 %scd;\n' % (P, len(SLOTS), SR_, P, len(SLOTS), SK_, P, len(SLOTS), SV_, P))
+        fh.write('#define T3V %sT3V\n#define t3d_vtx_cd %scd\n' % (P, P))
+        fh.write(PRE.replace('#define ACC_STORE_ALL', '#undef ACC_STORE_ALL\n#undef ACC_RELOAD_ALL\n#undef ACC_RELOAD_L\n#define ACC_STORE_ALL') + 'static void %snative(void)\n{\n    u32 ACCLOC_L[8], ACCLOC_MM[8];\n    ACC_RELOAD_ALL();\n    goto L%x;\n%s\n}\n' % (P, ENTRY, body) + POST)
+        fh.write('#undef T3V\n#undef t3d_vtx_cd\n')
+        fh.write('static const t3d_vtx_desc %sdesc = { 0x%08xu, 0x%x, 0x%x, 0x%x, %d, %d, %ssrel, %sskind, %sT3V, &%scd, %snative };\n' % (P, NHASH, BASE - 0x1000, END - 0x1000, ENTRY - 0x1000, len(SLOTS), RSPQ_SLOT[0] if RSPQ_SLOT else -1, P, P, P, P, P))
+print('ok sig %08x nhash %08x slots %d labels %d %s' % (sig, NHASH, len(SLOTS), len(labels), stat))

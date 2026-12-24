@@ -3,20 +3,43 @@
  * exit, the routine leaves to the interpreter at any jump target it has no label for.
  * FF7_VTXVERIFY: run native first, then the interpreter from the same snapshot to the same exit PC, compare everything.
  * Included at the end of cxd4_core.c (same TU, after ff7_tri.h). */
+typedef struct { u32 nhash, base, end, entry; int nslot, rspq_slot; const u16 *srel; const u8 *skind; u16 *v; s32 *cd; void (*fn)(void); } t3d_vtx_desc;
 #include "ff7_vtx_gen.h"
+#ifdef T3D_VTX_EXTRA
+#include "t3d_vtx_extra_gen.h" /* more native vertex-loop variants (tools/t3d/gen_vtx_extra.sh), defines T3D_VTX_EXTRA_LIST */
+#else
+#define T3D_VTX_EXTRA_LIST
+#endif
+static const t3d_vtx_desc *const t3d_vtx_all[] = { &t3d_vx_main_desc, T3D_VTX_EXTRA_LIST };
+static const t3d_vtx_desc *t3d_vtx_cur = &t3d_vx_main_desc;
 unsigned int ff7_vtx_stat[8]; /* 0 calls 1 native 2 sig miss 3 verified 4 mismatches 5 verify skipped */
-static unsigned int vtx_sig_gen = 0xFFFFFFFFu; static int vtx_sig_ok;
 static int vtx_nested;
-static int vtx_check_sig(void)
+/* t3d_match.h sets the hook PC only when the IMEM holds this variant (any libdragon layout); the address slots of
+ * the generated code are pointed at the matched copy here. */
+static u32 t3d_vtx_base = FF7_VTX_BASE;
+static int t3d_vtx_is_native(u32 nhash) /* selects the native loop generated from this variant, if any */
 {
-    if (vtx_sig_gen != ff7_imem_gen) {
-        unsigned int a, sig = 0;
-        for (a = FF7_VTX_BASE; a < FF7_VTX_END; a += 4) sig = sig * 31u + *(u32 *)(IMEM + a);
-        vtx_sig_ok = (sig == FF7_VTX_SIG);
-        vtx_sig_gen = ff7_imem_gen;
-    }
-    return vtx_sig_ok;
+    unsigned i;
+    for (i = 0; i < sizeof t3d_vtx_all / sizeof t3d_vtx_all[0]; i++) if (t3d_vtx_all[i]->nhash == nhash) { t3d_vtx_cur = t3d_vtx_all[i]; return 1; }
+    return 0;
 }
+static void t3d_vtx_reloc(u32 base)
+{
+    const t3d_vtx_desc *d = t3d_vtx_cur; int k;
+    t3d_vtx_base = base; *d->cd = (s32)base - (s32)d->base;
+    for (k = 0; k < d->nslot; k++) {
+        u32 a = base + d->srel[k], w = *(u32 *)(IMEM + (a & 0xFFC));
+        switch (d->skind[k]) {
+        case 0: d->v[k] = (u16)(w & 0xFFFF); break;
+        case 1: d->v[k] = (u16)(w & 0x7F); break;
+        case 2: d->v[k] = (u16)((a + 4 + ((u32)(s32)(s16)(w & 0xFFFF) << 2)) & 0xFFF); break;
+        case 3: d->v[k] = (u16)((w << 2) & 0xFFC); break;
+        default: d->v[k] = (u16)(a & 0xFFF); break;
+        }
+    }
+}
+#define T3D_VTX_RSPQ_EXIT (t3d_vtx_cur->rspq_slot >= 0 ? (u32)t3d_vtx_cur->v[t3d_vtx_cur->rspq_slot] : 0xFFFFFFFFu)
+#define T3D_VTX_RUN() do { if (t3d_vtx_cur == &t3d_vx_main_desc) ff7_vtx_native(); else t3d_vtx_cur->fn(); } while (0)
 #ifdef FF7_VTXVERIFY
 typedef struct { u8 dmem[0x1000]; u32 sr[32]; i16 vr[32][8]; i16 vacc[3][8]; i16 cf[5][8]; s32 divin, divout; int dph; u32 cr[16]; } vtx_snap;
 static vtx_snap vs0, vsI, vsN;
@@ -39,21 +62,20 @@ int ff7_vtx_hook(u32 *pc)
 {
     if (vtx_nested) return 0;
     ff7_vtx_stat[0]++;
-    if (!vtx_check_sig()) { ff7_vtx_stat[2]++; return 0; }
 #ifdef FF7_VTXVERIFY
     {
         unsigned int e; int i, j, bad = 0; char b[160]; int o = 0;
         vtx_save(&vs0);
-        ff7_vtx_native(); e = ff7_vtx_exitpc; vtx_save(&vsN);
-        if (e >= FF7_VTX_BASE && e < FF7_VTX_END) { ff7_vtx_stat[5]++; vtx_restore(&vs0); return 0; }
+        T3D_VTX_RUN(); e = ff7_vtx_exitpc; vtx_save(&vsN);
+        if (e >= t3d_vtx_base && e < t3d_vtx_base + (t3d_vtx_cur->end - t3d_vtx_cur->base)) { ff7_vtx_stat[5]++; vtx_restore(&vs0); return 0; }
         vtx_restore(&vs0);
-        vtx_nested = 1; ff7_stop_pc = e; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + FF7_VTX_ENTRY; run_task(); vtx_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
+        vtx_nested = 1; ff7_stop_pc = e; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + t3d_hook_vtx; run_task(); vtx_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
         vtx_save(&vsI);
         ff7_vtx_stat[3]++;
         if (memcmp(vsI.dmem, vsN.dmem, 0x1000)) { bad = 1; for (i = 0; i < 0x1000 && o < 120; i++) if (vsI.dmem[i] != vsN.dmem[i]) o += snprintf(b + o, sizeof b - o, "d%03x:%02x/%02x ", i, vsI.dmem[i], vsN.dmem[i]); FF7_DIAG_CALL(ff7_diag_printf("VTXV dmem %s", b)); }
         for (i = 1, o = 0; i < 32; i++) if (vsI.sr[i] != vsN.sr[i]) { bad = 1; if (o < 120) o += snprintf(b + o, sizeof b - o, "r%d:%x/%x ", i, vsI.sr[i], vsN.sr[i]); }
         if (o) FF7_DIAG_CALL(ff7_diag_printf("VTXV sr %s exit=%x", b, e));
-        { int vbad = 0; for (i = 0; i < 32; i++) if ((e != 0x3c || i == 0 || i >= 30) && memcmp(vsI.vr[i], vsN.vr[i], 16)) vbad = 1; if (vbad) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < 8; j++) if ((e != 0x3c || i == 0 || i >= 30) && vsI.vr[i][j] != vsN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, vsI.vr[i][j] & 0xFFFF, vsN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("VTXV vr %s", b)); } }
+        { int vbad = 0; for (i = 0; i < 32; i++) if ((e != T3D_VTX_RSPQ_EXIT || i == 0 || i >= 30) && memcmp(vsI.vr[i], vsN.vr[i], 16)) vbad = 1; if (vbad) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < 8; j++) if ((e != T3D_VTX_RSPQ_EXIT || i == 0 || i >= 30) && vsI.vr[i][j] != vsN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, vsI.vr[i][j] & 0xFFFF, vsN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("VTXV vr %s", b)); } }
         if (memcmp(vsI.vacc, vsN.vacc, sizeof vsI.vacc)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("VTXV acc")); }
         if (memcmp(vsI.cf, vsN.cf, sizeof vsI.cf)) { bad = 1; for (j = 0; j < 5; j++) if (memcmp(vsI.cf[j], vsN.cf[j], 16)) FF7_DIAG_CALL(ff7_diag_printf("VTXV cf%d", j)); }
         if (memcmp(vsI.cr, vsN.cr, sizeof vsI.cr)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("VTXV cr")); }
@@ -67,10 +89,10 @@ int ff7_vtx_hook(u32 *pc)
 #else
 #ifdef FF7_DIAG
     { static unsigned long long acc; static unsigned int n; unsigned int t0 = ff7_tb();
-      ff7_vtx_native(); acc += (unsigned int)(ff7_tb() - t0);
+      T3D_VTX_RUN(); acc += (unsigned int)(ff7_tb() - t0);
       if (++n == 2000) { FF7_DIAG_CALL(ff7_diag_printf("VTXNATIVE %u calls avg %u timebase ticks, total calls %u", n, (unsigned)(acc / n), ff7_vtx_stat[0])); acc = 0; n = 0; } }
 #else
-    ff7_vtx_native();
+    T3D_VTX_RUN();
 #endif
     ff7_vtx_stat[1]++;
     *pc = ff7_vtx_exitpc;

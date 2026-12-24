@@ -39,6 +39,20 @@ ifdef FF7_FASTVERIFY
 CXXFLAGS += -DFF7_FASTVERIFY
 CFLAGS += -DFF7_FASTVERIFY
 endif
+# T3D_VTX_EXTRA=1: also link the native vertex loops of older tiny3d variants (rsp_hle/t3d_vtx_extra_gen.h, ~43 KB each)
+ifdef T3D_VTX_EXTRA
+CXXFLAGS += -DT3D_VTX_EXTRA
+CFLAGS += -DT3D_VTX_EXTRA
+endif
+ifdef T3D_FV_INTERP
+CXXFLAGS += -DT3D_FV_INTERP
+CFLAGS += -DT3D_FV_INTERP
+endif
+# T3D_TRYFAST=1: let the triangle fast path run on tiny3d variants not yet marked verified (use with FF7_FASTVERIFY)
+ifdef T3D_TRYFAST
+CXXFLAGS += -DT3D_TRYFAST
+CFLAGS += -DT3D_TRYFAST
+endif
 
 ifndef FF7_NOVTX
 ifndef FF7_VTXVERIFY

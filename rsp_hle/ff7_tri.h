@@ -135,10 +135,10 @@ static void ff7_tri_fast(void)
     nzv = (s32)((u32)mx * (u32)hy - (u32)hx * (u32)my); nz = nzv < 0; /* wraps like the 48-bit RSP accumulator (bit 31 of the sum) */
     if ((u32)nz == ((SR[2] ^ (u32)((f0 ^ f1 ^ f2) & 1)))) { ff7_fast_stat[2]++; return; }
     ff7_fast_stat[0]++;
-    h = (*(u32 *)(DMEM + 0x410) & 0xFFFF) | ((u32)(nz ^ 1) << 7) | (clip >> 13) | 0x40;
+    h = (*(u32 *)(DMEM + t3d_tp[T3P_TC]) & 0xFFFF) | ((u32)(nz ^ 1) << 7) | (clip >> 13) | 0x40; /* t3d_tp: offsets read from the matched variant (t3d_match.h) */
     ps = 32 + ((h & 0x100) ? 16 : 0) + ((h & 0x200) ? 64 : 0) + ((h & 0x400) ? 64 : 0);
-    cur = *(u32 *)(DMEM + 0x1d0); off = cur & 0x00FFFFF8ul;
-    if (*(u8 *)(DMEM + 0x1e1) == 0) fast_set_end(cur);
+    cur = *(u32 *)(DMEM + t3d_tp[T3P_CUR]); off = cur & 0x00FFFFF8ul;
+    if (*(u8 *)(DMEM + t3d_tp[T3P_SYNC]) == 0) fast_set_end(cur);
     c = (u32 *)(DRAM + off);
     c[0] = h << 16;
     for (k = 0; k < 3; k++) {
@@ -149,10 +149,10 @@ static void ff7_tri_fast(void)
     k = 8;
     if (h & 0x400) { c[k] = *(u32 *)(DMEM + a[0] + 8); c[k + 1] = *(u32 *)(DMEM + a[1] + 8); c[k + 2] = *(u32 *)(DMEM + a[2] + 8); k += 16; }
     if (h & 0x200) { c[k] = *(u32 *)(DMEM + a[0] + 0xC); c[k + 1] = *(u32 *)(DMEM + a[1] + 0xC); c[k + 2] = *(u32 *)(DMEM + a[2] + 0xC); }
-    *(u32 *)(DMEM + 0x1d0) = cur + ps;
-    bo = *(u16 *)(DMEM + 0x360);
-    SR[19] = 0xE00 + bo + ps; SR[23] = bo ^ 176;
-    *(u16 *)(DMEM + 0x360) = (u16)(bo ^ 176);
+    *(u32 *)(DMEM + t3d_tp[T3P_CUR]) = cur + ps;
+    bo = *(u16 *)(DMEM + t3d_tp[T3P_TBO]);
+    SR[19] = (u32)(s32)(s16)t3d_tp[T3P_BUF] + bo + ps; SR[23] = bo ^ t3d_tp[T3P_TOG];
+    *(u16 *)(DMEM + t3d_tp[T3P_TBO]) = (u16)(bo ^ t3d_tp[T3P_TOG]);
 }
 #endif
 
@@ -183,19 +183,27 @@ static void fv_decode(const u32 *c, u32 op, float X[3], float Y[3], float Z[3], 
 static unsigned int fv_n[8]; /* 0 calls 1 both-draw 2 both-cull 3 cull-mismatch 4 vertex-mismatch 5 max |dxy|*100 6 max |dcol|*1000 7 max |dst|*100 */
 static tri_snap fv0, fvR; static int fv_pr, fv_pv; static unsigned int fv_soff, fv_xb, fv_cb, fv_sb, fv_zb;
 static u32 fv_rec[44], fv_cnt, fv_val;
-static int fv_hook(u32 cur)
+static int fv_hook(u32 cur, int native_ok)
 {
     u32 off = cur & 0x00FFFFF8ul, curR, drew_real, drew_fast; u32 opR = 0, i, j;
     unsigned char save[176];
     memcpy(save, DRAM + off, 176);
     tri_save(&fv0);
     ff7_cmdend_hold = 1; ff7_cmdend_n = 0;
-    ff7_tri_exitpc = 0; (void)ff7_tri_native();
-    curR = *(u32 *)(DMEM + 0x1d0); drew_real = (curR != cur);
+#ifdef T3D_FV_INTERP
+    native_ok = 0; /* diagnostic: interpreter as the reference even for the generated build */
+#endif
+    if (native_ok) { ff7_tri_exitpc = 0; (void)ff7_tri_native(); }
+    else { /* other tiny3d variants: the reference is the interpreter */
+        u32 ra = SR[31] & 0xFFC;
+        tri_nested = 1; ff7_stop_pc = ra; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + t3d_hook_tri; run_task(); tri_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
+        SR[31] = ra;
+    }
+    curR = *(u32 *)(DMEM + t3d_tp[T3P_CUR]); drew_real = (curR != cur);
     memcpy(fv_rec, DRAM + off, 176); tri_save(&fvR); fv_cnt = ff7_cmdend_n; fv_val = ff7_cmdend_val;
     tri_restore(&fv0); ff7_cmdend_n = 0;
     ff7_tri_fast();
-    drew_fast = (*(u32 *)(DMEM + 0x1d0) != cur);
+    drew_fast = (*(u32 *)(DMEM + t3d_tp[T3P_CUR]) != cur);
     fv_n[0]++;
     { static int pq; if (drew_real != drew_fast && pq++ < 6) { char b[200]; int o = 0, q; for (q = 0; q < 8; q++) o += snprintf(b + o, sizeof b - o, "%d ", fvR.vr[24][q]);
         FF7_DIAG_CALL(ff7_diag_printf("FASTV dbg real vhml(v24)= %s | vm(v5)[0..1]=%d,%d vl(v4)[0..1]=%d,%d v18[0]=%d,%d", b, fvR.vr[5][0], fvR.vr[5][1], fvR.vr[4][0], fvR.vr[4][1], fvR.vr[18][0], fvR.vr[18][1])); } }
@@ -219,6 +227,7 @@ static int fv_hook(u32 cur)
               if (opR & 2) { float s = (float)(i16)(c1[o + i] >> 16) / 32.0f, t = (float)(i16)(c1[o + i] & 0xFFFF) / 32.0f, d = fabsf(s - S0[bj]) + fabsf(t - T0[bj]); if (d > ds) ds = d; } }
         }
         if (dxy > 1.0f) bad |= 2; if (dc > 0.05f) bad |= 4; if (ds > 1.5f) { int on = 1; for (i = 0; i < 3; i++) if (X0[i] < 0.0f || X0[i] > 640.0f || Y0[i] < 0.0f || Y0[i] > 480.0f) on = 0; { u32 o2 = (opR & 4) ? 24 : 8; for (i = 0; i < 3; i++) { i16 ss = (i16)(c1[o2 + i] >> 16), tt = (i16)(c1[o2 + i] & 0xFFFF); if (ss > 8000 || ss < -8000 || tt > 8000 || tt < -8000) on = 0; } } if (on) bad |= 8; else fv_soff++; } if (bad & 2) fv_xb++; if (bad & 4) fv_cb++; if (bad & 8) fv_sb++; if (bad & 1) fv_zb++;
+        if ((bad & 1) && fv_n[4] < 1000) { static int pz; if (pz++ < 6) { u32 o2 = 8 + ((opR & 4) ? 16 : 0) + ((opR & 2) ? 16 : 0); FF7_DIAG_CALL(ff7_diag_printf("FASTV z mismatch op=%x real z %.4f %.4f %.4f fast raw %d %d %d zrec %08x %08x %08x", opR, Z0[0], Z0[1], Z0[2], (s32)c1[4], (s32)c1[5], (s32)c1[6], fv_rec[o2], fv_rec[o2 + 1], fv_rec[o2 + 2])); } }
         if (bad) { fv_n[4]++; if ((bad & 8) && fv_pv++ < 8) { FF7_DIAG_CALL(ff7_diag_printf("FASTV vtx mismatch bad=%d dxy=%.2f dcol=%.3f dst=%.2f op=%x", bad, dxy, dc, ds, opR));
             FF7_DIAG_CALL(ff7_diag_printf("  real (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f) (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f) (%.2f,%.2f z%.3f c%.2f,%.2f,%.2f st%.1f,%.1f)", X0[0], Y0[0], Z0[0], C0[0][0], C0[0][1], C0[0][2], S0[0], T0[0], X0[1], Y0[1], Z0[1], C0[1][0], C0[1][1], C0[1][2], S0[1], T0[1], X0[2], Y0[2], Z0[2], C0[2][0], C0[2][1], C0[2][2], S0[2], T0[2]));
             { u32 o = (opR & 4) ? 24 : 8; FF7_DIAG_CALL(ff7_diag_printf("  fast (%.2f,%.2f) (%.2f,%.2f) (%.2f,%.2f) rgba0=%08x st0=%08x st1=%08x st2=%08x", (float)(i16)(c1[1] >> 16) * .25f, (float)(i16)(c1[1] & 0xFFFF) * .25f, (float)(i16)(c1[2] >> 16) * .25f, (float)(i16)(c1[2] & 0xFFFF) * .25f, (float)(i16)(c1[3] >> 16) * .25f, (float)(i16)(c1[3] & 0xFFFF) * .25f, c1[8], c1[o], c1[o + 1], c1[o + 2])); } } }
@@ -241,20 +250,24 @@ int ff7_tri_hook(u32 *pc)
 {
     u32 a0 = SR[4] & 0xFFF, a1 = SR[5] & 0xFFF, a2 = SR[6] & 0xFFF, cur, sent;
     unsigned int clip;
+    int native_ok;
     if (tri_nested) return 0;
     ff7_tri_stat[0]++;
-    if (!tri_check_sig()) { ff7_tri_stat[2]++; return 0; }
+    native_ok = (t3d_hook_tri == FF7_TRI_BASE) && tri_check_sig(); /* generated native code: exact build at its address only */
+    if (!native_ok && !t3d_tri_fast_ok) { ff7_tri_stat[2]++; return 0; }
     if ((a0 | a1 | a2) & 3u) { ff7_tri_stat[7]++; return 0; } /* odd/out-of-range vertex pointer: cxd4 loads then silently no-op (stale lanes) */
     clip = (*(u16 *)(DMEM + ((a0 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a1 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a2 + 6) & 0xFFF)));
     if (clip & 0x1F00) { ff7_tri_stat[3]++; return 0; }
-    cur = *(u32 *)(DMEM + 0x1d0); sent = *(u32 *)(DMEM + 0x1d4);
+    cur = *(u32 *)(DMEM + t3d_tp[T3P_CUR]); sent = *(u32 *)(DMEM + t3d_tp[T3P_SENT]);
+    if (!t3d_tri_fast_ok) { cur = *(u32 *)(DMEM + 0x1d0); sent = *(u32 *)(DMEM + 0x1d4); }
     if (cur + 176u < cur || cur + 176u > sent) { ff7_tri_stat[4]++; return 0; }
 #ifdef FF7_TRIVERIFY
     {
         unsigned nI, vI, nN, vN; int r;
+        if (!native_ok) return 0;
         tri_save(&snap0);
         ff7_cmdend_hold = 1; ff7_cmdend_n = 0;
-        tri_nested = 1; ff7_stop_pc = SR[31] & 0xFFC; *RSP_INFO_NAME.SP_PC_REG = 0x04001280;
+        tri_nested = 1; ff7_stop_pc = SR[31] & 0xFFC; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + FF7_TRI_BASE;
         run_task();
         tri_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
         tri_save(&snapI); nI = ff7_cmdend_n; vI = ff7_cmdend_val;
@@ -278,10 +291,10 @@ int ff7_tri_hook(u32 *pc)
     }
 #else
 #ifdef FF7_FASTVERIFY
-    if ((cur & 0x00FFFFF8ul) + 176u <= 0x00800000ul) { fv_hook(cur); ff7_tri_stat[1]++; *pc = SR[31] & 0xFFC; return 1; }
+    if (t3d_tri_fast_ok && (cur & 0x00FFFFF8ul) + 176u <= 0x00800000ul) { fv_hook(cur, native_ok); ff7_tri_stat[1]++; *pc = SR[31] & 0xFFC; return 1; }
 #endif
 #if !defined(FF7_NOFASTTRI) && !defined(FF7_FASTVERIFY)
-    if ((cur & 0x00FFFFF8ul) + 176u <= 0x00800000ul) {
+    if (t3d_tri_fast_ok && (cur & 0x00FFFFF8ul) + 176u <= 0x00800000ul) {
 #ifdef FF7_DIAG
         { static unsigned long long facc; static unsigned int fn; unsigned int t0 = ff7_tb();
           ff7_tri_fast(); facc += (unsigned int)(ff7_tb() - t0);
@@ -294,6 +307,7 @@ int ff7_tri_hook(u32 *pc)
         return 1;
     }
 #endif
+    if (!native_ok) { ff7_tri_stat[2]++; return 0; }
 #ifdef FF7_DIAG
     { static unsigned long long acc; static unsigned int n; unsigned int t0 = ff7_tb(), rc;
       rc = ff7_tri_native(); acc += (unsigned int)(ff7_tb() - t0);

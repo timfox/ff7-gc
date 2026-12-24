@@ -298,6 +298,7 @@ void VI_GX_clearEFB(){
 extern timers Timers;
 extern float VILimit;
 
+extern "C" { extern char t3d_osd[64], t3d_osd_tag[16]; extern unsigned int t3d_osd_frames; } /* rsp_hle/t3d_match.h */
 // On-screen counter (Settings "FPS", disc ff7/settings.cfg "FPS = 1", or build with FF7_SHOWFPS=1).
 // FPS = frames this plugin actually presented per second (every path below that copies the EFB to the XFB
 // calls this once), so it also counts low-level RDP frames, which never reach new_frame()/DL/s.
@@ -311,10 +312,17 @@ void VI_GX_showFPS(){
 	if (!t0) t0 = now;
 	unsigned el = diff_usec(t0, now);
 	if (el >= 500000) { fps = presented * 1000000.0f / el; presented = 0; t0 = now; }
+	if (t3d_osd_frames) { /* tiny3d variant report: shown for ~5 s after the microcode set changes */
+		GXColor c = {255,255,150,255};
+		t3d_osd_frames--;
+		menu::IplFont::getInstance().drawInit(c);
+		menu::IplFont::getInstance().drawString(15,showFPSonScreen ? 55 : 35,t3d_osd, 0.8, false);
+		GX_SetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+	}
 	if(showFPSonScreen) {
-		char caption[50];
+		char caption[72];
 
-		sprintf(caption, "FPS %4.1f   VI %4.1f/s", fps, Timers.vis);
+		sprintf(caption, "FPS %4.1f   VI %4.1f/s%s", fps, Timers.vis, t3d_osd_tag);
 
 		GXColor fontColor = {150,255,150,255};
 		menu::IplFont::getInstance().drawInit(fontColor);

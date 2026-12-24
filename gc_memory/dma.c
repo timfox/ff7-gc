@@ -327,6 +327,7 @@ void dma_sp_write()
 		extern void ff7_imem_touch_all(void);	/* rsp_hle/cxd4/su.c: invalidates native overlay signature caches */
 		spMemType = (unsigned char*)SP_IMEM;
 		ff7_imem_touch_all();
+		{ extern int t3d_imem_cpu_dirty; t3d_imem_cpu_dirty = 1; } /* rsp_hle/t3d_match.h re-identifies tiny3d at the next RSP run */
 	}
 
 	length   = ((sp_register.sp_rd_len_reg & 0xFFF) | 7) + 1;

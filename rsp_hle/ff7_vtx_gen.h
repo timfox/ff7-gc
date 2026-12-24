@@ -3,6 +3,13 @@
 #define FF7_VTX_BASE 0x808
 #define FF7_VTX_END 0xbb8
 #define FF7_VTX_ENTRY 0x814
+#define FF7_VTX_NHASH 0x3a9cd35cu /* relocation-normalized class (tools/t3d/t3d_sig.py) */
+#define T3D_VTX_NSLOT 12
+#define T3D_VTX_RSPQ_SLOT 0
+static const u16 t3d_vtx_srel[12] = { 0x4, 0x10, 0x1c, 0x80, 0x84, 0x3ac, 0x204, 0x234, 0x26c, 0x27c, 0x3ac, 0x3b0 };
+static const u8 t3d_vtx_skind[12] = { 2, 0, 0, 0, 0, 4, 4, 3, 3, 0, 0, 4 };
+static u16 T3V[12] = { 0x3c, 0x41c, 0x3a0, 0x188c, 0x18b0, 0xbb4, 0xa0c, 0x3c, 0x3c, 0x2b0, 0x270, 0xbb8 }; /* values for the build this was generated from; t3d_vtx_reloc() rewrites them */
+static s32 t3d_vtx_cd; /* matched base - generated base */
 #include "ff7_tri_ops.h"
 unsigned int ff7_vtx_exitpc;
 #undef FACC_L
@@ -22,7 +29,7 @@ L1808:
     /* 180c */
     { u32 c = (SR[20] == SR[23]);
     MWC2_store(0xeaa31203);
-      if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = 0x3c; return; } }
+      if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[0]; return; } /* gen 3c */ }
 L1814:
     { i16 t0 = VR[8][0], t4 = VR[8][4];
       LV_VMUDN(14, 14, 28, 0, t0);
@@ -34,7 +41,7 @@ L1814:
       LV_VMUDN(14, 14, 28, 6, t4);
       LV_VMUDN(14, 14, 28, 7, t4);
     }
-    LHU(0x941b041c);
+    LHU(0x941b0000u | T3V[1]);
     { i16 t0 = VR[8][0], t4 = VR[8][4];
       LV_VMADH(14, 13, 27, 0, t0);
       LV_VMADH(14, 13, 27, 1, t0);
@@ -55,7 +62,7 @@ L1814:
       LV_VMADN(14, 14, 26, 6, t5);
       LV_VMADN(14, 14, 26, 7, t5);
     }
-    ORI(0x341303a0);
+    ORI(0x34130000u | T3V[2]);
     { i16 t1 = VR[8][1], t5 = VR[8][5];
       LV_VMADH(14, 13, 25, 0, t1);
       LV_VMADH(14, 13, 25, 1, t1);
@@ -192,10 +199,10 @@ L187c:
     }
     /* 1884 */
     { u32 c = (SR[26] != SR[0]);
-    ORI(0x341f188c);
+    ORI(0x341f0000u | T3V[3]);
       if (c) goto L1a7c; }
 L188c:
-    ORI(0x341f18b0);
+    ORI(0x341f0000u | T3V[4]);
     { i16 t7 = VR[30][7];
       LV_VMUDH(14, 29, 11, 0, t7);
       LV_VMUDH(14, 29, 11, 1, t7);
@@ -241,7 +248,7 @@ L188c:
     /* 18a8 */
     { u32 c = (SR[25] == SR[19]);
     MWC2_load(0xca623001);
-      if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = 0xbb4; return; } }
+      if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[5]; return; } /* gen bb4 */ }
 L18b0:
     /* 18b0 */
     { u32 c = (SR[19] != SR[18]);
@@ -590,9 +597,9 @@ L18b8:
     }
     /* 1a04 */
     { u32 t = SR[27] & 0xFFC;
-      SR[31] = 0xa0c;
+      SR[31] = T3V[6];
     MWC2_store(0xeac51000);
-      switch (t) {
+      switch ((t - t3d_vtx_cd) & 0xFFF) {
       case 0x808: goto L1808;
       case 0x814: goto L1814;
       case 0x87c: goto L187c;
@@ -715,7 +722,7 @@ L1a0c:
       LN_VGE(242, 4, 4, 6, t5);
       LN_VGE(242, 4, 4, 7, t5);
     }
-    { ACC_STORE_ALL(); ff7_vtx_exitpc = 0x3c; return; }
+    { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[7]; return; } /* gen 3c */
 L1a44:
     { i16 t2 = VR[4][2], t6 = VR[4][6];
       LN_VGE(241, 4, 4, 0, t2);
@@ -768,13 +775,13 @@ L1a60:
       if (c) goto L1814; }
     /* 1a74 */
     SPECIAL(0x00000000, 0);
-    { ACC_STORE_ALL(); ff7_vtx_exitpc = 0x3c; return; }
+    { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[8]; return; } /* gen 3c */
 L1a7c:
     /* 1a7c */
     { u32 c = (SR[25] != SR[0]);
     LHU(0x966f000e);
       if (c) goto L1af8; }
-    ORI(0x340102b0);
+    ORI(0x34010000u | T3V[9]);
     MWC2_load(0xc83b1800);
     MWC2_load(0xc83b1c00);
     MWC2_load(0xc83c1801);
@@ -1192,8 +1199,8 @@ L1b9c:
 L1bb0:
     /* 1bb0 */
     { u32 t = SR[31] & 0xFFC;
-    ORI(0x34010270);
-      switch (t) {
+    ORI(0x34010000u | T3V[10]);
+      switch ((t - t3d_vtx_cd) & 0xFFF) {
       case 0x808: goto L1808;
       case 0x814: goto L1814;
       case 0x87c: goto L187c;
@@ -1209,9 +1216,10 @@ L1bb0:
       case 0xb9c: goto L1b9c;
       case 0xbb0: goto L1bb0;
       default: ACC_STORE_ALL(); ff7_vtx_exitpc = t; return; } }
-    ACC_STORE_ALL(); ff7_vtx_exitpc = 0xbb8; return;
+    ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[11]; return;
 }
 #undef FACC_L
 #undef ALW_
 #define FACC_L VACC_L
 #define ALW_(M, i, v) do { if ((M) & 2) FACC_L[i] = (v); } while (0)
+static const t3d_vtx_desc t3d_vx_main_desc = { FF7_VTX_NHASH, FF7_VTX_BASE, FF7_VTX_END, FF7_VTX_ENTRY, T3D_VTX_NSLOT, T3D_VTX_RSPQ_SLOT, t3d_vtx_srel, t3d_vtx_skind, T3V, &t3d_vtx_cd, ff7_vtx_native };

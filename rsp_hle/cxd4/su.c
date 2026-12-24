@@ -299,6 +299,9 @@ void SP_DMA_READ(void)
 #ifdef FF7_OVT
     if (ff7_ovt_imem) ff7_ovt_ident();
 #endif
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+    if (*CR[0x0] & 0x1000u) { extern void t3d_imem_dma(u32 dram, u32 len, u32 mem); t3d_imem_dma(*CR[0x1], GET_RCP_REG(SP_RD_LEN_REG), *CR[0x0]); }
+#endif
     return;
 }
 void SP_DMA_WRITE(void)
@@ -1999,6 +2002,7 @@ unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native 
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
 #endif
+extern u32 t3d_hook_tri, t3d_hook_vtx; /* rsp_hle/t3d_match.h: entry PCs of the matched tiny3d variant */
 unsigned int ff7_stop_pc = 0xFFFFFFFFu;
 #ifdef FF7_TRIVERIFY
 int ff7_trace_on; extern void ff7_trace_step(u32 pc);
@@ -2018,7 +2022,7 @@ NOINLINE void run_task(void)
         if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; if (ff7_mix_hook(PC, &npc)) { PC = npc; continue; } }
 #endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
-        if (PC == 0x280u) { u32 npc; int r;
+        if (PC == t3d_hook_tri) { u32 npc; int r;
 #ifdef FF7_DIAG
             unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
 #endif
@@ -2029,7 +2033,7 @@ NOINLINE void run_task(void)
             if (r) { PC = npc; continue; } }
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
-        if (PC == 0x814u) { u32 npc; int r;
+        if (PC == t3d_hook_vtx) { u32 npc; int r;
 #ifdef FF7_DIAG
             unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
 #endif
