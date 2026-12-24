@@ -1,0 +1,138 @@
+/* Cube64 glue for the vendored mupen64plus-rsp-cxd4 core (CC0, see cxd4/README_LICENSE.txt).
+ *
+ * Single translation unit, like cxd4's own lto.c, replacing cxd4's module.c (which pulls in
+ * host file I/O, DLL exports, signal handlers and rand()/time()).
+ *
+ * PowerPC (GameCube) is big-endian: ENDIAN_M = 0, no SSE2, DMEM/IMEM/RDRAM are used as plain
+ * big-endian byte arrays exactly as Cube64 stores them. RDRAM DMA mask is 0x7FFFFF (8 MB with
+ * the Expansion Pak). */
+#undef ENDIAN_M
+#define ENDIAN_M 0U
+#undef ARCH_MIN_SSE2
+#ifdef ARCH_MIN_SSE2
+#error cxd4 must not use SSE2 on PowerPC
+#endif
+
+/* Avoid link-time collisions with Cube64/glN64 globals (DMEM, IMEM, ...): rename inside this TU only. */
+#define DMEM cxd4_DMEM
+#define IMEM cxd4_IMEM
+#define DRAM cxd4_DRAM
+#define SR cxd4_SR
+#define VR cxd4_VR
+#define CR cxd4_CR
+#define conf cxd4_conf
+#define message cxd4_message
+#define update_conf cxd4_update_conf
+#define GBI_phase cxd4_GBI_phase
+
+#include <stdint.h>
+#include <string.h>
+
+#include "cxd4/module.h"
+#include "cxd4/su.h"
+#include "cxd4/vu/vu.h"
+
+#include "cxd4/su.c"
+#include "cxd4/vu/vu.c"
+#include "cxd4/vu/multiply.c"
+#include "cxd4/vu/add.c"
+#include "cxd4/vu/select.c"
+#include "cxd4/vu/logical.c"
+#include "cxd4/vu/divide.c"
+
+#include "hle_internal.h"
+#include "hle_external.h"
+#include "cxd4_core.h"
+#include "../main/ff7_diag.h"
+
+RSP_INFO RSP_INFO_NAME;
+p_func GBI_phase;
+
+NOINLINE void message(const char *body)
+{
+    /* cxd4 reports unimplemented/odd cases here; no host I/O on GameCube. */
+    static unsigned int n;
+    if (n++ < 32) FF7_DIAG_CALL(ff7_diag_printf("cxd4: %s", body));
+}
+NOINLINE void update_conf(const char *source) { (void)source; memset(conf, 0, 32); }
+NOINLINE void export_data_cache(void) {}
+NOINLINE void export_instruction_cache(void) {}
+void export_SP_memory(void) {}
+
+static struct hle_t *g_h;
+static int g_init;
+unsigned int cxd4_kicks;
+int rsp_interp_ran;   /* tells gc_memory do_SP_task to leave SP_STATUS/MI as the microcode left them */
+
+static void cxd4_check_interrupts(void) { HleCheckInterrupts(g_h->user_defined); }
+static void cxd4_dp_end(void) { HleProcessRdpList(g_h->user_defined); }
+
+static void cxd4_init(struct hle_t *h)
+{
+    int i, j;
+    g_h = h;
+    if (g_init) return;
+    g_init = 1;
+
+    RSP_INFO_NAME.RDRAM = h->dram;
+    RSP_INFO_NAME.DMEM = h->dmem;
+    RSP_INFO_NAME.IMEM = h->imem;
+    RSP_INFO_NAME.MI_INTR_REG = (pu32)h->mi_intr;
+    RSP_INFO_NAME.SP_PC_REG = (pu32)h->sp_pc;
+    RSP_INFO_NAME.SP_STATUS_REG = (pu32)h->sp_status;
+    RSP_INFO_NAME.SP_RD_LEN_REG = (pu32)h->sp_rd_length;
+    RSP_INFO_NAME.SP_WR_LEN_REG = (pu32)h->sp_wr_length;
+    RSP_INFO_NAME.SP_MEM_ADDR_REG = (pu32)h->sp_mem_addr;
+    RSP_INFO_NAME.SP_DRAM_ADDR_REG = (pu32)h->sp_dram_addr;
+    RSP_INFO_NAME.SP_DMA_FULL_REG = (pu32)h->sp_dma_full;
+    RSP_INFO_NAME.SP_DMA_BUSY_REG = (pu32)h->sp_dma_busy;
+    RSP_INFO_NAME.SP_SEMAPHORE_REG = (pu32)h->sp_semaphore;
+    RSP_INFO_NAME.DPC_START_REG = (pu32)h->dpc_start;
+    RSP_INFO_NAME.DPC_END_REG = (pu32)h->dpc_end;
+    RSP_INFO_NAME.DPC_CURRENT_REG = (pu32)h->dpc_current;
+    RSP_INFO_NAME.DPC_STATUS_REG = (pu32)h->dpc_status;
+    RSP_INFO_NAME.DPC_CLOCK_REG = (pu32)h->dpc_clock;
+    RSP_INFO_NAME.DPC_BUFBUSY_REG = (pu32)h->dpc_bufbusy;
+    RSP_INFO_NAME.DPC_PIPEBUSY_REG = (pu32)h->dpc_pipebusy;
+    RSP_INFO_NAME.DPC_TMEM_REG = (pu32)h->dpc_tmem;
+    RSP_INFO_NAME.CheckInterrupts = cxd4_check_interrupts;
+    RSP_INFO_NAME.ProcessRdpList = cxd4_dp_end;
+
+    DRAM = h->dram; DMEM = h->dmem; IMEM = h->imem;
+    CR[0x0] = RSP_INFO_NAME.SP_MEM_ADDR_REG;   CR[0x1] = RSP_INFO_NAME.SP_DRAM_ADDR_REG;
+    CR[0x2] = RSP_INFO_NAME.SP_RD_LEN_REG;     CR[0x3] = RSP_INFO_NAME.SP_WR_LEN_REG;
+    CR[0x4] = RSP_INFO_NAME.SP_STATUS_REG;     CR[0x5] = RSP_INFO_NAME.SP_DMA_FULL_REG;
+    CR[0x6] = RSP_INFO_NAME.SP_DMA_BUSY_REG;   CR[0x7] = RSP_INFO_NAME.SP_SEMAPHORE_REG;
+    CR[0x8] = RSP_INFO_NAME.DPC_START_REG;     CR[0x9] = RSP_INFO_NAME.DPC_END_REG;
+    CR[0xA] = RSP_INFO_NAME.DPC_CURRENT_REG;   CR[0xB] = RSP_INFO_NAME.DPC_STATUS_REG;
+    CR[0xC] = RSP_INFO_NAME.DPC_CLOCK_REG;     CR[0xD] = RSP_INFO_NAME.DPC_BUFBUSY_REG;
+    CR[0xE] = RSP_INFO_NAME.DPC_PIPEBUSY_REG;  CR[0xF] = RSP_INFO_NAME.DPC_TMEM_REG;
+
+    /* Vector/scalar register state starts at zero. The live SP/DPC registers are Cube64's
+     * and must not be re-initialised here (cxd4's init_regs() would overwrite them). */
+    for (i = 0; i < N; i++) {
+        VACC_H[i] = 0; VACC_M[i] = 0; VACC_L[i] = 0;
+        cf_ne[i] = cf_co[i] = cf_clip[i] = cf_comp[i] = cf_vce[i] = 0;
+    }
+    for (i = 0; i < 32; i++) {
+        SR[i] = 0;
+        for (j = 0; j < N; j++) VR[i][j] = 0;
+    }
+
+    su_max_address = 0x007FFFFFul;      /* 8 MB RDRAM (Expansion Pak) */
+    MF_SP_STATUS_TIMEOUT = 64;          /* single-threaded: a status poll loop cannot be satisfied */
+    GBI_phase = cxd4_dp_end;
+}
+
+/* Run the microcode until BREAK / HALT. Called when the CPU clears SP_STATUS.HALT. */
+unsigned int cxd4_run(struct hle_t *h)
+{
+    int i;
+    cxd4_init(h);
+    cxd4_kicks++;
+    for (i = 0; i < NUMBER_OF_SCALAR_REGISTERS; i++) MFC0_count[i] = 0;
+    *h->sp_pc = 0x04001000 | (*h->sp_pc & 0xFFC);
+    run_task();
+    *h->sp_pc &= 0xFFC;
+    return cxd4_kicks;
+}

@@ -22,6 +22,10 @@ extern "C" {
 #include "gDP.h"
 #include "Types.h"
 #include "Debug.h"
+#include "OpenGL.h"
+#include "VI.h"
+#include "DepthCopy.h"
+#include "RDP.h"
 
 void RDP_Unknown( u32 w0, u32 w1 )
 {
@@ -289,14 +293,14 @@ void RDP_TexRectFlip( u32 w0, u32 w1 )
 
 void RDP_TexRect( u32 w0, u32 w1 )
 {
-	u32 cmd1 = (*(u32*)&RDRAM[RSP.PC[RSP.PCi] + 0]) >> 24;
-	u32 cmd2 = (*(u32*)&RDRAM[RSP.PC[RSP.PCi] + 8]) >> 24;
 	u32 w2, w3;
 
 	_getTexRectParams( w2, w3 );
 #ifdef __GX__
 	// Winback floating square hack, retrofitted version of https://github.com/gonetz/GLideN64/issues/63
 	if(GetGameSpecificHack() == &hack_winback) {
+		u32 cmd1 = (*(u32*)&RDRAM[RSP.PC[RSP.PCi] + 0]) >> 24;
+		u32 cmd2 = (*(u32*)&RDRAM[RSP.PC[RSP.PCi] + 8]) >> 24;
 		enum {
 			gspTexRect,
 			gdpTexRect,
@@ -371,3 +375,137 @@ void RDP_Init()
 	GBI.cmd[G_TEXRECT]			= RDP_TexRect;
 }
 
+
+// ---------------------------------------------------------------------------
+// Low-level RDP command list execution (DPC_START..DPC_END), used when the RSP
+// (cxd4 core running libdragon rspq) writes RDP commands instead of a GBI display list.
+// ---------------------------------------------------------------------------
+typedef void (*RDPCmdFunc)( u32 w0, u32 w1 );
+static RDPCmdFunc RDP_lle[64];
+static BOOL RDP_lleFrameOpen = FALSE;
+unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped;
+
+static void RDP_LLEInit()
+{
+	for (int i = 0; i < 64; i++)
+		RDP_lle[i] = RDP_Unknown;
+	// real RDP opcode = bits 29..24 (bits 31..30 are ignored by the hardware)
+	RDP_lle[0x00] = RDP_NoOp;
+	RDP_lle[G_SETCIMG & 0x3F]		= RDP_SetCImg;
+	RDP_lle[G_SETZIMG & 0x3F]		= RDP_SetZImg;
+	RDP_lle[G_SETTIMG & 0x3F]		= RDP_SetTImg;
+	RDP_lle[G_SETCOMBINE & 0x3F]	= RDP_SetCombine;
+	RDP_lle[G_SETENVCOLOR & 0x3F]	= RDP_SetEnvColor;
+	RDP_lle[G_SETPRIMCOLOR & 0x3F]	= RDP_SetPrimColor;
+	RDP_lle[G_SETBLENDCOLOR & 0x3F]	= RDP_SetBlendColor;
+	RDP_lle[G_SETFOGCOLOR & 0x3F]	= RDP_SetFogColor;
+	RDP_lle[G_SETFILLCOLOR & 0x3F]	= RDP_SetFillColor;
+	RDP_lle[G_FILLRECT & 0x3F]		= RDP_FillRect;
+	RDP_lle[G_SETTILE & 0x3F]		= RDP_SetTile;
+	RDP_lle[G_LOADTILE & 0x3F]		= RDP_LoadTile;
+	RDP_lle[G_LOADBLOCK & 0x3F]		= RDP_LoadBlock;
+	RDP_lle[G_SETTILESIZE & 0x3F]	= RDP_SetTileSize;
+	RDP_lle[G_LOADTLUT & 0x3F]		= RDP_LoadTLUT;
+	RDP_lle[G_RDPSETOTHERMODE & 0x3F]	= RDP_SetOtherMode;
+	RDP_lle[G_SETPRIMDEPTH & 0x3F]	= RDP_SetPrimDepth;
+	RDP_lle[G_SETSCISSOR & 0x3F]	= RDP_SetScissor;
+	RDP_lle[G_SETCONVERT & 0x3F]	= RDP_SetConvert;
+	RDP_lle[G_SETKEYR & 0x3F]		= RDP_SetKeyR;
+	RDP_lle[G_SETKEYGB & 0x3F]		= RDP_SetKeyGB;
+	RDP_lle[G_RDPTILESYNC & 0x3F]	= RDP_TileSync;
+	RDP_lle[G_RDPPIPESYNC & 0x3F]	= RDP_PipeSync;
+	RDP_lle[G_RDPLOADSYNC & 0x3F]	= RDP_LoadSync;
+	// SYNC_FULL (0x29), TEX_RECT (0x24), TEX_RECT_FLIP (0x25) and triangles (0x08..0x0F) are handled in the walker
+}
+
+// Length in bytes of the RDP command with 6-bit opcode op
+static u32 RDP_CmdLength( u32 op )
+{
+	if (op == 0x24 || op == 0x25) return 16;
+	if (op >= 0x08 && op <= 0x0F)
+	{
+		u32 len = 32;
+		if (op & 1) len += 16;	// Z-buffer coefficients
+		if (op & 2) len += 64;	// texture coefficients
+		if (op & 4) len += 64;	// shade coefficients
+		return len;
+	}
+	return 8;
+}
+
+static void RDP_LLEBeginFrame()
+{
+	if (RDP_lleFrameOpen) return;
+	RDP_lleFrameOpen = TRUE;
+	VI_UpdateSize();
+	OGL_UpdateScale();
+	RSP.busy = TRUE;
+#ifdef __GX__
+	OGL_GXinitDlist();
+	DepthCopy_BeginDList();
+#endif
+}
+
+static void RDP_LLEEndFrame()
+{
+	if (!RDP_lleFrameOpen) return;
+	RDP_lleFrameOpen = FALSE;
+	DepthCopy_EndDList();
+	RSP.busy = FALSE;
+	RSP.DList++;
+	RDP_lleFrames++;
+	gSP.changed |= CHANGED_COLORBUFFER;	// VI_UpdateScreen presents the EFB
+}
+
+// Returns TRUE if a SYNC_FULL was executed (caller raises the DP interrupt).
+BOOL RDP_ProcessList()
+{
+	static BOOL inited = FALSE;
+	if (!inited) { RDP_LLEInit(); inited = TRUE; }
+
+	BOOL xbus = (*REG.DPC_STATUS & 1) != 0;
+	const u8 *mem = xbus ? DMEM : RDRAM;
+	u32 mask = xbus ? 0xFFF : 0x7FFFFF;
+	u32 cur = *REG.DPC_CURRENT & mask & ~7u;
+	u32 end = *REG.DPC_END & mask & ~7u;
+	BOOL synced = FALSE;
+
+	while (cur < end)
+	{
+		u32 w0 = *(const u32*)&mem[cur];
+		u32 w1 = *(const u32*)&mem[cur + 4];
+		u32 op = (w0 >> 24) & 0x3F;
+		u32 len = RDP_CmdLength( op );
+		if (cur + len > end) break;	// incomplete command, resume when DPC_END advances
+
+		RDP_lleCmds++;
+		if (op == 0x29)
+		{
+			RDP_LLEBeginFrame();
+			RDP_FullSync( w0, w1 );
+			RDP_LLEEndFrame();
+			synced = TRUE;
+		}
+		else if (op == 0x24 || op == 0x25)
+		{
+			u32 w2 = *(const u32*)&mem[cur + 8];
+			u32 w3 = *(const u32*)&mem[cur + 12];
+			RDP_LLEBeginFrame();
+			RDP_SetTexRectParams( w2, w3 );
+			if (op == 0x24) RDP_TexRect( w0, w1 );
+			else RDP_TexRectFlip( w0, w1 );
+		}
+		else if (op >= 0x08 && op <= 0x0F)
+		{
+			RDP_lleSkipped++;	// triangles: Stage 2
+		}
+		else
+		{
+			if (op != 0x00 && RDP_lle[op] != RDP_Unknown) RDP_LLEBeginFrame();
+			RDP_lle[op]( w0, w1 );
+		}
+		cur += len;
+	}
+	*REG.DPC_CURRENT = (cur < end) ? cur : *REG.DPC_END;
+	return synced;
+}

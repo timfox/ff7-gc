@@ -13,6 +13,8 @@
 void RDP_TexRect( u32 w0, u32 w1 );
 void RDP_SetTexRectParams( u32 w2, u32 w3 );
 void RDP_Init();
+BOOL RDP_ProcessList();
+extern unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped;
 
 #endif
 

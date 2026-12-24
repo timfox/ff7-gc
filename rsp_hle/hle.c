@@ -33,7 +33,8 @@
 #include "hle_internal.h"
 #include "memory.h"
 #include "ucodes.h"
-#include "rsp_interp.h"
+#include "cxd4_core.h"
+extern int rsp_interp_ran;
 
 #define min(a,b) (((a) < (b)) ? (a) : (b))
 
@@ -218,11 +219,11 @@ static void task_done(struct hle_t* hle)
 
 static void run_interp(struct hle_t* hle)
 {
-    /* reference path: run the real microcode (libdragon rspq) in a plain interpreter */
-    unsigned int n = rsp_interp_run(hle, 4000000);
-    FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, rsp_interp_last_instr, rsp_interp_vec_skipped, *hle->sp_status));
-    if ((*hle->sp_pc & 0xfff) == 0x1c0) FF7_DIAG_CALL(ff7_diag_rsp_dmem_strings((const unsigned char*)hle->dmem));
-    /* the microcode can raise the SP interrupt itself (libdragon syncpoints: mtc0 SET_INTR) */
+    /* reference path: run the real microcode (libdragon rspq etc.) in the vendored cxd4 RSP core */
+    unsigned int n = cxd4_run(hle);
+    FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, 0, 0, *hle->sp_status));
+    rsp_interp_ran = 1;
+    /* cxd4 raised MI_INTR_SP itself on BREAK with intr-on-break and on mtc0 SET_INTR (syncpoints) */
     if ((*hle->sp_status & SP_STATUS_INTR_ON_BREAK) || (*hle->mi_intr & MI_INTR_SP)) HleCheckInterrupts(hle->user_defined);
 }
 

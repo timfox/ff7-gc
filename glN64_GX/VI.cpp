@@ -26,6 +26,7 @@
 #include "glN64.h"
 #include "Types.h"
 #include "VI.h"
+#include "RDP.h"
 #include "OpenGL.h"
 #include "N64.h"
 #include "gSP.h"
@@ -188,7 +189,8 @@ void VI_UpdateScreen()
 	}
 	glFinish();
 #else // !__GX__
-	if (renderCpuFramebuffer || (RSP.DList == 0))
+	// Once the ROM has run low-level RDP frames (SYNC_FULL), the EFB is the truth, not the RDRAM framebuffer
+	if ((renderCpuFramebuffer && RDP_lleFrames == 0) || (RSP.DList == 0))
 	{
 		//Only render N64 framebuffer in RDRAM and not EFB
 		VI_GX_cleanUp();
