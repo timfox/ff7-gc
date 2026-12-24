@@ -137,6 +137,30 @@ void ff7_diag_exception(unsigned long cause, unsigned long pc)
 	if (ff7_diag_gate(n++, 24, 1024))
 		ff7_diag_printf("EXCEPTION cause=%02lx epc/pc=%08lx badvaddr=%08lx", (cause >> 2) & 0x1F, pc,
 			(unsigned long)r4300.reg_cop0[8]);
+	if (((cause >> 2) & 0x1F) == 8) {
+		/* SYSCALL: libdragon __inspector_assertion(a0=file, a1=line, a2=func/msg) */
+		char buf[3][64];
+		int i, k;
+		for (k = 0; k < 3; k++) {
+			unsigned long a = (unsigned long)r4300.gpr[4 + k] & 0x7FFFFF;
+			if (((unsigned long)r4300.gpr[4 + k] & 0xE0000000) != 0x80000000) a = 0xFFFFFF;
+			for (i = 0; i < 63 && a + i < 0x800000; i++) {
+				char ch = ((char*)rdram)[(a + i) ^ 0 ];
+				buf[k][i] = (ch >= 32 && ch < 127) ? ch : 0;
+				if (!buf[k][i]) break;
+			}
+			buf[k][i] = 0;
+		}
+		ff7_diag_printf("SYSCALL dmem[0..2]=%08lx %08lx %08lx rdram[318]=%08lx", SP_DMEM[0], SP_DMEM[1], SP_DMEM[2], ((unsigned long*)rdram)[0x318/4]);
+		{
+			unsigned long gp = (unsigned long)r4300.gpr[28] & 0x7FFFFF;
+			unsigned long* r = (unsigned long*)rdram;
+			ff7_diag_printf("SYSCALL gp=%08lx memsz=%08lx top=%08lx end=%08lx cur=%08lx sz=%08lx", (unsigned long)r4300.gpr[28],
+				r[(gp - 32428) / 4], r[(gp - 31900) / 4], r[(gp - 31904) / 4], r[(gp - 31896) / 4], r[(gp - 31892) / 4]);
+		}
+		ff7_diag_printf("SYSCALL a0=%08lx '%s' a1=%08lx '%s' a2=%08lx '%s' ra=%08lx", (unsigned long)r4300.gpr[4], buf[0],
+			(unsigned long)r4300.gpr[5], buf[1], (unsigned long)r4300.gpr[6], buf[2], (unsigned long)r4300.gpr[31]);
+	}
 }
 
 /* Called from VI_INT. Samples PC, detects a stuck PC, and looks for any use of the upper 4MB. */

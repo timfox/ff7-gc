@@ -1313,9 +1313,9 @@ static void (*interp_cop0[32])(void) =
 {
    MFC0, MFC0, NI, NI, MTC0, MTC0, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI,
-   TLB , NI, NI, NI, NI  , NI, NI, NI,
-   NI  , NI, NI, NI, NI  , NI, NI, NI
-};
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB,
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB
+};  /* rs 0x10..0x1F all have the CO bit (25) set: dispatch on funct (libdragon uses op 0x42800060) */
 
 static void BC1F()
 {

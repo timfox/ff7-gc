@@ -295,6 +295,28 @@ void dma_pi_write()
 	return;
 }
 
+/* RDRAM-bounds-safe copies: physical addresses past the installed RDRAM read as 0 and
+ * writes there are dropped (the host buffer must never be over-read or over-written).
+ * libdragon IPL3 zeroes memory by DMAing IMEM from 0x802000 (just above 8 MB). */
+static void sp_rdram_to_mem(unsigned char* dst, unsigned long dram, unsigned long n)
+{
+	unsigned long i;
+	for (i = 0; i < n; i++)
+	{
+		unsigned long a = dram + i;
+		dst[i] = (a < sizeof(rdram)) ? rdramb[(a^S8)] : 0;
+	}
+}
+static void sp_mem_to_rdram(unsigned long dram, const unsigned char* src, unsigned long n)
+{
+	unsigned long i;
+	for (i = 0; i < n; i++)
+	{
+		unsigned long a = dram + i;
+		if (a < sizeof(rdram)) rdramb[(a^S8)] = src[i];
+	}
+}
+
 void dma_sp_write()
 {
 	unsigned char *spMemType = (unsigned char*)SP_DMEM;
@@ -315,9 +337,9 @@ void dma_sp_write()
 	{
 		memoff = memaddr & 0xFFF;
 		chunk = (0x1000 - memoff < length) ? (0x1000 - memoff) : length;
-		memcpy(&spMemType[memoff^S8], &rdramb[dramaddr^S8], chunk);
+		sp_rdram_to_mem(&spMemType[memoff^S8], dramaddr, chunk);
 		if (chunk < length)
-			memcpy(&spMemType[0^S8], &rdramb[(dramaddr+chunk)^S8], length-chunk);
+			sp_rdram_to_mem(&spMemType[0^S8], dramaddr+chunk, length-chunk);
 		memaddr  += length;
 		dramaddr += length + skip;
 	}
@@ -348,9 +370,9 @@ void dma_sp_read()
 	{
 		memoff = memaddr & 0xFFF;
 		chunk = (0x1000 - memoff < length) ? (0x1000 - memoff) : length;
-		memcpy(&rdramb[dramaddr^S8], &spMemType[memoff^S8], chunk);
+		sp_mem_to_rdram(dramaddr, &spMemType[memoff^S8], chunk);
 		if (chunk < length)
-			memcpy(&rdramb[(dramaddr+chunk)^S8], &spMemType[0^S8], length-chunk);
+			sp_mem_to_rdram(dramaddr+chunk, &spMemType[0^S8], length-chunk);
 		memaddr  += length;
 		dramaddr += length + skip;
 	}

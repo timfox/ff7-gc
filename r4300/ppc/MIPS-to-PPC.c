@@ -3230,9 +3230,9 @@ static int (*gen_cop0[32])(MIPS_instr) =
 {
    MFC0, NI, NI, NI, MTC0, NI, NI, NI,
    NI  , NI, NI, NI, NI  , NI, NI, NI,
-   TLB , NI, NI, NI, NI  , NI, NI, NI,
-   NI  , NI, NI, NI, NI  , NI, NI, NI
-};
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB,
+   TLB , TLB, TLB, TLB, TLB, TLB, TLB, TLB
+};  /* rs 0x10..0x1F: CO bit set, dispatch on funct */
 
 static int COP0(MIPS_instr mips){
 #ifdef INTERPRET_COP0
