@@ -27,6 +27,7 @@ struct rsp_t {
     uint32_t r[32];
     uint8_t v[32][16];
     uint16_t vctl[3];
+    int64_t acc[8];
     uint32_t dpc_reg[8];
     uint32_t pc;
     int halted;
@@ -142,6 +143,91 @@ static void vec_ls(struct rsp_t *s, uint32_t op, int store)
     }
 }
 
+/* ---- vector unit (VU): subset needed by libdragon rspq/rdpq kernels ---- */
+static int64_t sx48(int64_t a) { return (a << 16) >> 16; }
+static int32_t sclamp(int64_t x) { return x > 32767 ? 32767 : x < -32768 ? -32768 : (int32_t)x; }
+static uint16_t clamp_lo(int64_t acc) { int64_t x = acc >> 16; return x < -32768 ? 0 : x > 32767 ? 0xffff : (uint16_t)acc; }
+static uint16_t clamp_u(int64_t acc) { int64_t x = acc >> 16; return x < 0 ? 0 : x > 32767 ? 0xffff : (uint16_t)x; }
+static uint16_t vlane(struct rsp_t *s, int r, int i) { return (s->v[r][2*i] << 8) | s->v[r][2*i+1]; }
+static void vset(struct rsp_t *s, int r, int i, uint16_t x) { s->v[r][2*i] = x >> 8; s->v[r][2*i+1] = x; }
+static int bsel(int e, int i)
+{
+    if (e < 2) return i;
+    if (e < 4) return (i & ~1) | (e & 1);
+    if (e < 8) return (i & ~3) | (e & 3);
+    return e & 7;
+}
+
+static void vec_alu(struct rsp_t *s, uint32_t op)
+{
+    int e = (op >> 21) & 15, vt = (op >> 16) & 31, vs = (op >> 11) & 31, vd = (op >> 6) & 31, f = op & 63;
+    uint16_t vco = s->vctl[0], vcc = s->vctl[1];
+    uint16_t nco = vco, ncc = vcc;
+    uint16_t res[8], tl[8];
+    for (int i = 0; i < 8; i++) tl[i] = vlane(s, vt, bsel(e, i));
+    if (f == 0x1d) {                                    /* VSAR */
+        for (int i = 0; i < 8; i++) { int sh = e == 8 ? 32 : e == 9 ? 16 : 0; res[i] = (e >= 8 && e <= 10) ? (uint16_t)(s->acc[i] >> sh) : 0; }
+        for (int i = 0; i < 8; i++) vset(s, vd, i, res[i]);
+        return;
+    }
+    if (f == 0x33) {                                    /* VMOV */
+        int de = vs & 7;
+        vset(s, vd, de, tl[de]);
+        for (int i = 0; i < 8; i++) s->acc[i] = (s->acc[i] & ~0xffffLL) | tl[i];
+        return;
+    }
+    if (f == 0x37) return;                              /* VNOP */
+    if (f >= 0x30 || f == 2 || f == 3 || f == 0xa || f == 0xb || (f >= 0x24 && f <= 0x26)) {
+        rsp_interp_vec_skipped++; return;               /* RCP/RSQ, RND*, MULQ/MACQ, VCL/VCH/VCR */
+    }
+    for (int i = 0; i < 8; i++) {
+        int32_t a = (int16_t)vlane(s, vs, i), b = (int16_t)tl[i];
+        uint32_t au = (uint16_t)a, bu = (uint16_t)b;
+        int64_t *ac = &s->acc[i];
+        int car = (vco >> i) & 1, ne = (vco >> (8 + i)) & 1;
+        int64_t r;
+        switch (f) {
+        case 0x00: *ac = sx48((int64_t)a * b * 2 + 0x8000); res[i] = sclamp(*ac >> 16); break;
+        case 0x01: *ac = sx48((int64_t)a * b * 2 + 0x8000); res[i] = clamp_u(*ac); break;
+        case 0x04: *ac = (int64_t)((au * bu) >> 16); res[i] = clamp_lo(*ac); break;
+        case 0x05: *ac = sx48((int64_t)a * (int64_t)bu); res[i] = sclamp(*ac >> 16); break;
+        case 0x06: *ac = sx48((int64_t)au * b); res[i] = clamp_lo(*ac); break;
+        case 0x07: *ac = sx48(((int64_t)a * b) << 16); res[i] = sclamp(*ac >> 16); break;
+        case 0x08: *ac = sx48(*ac + (int64_t)a * b * 2); res[i] = sclamp(*ac >> 16); break;
+        case 0x09: *ac = sx48(*ac + (int64_t)a * b * 2); res[i] = clamp_u(*ac); break;
+        case 0x0c: *ac = sx48(*ac + (int64_t)((au * bu) >> 16)); res[i] = clamp_lo(*ac); break;
+        case 0x0d: *ac = sx48(*ac + (int64_t)a * (int64_t)bu); res[i] = sclamp(*ac >> 16); break;
+        case 0x0e: *ac = sx48(*ac + (int64_t)au * b); res[i] = clamp_lo(*ac); break;
+        case 0x0f: *ac = sx48(*ac + (((int64_t)a * b) << 16)); res[i] = sclamp(*ac >> 16); break;
+        case 0x10: r = a + b + car; *ac = (*ac & ~0xffffLL) | (r & 0xffff); res[i] = sclamp(r); break;
+        case 0x11: r = a - b - car; *ac = (*ac & ~0xffffLL) | (r & 0xffff); res[i] = sclamp(r); break;
+        case 0x13: r = a < 0 ? -(int64_t)b : a == 0 ? 0 : b; *ac = (*ac & ~0xffffLL) | (r & 0xffff); res[i] = sclamp(r); break;
+        case 0x14: r = (int64_t)au + bu; *ac = (*ac & ~0xffffLL) | (r & 0xffff); res[i] = r; nco = (nco & ~(1 << i)) | (((r >> 16) & 1) << i); break;
+        case 0x15: r = (int64_t)au - bu; *ac = (*ac & ~0xffffLL) | (r & 0xffff); res[i] = r;
+                   nco = (nco & ~(1 << i)) | ((r < 0) << i); nco = (nco & ~(1 << (8 + i))) | (((r & 0xffff) != 0) << (8 + i)); break;
+        case 0x20: { int c = a < b || (a == b && ne && car); res[i] = c ? a : b; ncc = (ncc & ~(1 << i)) | (c << i); break; }
+        case 0x21: { int c = a == b && !ne; res[i] = c ? a : b; ncc = (ncc & ~(1 << i)) | (c << i); break; }
+        case 0x22: { int c = a != b || ne; res[i] = c ? a : b; ncc = (ncc & ~(1 << i)) | (c << i); break; }
+        case 0x23: { int c = a > b || (a == b && !(ne && car)); res[i] = c ? a : b; ncc = (ncc & ~(1 << i)) | (c << i); break; }
+        case 0x27: res[i] = ((vcc >> i) & 1) ? a : b; break;
+        case 0x28: res[i] = a & b; break;
+        case 0x29: res[i] = ~(a & b); break;
+        case 0x2a: res[i] = a | b; break;
+        case 0x2b: res[i] = ~(a | b); break;
+        case 0x2c: res[i] = a ^ b; break;
+        case 0x2d: res[i] = ~(a ^ b); break;
+        default: res[i] = vlane(s, vd, i); break;
+        }
+        if (f >= 0x20 && f <= 0x2d) *ac = (*ac & ~0xffffLL) | res[i];
+    }
+    if (f >= 0x20 && f <= 0x23) { ncc &= 0x00ff; nco = 0; }
+    if (f == 0x10 || f == 0x11 || f == 0x13 || f == 0x27) nco = (f == 0x13 || f == 0x27) ? nco : 0;
+    if (f == 0x10 || f == 0x11) nco = 0;
+    if (f == 0x27) nco = 0;
+    s->vctl[0] = nco; s->vctl[1] = ncc;
+    for (int i = 0; i < 8; i++) vset(s, vd, i, res[i]);
+}
+
 static void do_break(struct rsp_t *s)
 {
     struct hle_t *h = s->h;
@@ -226,7 +312,7 @@ unsigned int rsp_interp_run(struct hle_t *h, unsigned int max_instr)
             else if (rs == 4) cop0_write(&s, rd, R[rt]);
             break;
         case 0x12:
-            if (op & 0x2000000) { rsp_interp_vec_skipped++; }
+            if (op & 0x2000000) vec_alu(&s, op);
             else if (rs == 0) { uint8_t *p = s.v[rd]; int e = (op >> 7) & 15;
                 R[rt] = (int32_t)(int16_t)((p[e] << 8) | p[(e + 1) & 15]); }
             else if (rs == 4) { uint8_t *p = s.v[rd]; int e = (op >> 7) & 15;
