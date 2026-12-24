@@ -25,6 +25,9 @@ extern "C" {
 #include "GBI.h"
 #include "RSP.h"
 #include "gDP.h"
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
 #include "Config.h"
 #include "gSP.h"
 #include "Types.h"
@@ -850,6 +853,25 @@ void gDPLoadTile( u32 tile, u32 uls, u32 ult, u32 lrs, u32 lrt )
 	        gDP.loadInfo[gDP.loadTile->tmem & 0x1FF].width, bpl * height, LOADTYPE_TILE ))
 		return;
 
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+	{
+		static unsigned int nl;
+		if (nl < 12) {
+			nl++;
+			const u8 *r = &RDRAM[address];
+			ff7_diag_printf("LOADTILE tile=%u addr=%06x timg=%06x w=%u siz=%u bpl=%u uls=%u ult=%u lrs=%u lrt=%u line=%u tmem=%u h=%u",
+				tile, address, gDP.textureImage.address, gDP.textureImage.width, gDP.textureImage.size, gDP.textureImage.bpl,
+				gDP.loadTile->uls, gDP.loadTile->ult, gDP.loadTile->lrs, gDP.loadTile->lrt, line, gDP.loadTile->tmem, height);
+			for (u32 yy = 0; yy < height && yy < 32; yy += 4) {
+				const u8 *q = r + yy * gDP.textureImage.bpl;
+				ff7_diag_printf("LTROW %2u: %08x %08x %08x %08x", yy, *(const u32*)q, *(const u32*)(q + 4), *(const u32*)(q + 8), *(const u32*)(q + 12));
+			}
+			const u16 *pal = (const u16*)&TMEM[256];
+			ff7_diag_printf("TLUT: %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x",
+				pal[0], pal[4], pal[8], pal[12], pal[16], pal[20], pal[24], pal[28], pal[32], pal[36], pal[40], pal[44], pal[48], pal[52], pal[56], pal[60]);
+		}
+	}
+#endif
 	for (y = 0; y < height; y++)
 	{
 #ifndef _BIG_ENDIAN

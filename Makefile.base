@@ -5,6 +5,11 @@ CFLAGS += -DFF7_DIAG
 LDFLAGS += -Wl,--wrap=exit -Wl,--wrap=_exit -Wl,--wrap=abort -Wl,--wrap=SYS_ResetSystem -Wl,--wrap=__assert_func
 endif
 
+ifdef FF7_RDPDUMP
+CXXFLAGS += -DFF7_RDPDUMP=$(FF7_RDPDUMP)
+CFLAGS += -DFF7_RDPDUMP=$(FF7_RDPDUMP)
+endif
+
 ifdef FF7_RSPHIST
 CXXFLAGS += -DFF7_RSPHIST
 CFLAGS += -DFF7_RSPHIST

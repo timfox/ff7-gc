@@ -1414,6 +1414,9 @@ bool TextureCache_UseMirrorFixes()
 	return (GBI.current != NULL) && (GBI.current->type == ZSortBOSS);
 }
 
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
 void TextureCache_Load( CachedTexture *texInfo )
 {
 	u8 *dest = NULL, *scaledDest;
@@ -1591,6 +1594,26 @@ void TextureCache_Load( CachedTexture *texInfo )
 
 #ifdef __GX__
 	texInfo->GXtexture = (u16*) dest;
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+	{
+		static unsigned int ntex;
+		if (ntex < 40) {
+			char b[160]; int o = 0; u16 r, c;
+			ntex++;
+			ff7_diag_printf("TEXLOAD fmt=%u siz=%u tlut=%u %ux%u real=%ux%u line=%u tmem=%u pal=%u cS=%u cT=%u mS=%u mT=%u clampW=%u clampH=%u crc=%08x cyc=%u",
+				texInfo->format, texInfo->size, (unsigned)gDP.otherMode.textureLUT, texInfo->width, texInfo->height, texInfo->realWidth, texInfo->realHeight,
+				texInfo->line, texInfo->tMem, texInfo->palette, texInfo->clampS, texInfo->clampT, texInfo->maskS, texInfo->maskT,
+				texInfo->clampWidth, texInfo->clampHeight, texInfo->crc, (unsigned)gDP.otherMode.cycleType);
+			for (r = 0; r < texInfo->realHeight && r < 32; r += 4) {
+				u64 *s2 = &TMEM[(texInfo->tMem + line * r) & 0x1FF];
+				o = snprintf(b, sizeof b, "TEXROW %2u:", r);
+				for (c = 0; c < texInfo->realWidth && c < 32 && o < 150; c += 2)
+					o += snprintf(b + o, sizeof b - o, " %04x", (unsigned)(GetTexel( s2, c, (r & 1) << 1, texInfo->palette ) & 0xFFFF));
+				ff7_diag_printf("%s", b);
+			}
+		}
+	}
+#endif
 
 	if (!cache.enable2xSaI)
 	{

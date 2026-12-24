@@ -389,15 +389,29 @@ static RDPCmdFunc RDP_lle[64];
 static BOOL RDP_lleFrameOpen = FALSE;
 unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped, RDP_lleTris;
 
+// The RDP hardware decodes only 10 bits of the SET_COLOR_IMAGE / SET_TEXTURE_IMAGE width field
+// (the GBI macros use 12). libdragon's rdpq keeps its own flags in bits 10-11 (e.g. fd88fc1f for a
+// 32-texel image), so reading 12 bits made the image 3104 texels wide and every LOAD_TILE row after
+// the first came from the wrong RDRAM address (02_rdpqdemo tile noise).
+static void RDP_LLESetCImg( u32 w0, u32 w1 )
+{
+	gDPSetColorImage( _SHIFTR( w0, 21, 3 ), _SHIFTR( w0, 19, 2 ), _SHIFTR( w0, 0, 10 ) + 1, w1 & 0x00FFFFFF );
+}
+
+static void RDP_LLESetTImg( u32 w0, u32 w1 )
+{
+	gDPSetTextureImage( _SHIFTR( w0, 21, 3 ), _SHIFTR( w0, 19, 2 ), _SHIFTR( w0, 0, 10 ) + 1, w1 & 0x00FFFFFF );
+}
+
 static void RDP_LLEInit()
 {
 	for (int i = 0; i < 64; i++)
 		RDP_lle[i] = RDP_Unknown;
 	// real RDP opcode = bits 29..24 (bits 31..30 are ignored by the hardware)
 	RDP_lle[0x00] = RDP_NoOp;
-	RDP_lle[G_SETCIMG & 0x3F]		= RDP_SetCImg;
+	RDP_lle[G_SETCIMG & 0x3F]		= RDP_LLESetCImg;
 	RDP_lle[G_SETZIMG & 0x3F]		= RDP_SetZImg;
-	RDP_lle[G_SETTIMG & 0x3F]		= RDP_SetTImg;
+	RDP_lle[G_SETTIMG & 0x3F]		= RDP_LLESetTImg;
 	RDP_lle[G_SETCOMBINE & 0x3F]	= RDP_SetCombine;
 	RDP_lle[G_SETENVCOLOR & 0x3F]	= RDP_SetEnvColor;
 	RDP_lle[G_SETPRIMCOLOR & 0x3F]	= RDP_SetPrimColor;
@@ -660,6 +674,13 @@ BOOL RDP_ProcessList()
 		  if (op == 0x29) { if (fnum < 16) { struct mallinfo mi = mallinfo(); ff7_diag_printf("FRAME %u cmdhash=%08x cmds=%u heap used=%d free=%d arena=%d a1free=%u", fnum, fh, fcmd, mi.uordblks, mi.fordblks, mi.arena, (unsigned)SYS_GetArena1Size()); } fnum++; fh = 2166136261u; fcmd = 0; } }
 #endif
 		{ static unsigned int nd; if ((op == 0x3F || op == 0x2F || op == 0x38) && nd < 24) { nd++; ff7_diag_printf("RDP cmd op=%02x w0=%08x w1=%08x cur=%06x", op, w0, w1, cur); } }
+#endif
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+		// FF7_RDPDUMP=N: log every RDP command of the N-th SYNC_FULL-terminated list (debug only)
+		{ static unsigned int dframe, dlines; if (dframe == FF7_RDPDUMP && dlines < 3000) { dlines++;
+			if (len == 16) ff7_diag_printf("RDPD %02x %08x %08x %08x %08x", op, w0, w1, *(const u32*)&mem[cur + 8], *(const u32*)&mem[cur + 12]);
+			else ff7_diag_printf("RDPD %02x %08x %08x", op, w0, w1); }
+		  if (op == 0x29) dframe++; }
 #endif
 		if (op == 0x29)
 		{

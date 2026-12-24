@@ -70,7 +70,18 @@ void SP_CP0_MF(unsigned int rt, unsigned int rd)
     }
 #ifdef WAIT_FOR_CPU_HOST
     if (rd == 0x4) {
-        MFC0_count[rt] += 1;
+        /* Only a real spin counts: the RSP re-reads SP_STATUS with every scalar register exactly
+           as it was at the previous read (and the same value read back). libdragon's rspq main
+           loop reads SP_STATUS once per command, so counting every read made long command
+           buffers (tiny3d skeletons: thousands of commands per frame) yield after 64 commands
+           and resume only once per VI, which tripped rspq's 200 ms "RSP CRASH" timeout. */
+        static u32 spin_sr[32];
+        if (MFC0_count[rt] != 0 && memcmp(spin_sr, SR, sizeof spin_sr) == 0)
+            MFC0_count[rt] += 1;
+        else {
+            MFC0_count[rt] = 1;
+            memcpy(spin_sr, SR, sizeof spin_sr);
+        }
         if (MFC0_count[rt] >= MF_SP_STATUS_TIMEOUT) {
             GET_RCP_REG(SP_STATUS_REG) |= SP_STATUS_HALT;
             cxd4_yielded = 1;

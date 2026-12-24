@@ -170,6 +170,14 @@ int rom_read(fileBrowser_file* file){
   stripInvalidChars((char*)&ROM_SETTINGS.goodname[0]);
   // Fix save type for certain special sized (16kbit) eeprom games
   ROM_SETTINGS.eeprom_16kb = isEEPROM16k();
+  // Homebrew (libdragon / ED64 header): "ED" at 0x3C, save type in the high nibble of 0x3F
+  // (1 = EEPROM 4 Kbit, 2 = EEPROM 16 Kbit). Without this a 16 Kbit libdragon ROM sees 4 Kbit.
+  {
+    u8 ed[4];
+    ROMCache_read(ed, 0x3C, 4);
+    if (ed[0] == 'E' && ed[1] == 'D' && (ed[3] >> 4) == 2)
+      ROM_SETTINGS.eeprom_16kb = 1;
+  }
   // Apply game specific hacks
   GameSpecificHackSetup();
 #ifdef GLN64_GX

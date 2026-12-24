@@ -123,6 +123,11 @@ static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 		if (t >= 280 && t < 286) b |= PAD_BUTTON_B; /* held B loops the Opus laser and hits a libdragon wrap read */
 		if (t >= 400 && t < 410) b |= PAD_TRIGGER_L;
 	}
+	/* later A taps walk eepromfstest through its prompts (write scores, read back, keep data) */
+	if (Control == 0) {
+		unsigned t = ff7_pad_polls - 1;
+		if ((t >= 700 && t < 710) || (t >= 900 && t < 910) || (t >= 1100 && t < 1110) || (t >= 1300 && t < 1310)) b |= PAD_BUTTON_A;
+	}
 #endif
 	inline int isHeld(button_tp button){
 		return (b & button->mask) == button->mask;
