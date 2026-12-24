@@ -286,7 +286,7 @@ void check_interupt()
   interupt_queue *event;
 
   if (MI_register.mi_intr_reg & MI_register.mi_intr_mask_reg) {
-    Cause = (Cause | 0x400) & 0xFFFFFF83;
+    Cause |= 0x400;
   }
   else {
     Cause &= ~0x400;
@@ -317,7 +317,7 @@ void check_interupt()
 int chk_status(int chk) {
   if(chk) {
     if (MI_register.mi_intr_reg & MI_register.mi_intr_mask_reg) {
-      Cause = (Cause | 0x400) & 0xFFFFFF83;
+      Cause |= 0x400;
     }
     else {
       return 0;
@@ -329,6 +329,7 @@ int chk_status(int chk) {
   if (!(Status & Cause & 0xFF00)) {
     return 0;
   }
+  Cause &= 0xFFFFFF83; /* ExcCode=Int only when actually delivered */
   return 1;
 }
 
@@ -388,7 +389,7 @@ void gen_interupt()
       add_interupt_event_count(COMPARE_INT, Compare);
       Count -= count_per_op;
   
-      Cause = (Cause | 0x8000) & 0xFFFFFF83;
+      Cause |= 0x8000;
       if(!chk_status(0)) {
         return;
       }

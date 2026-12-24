@@ -146,7 +146,7 @@ int check_cop1_unusable()
 {
    if (!(Status & 0x20000000))
      {
-	Cause = (11 << 2) | 0x10000000;
+	Cause = (Cause & 0xFF00) | (11 << 2) | 0x10000000; /* keep IP bits */
 	exception_general();
 	return 1;
      }
