@@ -23,6 +23,7 @@
 **/
 
 
+#include "../main/ff7_diag.h"
 #include <string.h>
 #include <ogc/pad.h>
 #include "controller.h"
@@ -100,6 +101,9 @@ static unsigned int getButtons(int Control)
 	return b;
 }
 
+#ifdef FF7_DIAG
+unsigned ff7_pad_polls;
+#endif
 static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 {
 	if(padNeedScan){ gc_connected = PAD_ScanPads(); padNeedScan = 0; }
@@ -110,6 +114,16 @@ static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 	if (!controller_GC.available[Control]) return 0;
 
 	unsigned int b = getButtons(Control);
+#ifdef FF7_DIAG
+	/* scripted input for headless audio tests: Z starts music, A cannon, B tap (laser), Z stops music */
+	if (Control == 0) {
+		unsigned t = ff7_pad_polls++;
+		if (t >= 150 && t < 160) b |= PAD_TRIGGER_L; /* default map: N64 Z = GC L */
+		if (t >= 220 && t < 230) b |= PAD_BUTTON_A;
+		if (t >= 280 && t < 286) b |= PAD_BUTTON_B; /* held B loops the Opus laser and hits a libdragon wrap read */
+		if (t >= 400 && t < 410) b |= PAD_TRIGGER_L;
+	}
+#endif
 	inline int isHeld(button_tp button){
 		return (b & button->mask) == button->mask;
 	}

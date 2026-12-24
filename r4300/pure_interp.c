@@ -1168,7 +1168,7 @@ static void ERET()
    if (cp0_cycle_count >= 0) gen_interupt();
 }
 
-/* c0 0x800060 etc: unknown COP0 CO op; libdragon __inspector_init probes it. Treat as NOP. */
+/* c0 0x800060 / c0 0x800068 etc: unknown COP0 CO ops; libdragon probes them (inspector init, audio/mixer startup). Treat as NOP. */
 static void COP0_CO_NOP()
 {
    r4300.pc+=4;
@@ -1181,7 +1181,7 @@ static void (*interp_tlb[64])(void) =
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    ERET, NI  , NI   , NI, NI, NI, NI   , NI,
    COP0_CO_NOP, NI  , NI   , NI, NI, NI, NI   , NI,
-   NI  , NI  , NI   , NI, NI, NI, NI   , NI,
+   COP0_CO_NOP, NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI,
    NI  , NI  , NI   , NI, NI, NI, NI   , NI
 };
