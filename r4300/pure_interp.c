@@ -1262,6 +1262,7 @@ static void MTC0()
 	Cause = Cause & 0xFFFF7FFF; //Timer interupt is clear
 	break;
       case 12:   // Status
+	FF7_DIAG_CALL(ff7_diag_status_write((unsigned long)Status, (unsigned long)rrt, r4300.pc));
 	rrt &= ~0x080000;
 	if ((rrt & 0x04000000) != (Status & 0x04000000))
 	  set_fpr_pointers(rrt);

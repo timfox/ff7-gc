@@ -137,6 +137,13 @@ void ff7_diag_exception(unsigned long cause, unsigned long pc)
 	if (ff7_diag_gate(n++, 24, 1024))
 		ff7_diag_printf("EXCEPTION cause=%02lx epc/pc=%08lx badvaddr=%08lx", (cause >> 2) & 0x1F, pc,
 			(unsigned long)r4300.reg_cop0[8]);
+	if (((cause >> 2) & 0x1F) == 11) {
+		static unsigned int nc;
+		if (nc++ < 4)
+			ff7_diag_printf("CPU-UNUSABLE epc=%08lx op=%08lx Status=%08lx Cause=%08lx",
+				pc, ((unsigned long*)rdram)[(pc & 0x7FFFFC) >> 2],
+				(unsigned long)r4300.reg_cop0[12], (unsigned long)cause);
+	}
 	if (((cause >> 2) & 0x1F) == 8) {
 		/* SYSCALL: libdragon __inspector_assertion(a0=file, a1=line, a2=func/msg) */
 		char buf[3][64];
@@ -180,5 +187,14 @@ void ff7_diag_vi_sample(void)
 		vi, pc, (unsigned long)r4300.last_pc, (unsigned long)r4300.reg_cop0[9],
 		same >= 2 ? " [STUCK: PC unchanged]" : "", r[0x318/4], hi, MI_register.mi_intr_reg);
 	(void)last_ok;
+}
+void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc)
+{
+	static unsigned int n;
+	if ((old & 0x20000000) && !(nw & 0x20000000) && n++ < 6)
+		{
+		unsigned long *m = (unsigned long*)rdram; unsigned long b = (pc & 0x7FFFFC) >> 2;
+		ff7_diag_printf("STATUS CU1 cleared pc=%08lx old=%08lx new=%08lx ops[-3..0]=%08lx %08lx %08lx %08lx", pc, old, nw & 0xFFFFFFFF, m[b-3], m[b-2], m[b-1], m[b]);
+	}
 }
 #endif

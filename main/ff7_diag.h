@@ -28,6 +28,7 @@ void ff7_diag_dp(unsigned long start, unsigned long end);
 void ff7_diag_vi_sample(void);
 void ff7_diag_unimpl(const char* what, unsigned long pc, unsigned long op);
 void ff7_diag_cop0(const char* what, unsigned long pc);
+void ff7_diag_status_write(unsigned long old, unsigned long nw, unsigned long pc);
 void ff7_diag_exception(unsigned long cause, unsigned long pc);
 #ifdef __cplusplus
 }
