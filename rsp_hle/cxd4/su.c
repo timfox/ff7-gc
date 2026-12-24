@@ -1974,8 +1974,13 @@ unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp
 #else
 #define FF7_HIST(w) ((void)0)
 #endif
+#if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+extern int ff7_vtx_hook(u32 *pc);
+#endif
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
+#endif
 unsigned int ff7_stop_pc = 0xFFFFFFFFu;
 #ifdef FF7_TRIVERIFY
 int ff7_trace_on; extern void ff7_trace_step(u32 pc);
@@ -1987,8 +1992,13 @@ NOINLINE void run_task(void)
 
     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
     for (;;) {
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == 0x280u) { u32 npc; if (ff7_tri_hook(&npc)) { PC = npc; continue; } }
+#endif
+#if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+        if (PC == 0x814u) { u32 npc; if (ff7_vtx_hook(&npc)) { PC = npc; continue; } }
+#endif
         if (PC == ff7_stop_pc) goto RSP_halted_CPU_exit_point;
 #ifdef FF7_TRIVERIFY
         if (ff7_trace_on) ff7_trace_step(PC);

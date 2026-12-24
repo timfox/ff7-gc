@@ -64,6 +64,9 @@ void export_SP_memory(void) {}
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 #include "ff7_tri.h"
 #endif
+#if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#include "ff7_vtx.h"
+#endif
 
 static struct hle_t *g_h;
 static int g_init;
