@@ -27,6 +27,7 @@
 #include "LoadingBar.h"
 #include "GuiResources.h"
 #include "MenuBackground.h"
+#include "../menu/FF7Menu.h"
 #include "../main/wii64config.h"
 
 extern "C" {
@@ -86,8 +87,13 @@ void Gui::draw()
 {
 //	printf("Gui draw\n");
 	Input::getInstance().refreshInput();
-	Cursor::getInstance().updateCursor();
-	Focus::getInstance().updateFocus();
+	FF7Menu& ff7 = FF7Menu::getInstance();
+	bool ff7ui = ff7.isActive(); // FF7-style front menu owns input and drawing (not the stock frames)
+	if(!ff7ui)
+	{
+		Cursor::getInstance().updateCursor();
+		Focus::getInstance().updateFocus();
+	}
 	if(padAutoAssign) auto_assign_controllers();
 	//Update time??
 
@@ -104,18 +110,22 @@ void Gui::draw()
 	//Get graphics framework and pass to Frame draw fns?
 	gfx->drawInit();
 	bool customBg = drawBackground();
-	FrameList::const_iterator iteration;
-	for (iteration = frameList.begin(); iteration != frameList.end(); iteration++)
+	if(ff7ui)
+		ff7.draw(*gfx, customBg);
+	else
 	{
-		(*iteration)->updateTime(0.0f); //TODO: Pass deltaTime
-		(*iteration)->drawChildren(*gfx);
+		FrameList::const_iterator iteration;
+		for (iteration = frameList.begin(); iteration != frameList.end(); iteration++)
+		{
+			(*iteration)->updateTime(0.0f); //TODO: Pass deltaTime
+			(*iteration)->drawChildren(*gfx);
+		}
+		if (MessageBox::getInstance().getActive()) MessageBox::getInstance().drawMessageBox(*gfx);
+		if (LoadingBar::getInstance().getActive()) LoadingBar::getInstance().drawLoadingBar(*gfx);
+		ff7.stockFrame(*gfx);
+		Cursor::getInstance().drawCursor(*gfx);
 	}
-//	menuLogo->drawComponent(*gfx);
-	if(!customBg) menuLogo->draw(*gfx); // no Wii64/Cube64 logo over custom art
-//	menuBox3D->draw(*gfx);
-	if (MessageBox::getInstance().getActive()) MessageBox::getInstance().drawMessageBox(*gfx);
-	if (LoadingBar::getInstance().getActive()) LoadingBar::getInstance().drawLoadingBar(*gfx);
-	Cursor::getInstance().drawCursor(*gfx);
+	(void)customBg; // no Wii64/Cube64 logo is drawn any more (menuLogo kept but unused)
 
 	if(shutdown)
 	{
@@ -155,11 +165,18 @@ void Gui::draw()
 	}
 
 	gfx->swapBuffers();
+	ff7.afterFrame(); // runs a pending ROM launch from the front menu, outside of the frame
 }
 
 bool Gui::drawBackground()
 {
-	if(MenuBackground::getInstance().draw(*gfx)) return true;
+	// FF7-style front menu: runtime-loaded art (or a plain gradient). The stock settings keep the stock backdrop (their dark labels need it).
+	if(FF7Menu::getInstance().isActive())
+	{
+		if(!FF7Menu::getInstance().isBusy() && MenuBackground::getInstance().draw(*gfx)) return true;
+		FF7Menu::getInstance().drawFallbackBg(*gfx);
+		return false;
+	}
 	//Draw Menu Backdrop
 	Resources::getInstance().getImage(Resources::IMAGE_MENU_BACKGROUND)->activateImage(GX_TEXMAP0);
 //	gfx->setTEV(GX_REPLACE);

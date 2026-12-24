@@ -99,6 +99,25 @@ int fileBrowser_DVD_fstFind(const char* name, fileBrowser_file* out){
 	return -1;
 }
 
+/* First ROM-looking (.z64/.n64/.v64) file on the disc, whatever its name. */
+int fileBrowser_DVD_fstFirstRom(fileBrowser_file* out){
+	unsigned int i, n = fileBrowser_DVD_fstLoad();
+	const char* names = (const char*)dvd_fst + n*12;
+	for(i = 1; i < n; i++){
+		unsigned int* e = (unsigned int*)(dvd_fst + i*12);
+		const char* nm = names + (e[0] & 0xFFFFFF);
+		unsigned int l = strlen(nm);
+		if(e[0] >> 24) continue;
+		if(l < 5 || (strcasecmp(nm+l-4, ".z64") && strcasecmp(nm+l-4, ".v64") && strcasecmp(nm+l-4, ".n64"))) continue;
+		memset(out, 0, sizeof(*out));
+		strncpy(out->name, nm, sizeof(out->name)-1);
+		out->discoffset = e[1];
+		out->size = e[2];
+		return 0;
+	}
+	return -1;
+}
+
 /* Read a small file (<= max-1 bytes) into buf, NUL terminated. Returns length or -1. */
 int fileBrowser_DVD_fstReadText(const char* name, char* buf, unsigned int max){
 	fileBrowser_file f;

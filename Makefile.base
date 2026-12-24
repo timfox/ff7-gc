@@ -2,6 +2,10 @@
 ifdef FF7_DIAG
 CXXFLAGS += -DFF7_DIAG
 endif
+# FF7_TEST_AUTORETURN=1: test-only build that returns to the menu 20 s after a ROM starts (no pad needed)
+ifdef FF7_TEST_AUTORETURN
+CXXFLAGS += -DFF7_TEST_AUTORETURN
+endif
 
 # Makefile variables and targets used in all builds
 
@@ -70,6 +74,7 @@ OBJ		+= \
 		libgui/LoadingBar.o \
 		libgui/Logo.o \
 		libgui/MenuBackground.o \
+		menu/FF7Menu.o \
 		libgui/MainInfoBar.o \
 		libgui/MessageBox.o \
 		libgui/MiniInfoBar.o \

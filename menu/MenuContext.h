@@ -50,6 +50,7 @@ public:
 	void setActiveFrame(int frameIndex);
 	void setActiveFrame(int frameIndex, int submenu);
 	menu::Frame* getFrame(int frameIndex);
+	menu::Frame* getActiveFrame() const { return currentActiveFrame; }
 	enum FrameIndices
 	{
 		FRAME_MAIN=1,

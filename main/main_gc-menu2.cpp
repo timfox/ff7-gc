@@ -43,6 +43,9 @@
 //#include "../gui/menu.h"
 #include "../gui/DEBUG.h"
 #include "timers.h"
+#ifdef FF7_DIAG
+#include "ff7_diag.h"
+#endif
 
 #include "winlnxdefs.h"
 extern "C" {
@@ -262,6 +265,14 @@ void load_config(const char *loaded_path) {
 
 extern "C" void ScanPADSandReset(u32 _) {
 	drcNeedScan = padNeedScan = wpadNeedScan = 1;
+#ifdef FF7_TEST_AUTORETURN
+#ifdef FF7_DIAG
+#define FF7_TEST_LOG() ff7_diag_printf("ff7menu: TEST autoreturn stop_it()")
+#else
+#define FF7_TEST_LOG() ((void)0)
+#endif
+	{ static int n; if (!menuActive) { if (++n == 60*20) { n = 0; stop_it(); FF7_TEST_LOG(); } } else n = 0; } // test builds only
+#endif
 	if(!((*(u32*)0xCC003000)>>16))
 		stop_it();
 }

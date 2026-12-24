@@ -6,6 +6,7 @@
 #include <gccore.h>
 #include <ogc/lwp_watchdog.h>
 #include "MenuBackground.h"
+#include "../menu/FF7Menu.h"
 #include "../main/wii64config.h"
 extern "C" {
 #include "../fileBrowser/fileBrowser.h"
@@ -77,7 +78,7 @@ bool MenuBackground::scan()
 	if (!count && !dvdTried) {
 		dvdTried = true;
 		// Only touch the drive if the boot header looks like a real disc ID.
-		if (*(volatile u32*)0x80000000 != 0 && !init_dvd()) dvdOk = true;
+		if (ff7menu_dvd_ok()) dvdOk = true;
 	}
 	if (!count && dvdOk) {
 		fileBrowser_file f;

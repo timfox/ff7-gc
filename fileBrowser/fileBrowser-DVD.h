@@ -37,6 +37,7 @@ int fileBrowser_DVD_deinit(fileBrowser_file* file);
 /* GameCube-native (FST) disc helpers, used for test/autoboot discs */
 int fileBrowser_DVD_fstLoad(void);
 int fileBrowser_DVD_fstFind(const char* name, fileBrowser_file* out);
+int fileBrowser_DVD_fstFirstRom(fileBrowser_file* out);
 int fileBrowser_DVD_fstReadText(const char* name, char* buf, unsigned int max);
 
 #endif
