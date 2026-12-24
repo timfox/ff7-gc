@@ -573,6 +573,7 @@ void CTC2(unsigned int rt, unsigned int rd)
 }
 
 /*** scalar, coprocessor operations (vector unit, scalar cache transfers) ***/
+#include "ls_exact.h"
 
 void LBV(unsigned vt, unsigned element, signed offset, unsigned base)
 {
@@ -590,14 +591,12 @@ void LSV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LSV\nIllegal element.");
-        return;
+        { EX_HIT(1); ex_load_run(vt, element, offset, base, 2); return; }
     }
     addr = (SR[base] + 2*offset) & 0x00000FFF;
     correction = (signed)(addr % 0x004);
     if (correction == 0x003) {
-        message("LSV\nWeird addr.");
-        return;
+        { EX_HIT(1); ex_load_run(vt, element, offset, base, 2); return; }
     }
     correction = (correction - 1) * HES(0x000);
     VR_S(vt, e) = *(pi16)(DMEM + addr - correction);
@@ -610,8 +609,7 @@ void LLV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LLV\nOdd element.");
-        return;
+        { EX_HIT(2); ex_load_run(vt, element, offset, base, 4); return; }
     } /* Illegal (but still even) elements are used by Boss Game Studios. */
     addr = (SR[base] + 4*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
@@ -636,8 +634,7 @@ void LDV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 0x1) {
-        message("LDV\nOdd element.");
-        return;
+        { EX_HIT(3); ex_load_run(vt, element, offset, base, 8); return; }
     } /* Illegal (but still even) elements are used by Boss Game Studios. */
     addr = (SR[base] + 8*offset) & 0x00000FFF;
 
@@ -742,13 +739,11 @@ void SLV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if ((e & 0x1) || e > 0xC) {
-        message("SLV\nIllegal element.");
-        return;
+        { EX_HIT(18); ex_store_run(vt, element, offset, base, 4); return; }
     } /* must support illegal even elements in F3DEX2 */
     addr = (SR[base] + 4*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("SLV\nOdd addr.");
-        return;
+        { EX_HIT(18); ex_store_run(vt, element, offset, base, 4); return; }
     }
     correction = HES(0x000)*(addr%0x004 - 1);
     *(pi16)(DMEM + addr - correction) = VR_S(vt, e+0x0);
@@ -866,8 +861,7 @@ void LPV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LPV\nIllegal element.");
-        return;
+        { EX_HIT(6); ex_LPUV(vt, element, offset, base, 8); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1093,8 +1087,7 @@ void SPV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SPV\nIllegal element.");
-        return;
+        { EX_HIT(22); ex_SPUV(vt, element, offset, base, 0); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1204,8 +1197,7 @@ void SUV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SUV\nIllegal element.");
-        return;
+        { EX_HIT(23); ex_SPUV(vt, element, offset, base, 1); return; }
     }
     addr = (SR[base] + 8*offset) & 0x00000FFF;
     b = addr & 07;
@@ -1234,7 +1226,7 @@ void SUV(unsigned vt, unsigned element, signed offset, unsigned base)
         DMEM[addr + BES(0x003)] = (u8)(VR[vt][07] >> 7);
         break;
     default: /* Completely legal, just never seen it be done. */
-        message("SUV\nWeird addr.");
+        { EX_HIT(23); ex_SPUV(vt, element, offset, base, 1); return; }
     }
     return;
 }
@@ -1249,13 +1241,11 @@ void LHV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LHV\nIllegal element.");
-        return;
+        { EX_HIT(8); ex_LHV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000E) {
-        message("LHV\nIllegal addr.");
-        return;
+        { EX_HIT(8); ex_LHV(vt, element, offset, base); return; }
     }
     addr ^= MES(00);
     VR[vt][07] = DMEM[addr + HES(0x00E)] << 7;
@@ -1269,8 +1259,8 @@ void LHV(unsigned vt, unsigned element, signed offset, unsigned base)
     return;
 }
 void LFV(unsigned vt, unsigned element, signed offset, unsigned base)
-{ /* Dummy implementation only:  Do any games execute this? */
-    res_lsw(vt, element, offset, base);
+{
+    EX_HIT(9); ex_LFV(vt, element, offset, base);
     return;
 }
 void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
@@ -1279,13 +1269,11 @@ void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SHV\nIllegal element.");
-        return;
+        { EX_HIT(24); ex_SHV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000E) {
-        message("SHV\nIllegal addr.");
-        return;
+        { EX_HIT(24); ex_SHV(vt, element, offset, base); return; }
     }
     addr ^= MES(00);
     DMEM[addr + HES(0x00E)] = (u8)(VR[vt][07] >> 7);
@@ -1300,28 +1288,7 @@ void SHV(unsigned vt, unsigned element, signed offset, unsigned base)
 }
 void SFV(unsigned vt, unsigned element, signed offset, unsigned base)
 {
-    register u32 addr;
-    const unsigned int e = element;
-
-    addr = (SR[base] + 16*offset) & 0x00000FFF;
-    addr &= 0x00000FF3;
-    addr ^= BES(00);
-    switch (e) {
-    case 0x0:
-        DMEM[addr + 0x000] = (u8)(VR[vt][00] >> 7);
-        DMEM[addr + 0x004] = (u8)(VR[vt][01] >> 7);
-        DMEM[addr + 0x008] = (u8)(VR[vt][02] >> 7);
-        DMEM[addr + 0x00C] = (u8)(VR[vt][03] >> 7);
-        break;
-    case 0x8:
-        DMEM[addr + 0x000] = (u8)(VR[vt][04] >> 7);
-        DMEM[addr + 0x004] = (u8)(VR[vt][05] >> 7);
-        DMEM[addr + 0x008] = (u8)(VR[vt][06] >> 7);
-        DMEM[addr + 0x00C] = (u8)(VR[vt][07] >> 7);
-        break;
-    default:
-        message("SFV\nIllegal element.");
-    }
+    EX_HIT(25); ex_SFV(vt, element, offset, base);
     return;
 }
 
@@ -1336,13 +1303,11 @@ void LQV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element; /* Boss Game Studios illegal elements */
 
     if (e & 0x1) {
-        message("LQV\nOdd element.");
-        return;
+        { EX_HIT(4); ex_LQV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("LQV\nOdd addr.");
-        return;
+        { EX_HIT(4); ex_LQV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
 
@@ -1410,13 +1375,11 @@ void LRV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("LRV\nIllegal element.");
-        return;
+        { EX_HIT(5); ex_LRV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("LRV\nOdd addr.");
-        return;
+        { EX_HIT(5); ex_LRV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
     addr &= ~0x0000000F;
@@ -1526,7 +1489,7 @@ void SQV(unsigned vt, unsigned element, signed offset, unsigned base)
         *(pi16)(DMEM + addr + HES(0x00E)) = VR[vt][04];
         break;
     default:
-        message("SQV\nWeird addr.");
+        { EX_HIT(20); ex_SQV(vt, element, offset, base); return; }
     }
     return;
 }
@@ -1537,13 +1500,11 @@ void SRV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e != 0x0) {
-        message("SRV\nIllegal element.");
-        return;
+        { EX_HIT(21); ex_SRV(vt, element, offset, base); return; }
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x00000001) {
-        message("SRV\nOdd addr.");
-        return;
+        { EX_HIT(21); ex_SRV(vt, element, offset, base); return; }
     }
     b = addr & 0x0000000F;
 
@@ -1608,25 +1569,22 @@ void LTV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 1) {
-        message("LTV\nIllegal element.");
-        return;
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; }
     }
     if (vt & 07) {
-        message("LTV\nUncertain case!");
-        return; /* For LTV I am not sure; for STV I have an idea. */
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; } /* For LTV I am not sure; for STV I have an idea. */
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000F) {
-        message("LTV\nIllegal addr.");
-        return;
+        { EX_HIT(11); ex_LTV(vt, element, offset, base); return; }
     }
     for (i = 0; i < 8; i++) /* SGI screwed LTV up on N64.  See STV instead. */
         VR[vt + i][(i - e/2) & 07] = *(pi16)(DMEM + addr + HES(2*i));
     return;
 }
 void SWV(unsigned vt, unsigned element, signed offset, unsigned base)
-{ /* Dummy implementation only:  Do any games execute this? */
-    res_lsw(vt, element, offset, base);
+{
+    EX_HIT(26); ex_SWV(vt, element, offset, base);
     return;
 }
 void STV(unsigned vt, unsigned element, signed offset, unsigned base)
@@ -1636,17 +1594,14 @@ void STV(unsigned vt, unsigned element, signed offset, unsigned base)
     const unsigned int e = element;
 
     if (e & 1) {
-        message("STV\nIllegal element.");
-        return;
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; }
     }
     if (vt & 07) {
-        message("STV\nUncertain case!");
-        return; /* vt &= 030; */
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; } /* vt &= 030; */
     }
     addr = (SR[base] + 16*offset) & 0x00000FFF;
     if (addr & 0x0000000F) {
-        message("STV\nIllegal addr.");
-        return;
+        { EX_HIT(27); ex_STV(vt, element, offset, base); return; }
     }
     for (i = 0; i < 8; i++)
         *(pi16)(DMEM + addr + HES(2*i)) = VR[vt + (e/2 + i)%8][i];

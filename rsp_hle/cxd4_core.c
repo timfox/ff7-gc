@@ -51,9 +51,22 @@ p_func GBI_phase;
 
 NOINLINE void message(const char *body)
 {
-    /* cxd4 reports unimplemented/odd cases here; no host I/O on GameCube. */
-    static unsigned int n;
-    if (n++ < 32) FF7_DIAG_CALL(ff7_diag_printf("cxd4: %s", body));
+    /* cxd4 reports unimplemented/odd cases here; no host I/O on GameCube.
+     * FF7_DIAG: print each distinct (message, instruction word) once, with the RSP PC. */
+#ifdef FF7_DIAG
+    static const char *seen_b[96]; static u32 seen_w[96]; static unsigned nseen, total;
+    unsigned i; char t[64], *q = t; const char *c;
+    total++;
+    for (i = 0; i < nseen; i++) if (seen_b[i] == body && seen_w[i] == inst_word) return;
+    if (nseen >= 96) return;
+    seen_b[nseen] = body; seen_w[nseen] = inst_word; nseen++;
+    for (c = body; *c && q < t + 60; c++) *q++ = (*c == '\n') ? ' ' : *c;
+    *q = 0;
+    ff7_diag_printf("cxd4: %s op=%08x pc=%03x (distinct #%u, total %u)", t, (unsigned)inst_word,
+        (unsigned)(GET_RCP_REG(SP_PC_REG) & 0xFFF), nseen, total);
+#else
+    (void)body;
+#endif
 }
 NOINLINE void update_conf(const char *source) { (void)source; memset(conf, 0, 32); }
 NOINLINE void export_data_cache(void) {}

@@ -43,6 +43,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <stdio.h>
 #include "../main/winlnxdefs.h"
 #include <gccore.h>
 #include <string.h>
@@ -76,8 +77,17 @@ static AESNDPB *voice;
 char audioEnabled;
 char scalePitch = 0;
 
+#ifdef FF7_DIAG
+static volatile unsigned ff7_cb_calls, ff7_cb_feeds, ff7_cb_states, ff7_dropped;
+#endif
+static volatile unsigned ff7_ai_cbs;
+static void ff7_ai_cb(void *buf, u32 len) { ff7_ai_cbs++; }
 static void aesnd_callback(AESNDPB *pb, uint32_t state)
 {
+#ifdef FF7_DIAG
+	ff7_cb_calls++; ff7_cb_states |= 1u << (state & 31);
+	if (state == VOICE_STATE_STREAM && buffered >= DSP_STREAMBUFFER_SIZE) ff7_cb_feeds++;
+#endif
 	if (state == VOICE_STATE_STREAM) {
 		if (buffered >= DSP_STREAMBUFFER_SIZE) {
 			AESND_SetVoiceBuffer(pb, read_ptr, DSP_STREAMBUFFER_SIZE);
@@ -132,9 +142,16 @@ EXPORT void CALL AiLenChanged(void)
 			int len = *AudioInfo.AI_LEN_REG, i, peak = 0, nz = 0, clip = 0; long long dsum = 0, asum = 0;
 			for (i = 0; i < len/2; i++) { int v = p[i]; if (v < 0) v = -v; if (v) nz++; if (v > peak) peak = v; if (v >= 32767) clip++; asum += v; if (i >= 2) { int d = p[i] - p[i-2]; dsum += d < 0 ? -d : d; } }
 			n++; bytes += len; if (nz) nz_calls++;
+			{ /* dump the first two clipping buffers as raw s16 hex (L,R interleaved) */
+				static int dumped;
+				if (clip && dumped < 2) { int j, k; dumped++;
+					for (j = 0; j < len/2; j += 24) { char t[200], *q = t; q += sprintf(q, "PCM%d %04x:", dumped, j);
+						for (k = j; k < j+24 && k < len/2; k++) q += sprintf(q, " %04x", (unsigned short)p[k]);
+						ff7_diag_printf("%s", t); } }
+			}
 			if (n <= 5 || (n % 50) == 0 || peak > 0)
-				ff7_diag_printf("AUDIO #%u addr=%08x len=%d dacrate=%u pads=%u freq=%u peak=%d clip=%d meanabs=%d meandiff=%d nz=%d nzcalls=%u totbytes=%llu buffered=%d",
-					n, (unsigned)*AudioInfo.AI_DRAM_ADDR_REG, len, (unsigned)*AudioInfo.AI_DACRATE_REG, ff7_pad_polls, freq, peak, clip, (int)(asum / (len/2 ? len/2 : 1)), (int)(dsum / (len/2 ? len/2 : 1)), nz, nz_calls, bytes, buffered);
+				ff7_diag_printf("AUDIO #%u a=%06x len=%d dr=%u pads=%u f=%u peak=%d clip=%d mabs=%d mdif=%d nz=%d nzc=%u tot=%llu buf=%d cb=%u fd=%u st=%x drop=%u vis=%d aicb=%u dspt=%u",
+					n, (unsigned)*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF, len, (unsigned)*AudioInfo.AI_DACRATE_REG, ff7_pad_polls, freq, peak, clip, (int)(asum / (len/2 ? len/2 : 1)), (int)(dsum / (len/2 ? len/2 : 1)), nz, nz_calls, bytes, buffered, ff7_cb_calls, ff7_cb_feeds, ff7_cb_states, ff7_dropped, (int)(Timers.vis*10), ff7_ai_cbs, (unsigned)AESND_GetDSPProcessTime());
 		}
 #endif
 		
@@ -154,6 +171,9 @@ EXPORT void CALL AiLenChanged(void)
 				buffered += size;
 			} while (length > 0);
 		}
+#ifdef FF7_DIAG
+		else ff7_dropped += length;
+#endif
 
 #ifdef RVL_LIBWIIDRC
 		if (scalePitch)
@@ -176,6 +196,9 @@ EXPORT BOOL CALL InitiateAudio(AUDIO_INFO Audio_Info)
 {
 	AudioInfo = Audio_Info;
 	
+#ifdef FF7_DIAG
+	AESND_RegisterAudioCallback(ff7_ai_cb);
+#endif
 	voice = AESND_AllocateVoice(aesnd_callback);
 	if (voice == NULL) return FALSE;
 	
