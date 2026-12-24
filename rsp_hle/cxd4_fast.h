@@ -16,8 +16,8 @@ typedef void (*fvu_fn)(v16, v16);
 #define FVU_ADD(x)    do { s32 _x = (x); u32 _t = lo + (u32)_x; hi += ((_x < 0) ? 0xFFFFu : 0u) + (_t < lo); lo = _t; } while (0)
 /* acc[47:16] as signed 32-bit */
 #define FVU_V()       ((s32)(((hi & 0xFFFFu) << 16) | (lo >> 16)))
-static inline i16 fvu_cam(s32 v) { return (v > 32767) ? 0x7FFF : (v < -32768) ? (i16)0x8000 : (i16)v; }
-static inline i16 fvu_cal(s32 v, u32 lo) { return (v > 32767) ? (i16)0xFFFF : (v < -32768) ? (i16)0x0000 : (i16)lo; }
+static inline i16 fvu_cam(s32 v) { return ((u32)v + 0x8000u > 0xFFFFu) ? (i16)((v >> 31) ^ 0x7FFF) : (i16)v; }
+static inline i16 fvu_cal(s32 v, u32 lo) { return ((u32)v + 0x8000u > 0xFFFFu) ? (i16)~(v >> 31) : (i16)lo; }
 
 
 /* Split accumulator form: L = ACC[15:0] (u32 0..65535), M = ACC[47:16] as a wrapping 32-bit word.
@@ -53,7 +53,7 @@ static void fvu_VMADN(v16 vs, v16 vt) { FVU_BEGIN {
 static void fvu_VMADH(v16 vs, v16 vt) { FVU_BEGIN {
     FVU2_LOAD(i); M += (u32)((s32)vs[i] * (s32)vt[i]); FVU2_STORE(i); d[i] = fvu_cam((s32)M); } }
 
-static inline i16 fvu_sat(s32 v) { return (v > 32767) ? 0x7FFF : (v < -32768) ? (i16)0x8000 : (i16)v; }
+static inline i16 fvu_sat(s32 v) { return ((u32)v + 0x8000u > 0xFFFFu) ? (i16)((v >> 31) ^ 0x7FFF) : (i16)v; }
 static void fvu_VADD(v16 vs, v16 vt) { FVU_BEGIN {
     s32 s = (s32)vs[i] + (s32)vt[i] + (s32)cf_co[i]; VACC_L[i] = (i16)s; d[i] = fvu_sat(s); cf_ne[i] = 0; cf_co[i] = 0; } }
 static void fvu_VSUB(v16 vs, v16 vt) { FVU_BEGIN {
