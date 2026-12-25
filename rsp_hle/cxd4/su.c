@@ -238,14 +238,15 @@ void ff7_imem_touch_all(void) { ff7_imem_gen++; ff7_imem_dlo = 0; ff7_imem_dhi =
 #define FF7_OVT 1
 /* RSP wall time per IMEM image (overlay), charged at run_task exit and at each IMEM DMA */
 static inline unsigned int ff7_ovt_tbr(void) { unsigned int t; __asm__ volatile("mftb %0" : "=r"(t)); return t; }
-unsigned long long ff7_ovt_tb[8]; unsigned int ff7_ovt_sig[8], ff7_ovt_w[8][4], ff7_ovt_kick[8], ff7_ovt_n, ff7_ovt_cur = 7, ff7_ovt_t0;
+#define FF7_OVT_N 40
+unsigned long long ff7_ovt_tb[FF7_OVT_N]; unsigned int ff7_ovt_sig[FF7_OVT_N], ff7_ovt_w[FF7_OVT_N][4], ff7_ovt_kick[FF7_OVT_N], ff7_ovt_n, ff7_ovt_cur = FF7_OVT_N - 1, ff7_ovt_t0;
 static void ff7_ovt_charge(void) { unsigned int t = ff7_ovt_tbr(); ff7_ovt_tb[ff7_ovt_cur] += (unsigned int)(t - ff7_ovt_t0); ff7_ovt_t0 = t; }
 static void ff7_ovt_ident(void)
 {
     unsigned int sig = 0, k;
     for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
     for (k = 0; k < ff7_ovt_n; k++) if (ff7_ovt_sig[k] == sig) break;
-    if (k == ff7_ovt_n) { if (ff7_ovt_n < 7) { ff7_ovt_sig[ff7_ovt_n] = sig; for (sig = 0; sig < 4; sig++) ff7_ovt_w[k][sig] = *(pi32)(IMEM + 0x400 + sig * 0x200); ff7_ovt_n++; } else k = 7; }
+    if (k == ff7_ovt_n) { if (ff7_ovt_n < FF7_OVT_N - 1) { ff7_ovt_sig[ff7_ovt_n] = sig; for (sig = 0; sig < 4; sig++) ff7_ovt_w[k][sig] = *(pi32)(IMEM + 0x400 + sig * 0x200); ff7_ovt_n++; } else k = FF7_OVT_N - 1; }
     ff7_ovt_cur = k;
 }
 #endif

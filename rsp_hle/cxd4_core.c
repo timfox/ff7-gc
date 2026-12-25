@@ -92,11 +92,14 @@ char t3d_osd[64], t3d_osd_tag[16]; unsigned int t3d_osd_frames;
 
 #ifdef FF7_DIAG
 /* per-IMEM-image RSP time since the last report (called from ff7_prof_report every ~5 s) */
+#ifndef FF7_OVT_N
+#define FF7_OVT_N 40
+#endif
 void ff7_ovt_report(unsigned int dt)
 {
 #ifdef FF7_OVT
-    static unsigned long long last[8]; static unsigned int lastk[8]; unsigned int k;
-    for (k = 0; k < 8; k++) { unsigned long long d = ff7_ovt_tb[k] - last[k]; unsigned int kk = ff7_ovt_kick[k] - lastk[k];
+    static unsigned long long last[FF7_OVT_N]; static unsigned int lastk[FF7_OVT_N]; unsigned int k;
+    for (k = 0; k < FF7_OVT_N; k++) { unsigned long long d = ff7_ovt_tb[k] - last[k]; unsigned int kk = ff7_ovt_kick[k] - lastk[k];
         if (d * 200ull > dt) ff7_diag_printf("OVT %u sig=%08x w=%08x,%08x,%08x %.1f%% kicks=%u", k, k < ff7_ovt_n ? ff7_ovt_sig[k] : 0, ff7_ovt_w[k][1], ff7_ovt_w[k][2], ff7_ovt_w[k][3], 100.0 * d / dt, kk);
         last[k] = ff7_ovt_tb[k]; lastk[k] = ff7_ovt_kick[k]; }
 #if defined(FF7_MIX)

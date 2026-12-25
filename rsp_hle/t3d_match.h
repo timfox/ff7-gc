@@ -168,6 +168,12 @@ static void t3d_report(void)
         if (t3d_seen(sig ^ 0x55555555u)) return;
         t3d_stat[4]++;
         SYS_Report("[T3D] unrecognized tiny3d version: imem sig %08x (no known tri/vtx variant; interpreter only). Run tools/t3d/t3d_identify.py on the ROM.\n", (unsigned)sig);
+#ifdef FF7_DIAG
+        { /* dump the unrecognized IMEM image (IMEM 0x000..0xfff, 8 words per line) so it can be compared offline: tools/t3d/t3d_identify.py imem.bin */
+          static int dumped; if (dumped++ < 3) { u32 q, j; char ln[96];
+            for (q = 0; q < 0x1000; q += 32) { int m = 0; for (j = 0; j < 32; j += 4) m += snprintf(ln + m, sizeof ln - m, "%08x", (unsigned)t3d_w(q + j));
+              SYS_Report("[T3DIMEM %u] %03x %s\n", dumped, (unsigned)q, ln); } } }
+#endif
         snprintf(t3d_osd, sizeof t3d_osd, "unrecognized tiny3d version %08x", (unsigned)sig);
         snprintf(t3d_osd_tag, sizeof t3d_osd_tag, " T3D:?");
         t3d_osd_frames = 300;
