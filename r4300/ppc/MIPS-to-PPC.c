@@ -29,7 +29,8 @@
  * Session 25 A/B (working harness, 100 s waits): two different inline sequences (rlwimi merge, and rlwinm->R0 + or)
  * both fail identically: 02 blank, 07 'Exception (Trap)' inside dlfree (heap corruption, via gen_interupt), 05 fine.
  * So the shift sequence is not the defect; suspect the 64-bit register state (hi word / sign flag) feeding DSRL. */
-#define INTERPRET_DSRL 1
+/* Session 36: root cause was Register-Cache mapRegister64 fabricating the MSW of a clean 32-bit mapping from a stale
+ * 'sign' flag; fixed there, so DSRL is inline again. */
 #include "../../main/ff7_diag.h"
 #include <string.h>
 #include "MIPS-to-PPC.h"

@@ -212,7 +212,10 @@ RegMapping mapRegister64(int reg){
 				if(lru.hi >= 0) availableRegs[lru.hi] = 1;
 				regMap[reg].map.hi = lru.lo;
 			}
-			if(regMap[reg].sign){
+			if(!regMap[reg].dirty){
+				// Clean 32-bit mapping (loaded by mapRegister): r4300.gpr holds the true MSW, and 'sign' is stale
+				GEN_LWZ(regMap[reg].map.hi, (reg*8)+offsetof(R4300,gpr), DYNAREG_R4300);
+			} else if(regMap[reg].sign){
 				// Sign extend to 64-bits
 				GEN_SRAWI(regMap[reg].map.hi, regMap[reg].map.lo, 31);
 			} else {
