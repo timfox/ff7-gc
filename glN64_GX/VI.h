@@ -30,6 +30,9 @@ extern VIInfo VI;
 
 void VI_UpdateSize();
 void VI_UpdateScreen();
+#ifdef __GX__
+void VI_GX_presentEFB();
+#endif
 
 #ifdef __GX__
 

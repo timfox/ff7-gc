@@ -1105,10 +1105,12 @@ static void _gDPFillRDRAM( s32 ulx, s32 uly, s32 lrx, s32 lry )
 
 	const s32 width = (s32)gDP.colorImage.width;
 
-	if (ulx < (s32)gDP.scissor.ulx) ulx = (s32)gDP.scissor.ulx;
-	if (uly < (s32)gDP.scissor.uly) uly = (s32)gDP.scissor.uly;
-	if (lrx > (s32)gDP.scissor.lrx) lrx = (s32)gDP.scissor.lrx;
-	if (lry > (s32)gDP.scissor.lry) lry = (s32)gDP.scissor.lry;
+	// scissor corners are 10.2 fixed point (a 512 wide image has lrx 511.75): a pixel is inside while x < lrx,
+	// so the exclusive end is ceil(lrx), not trunc(lrx) - truncating left the last column/row unwritten
+	if (ulx < (s32)ceilf( gDP.scissor.ulx )) ulx = (s32)ceilf( gDP.scissor.ulx );
+	if (uly < (s32)ceilf( gDP.scissor.uly )) uly = (s32)ceilf( gDP.scissor.uly );
+	if (lrx > (s32)ceilf( gDP.scissor.lrx )) lrx = (s32)ceilf( gDP.scissor.lrx );
+	if (lry > (s32)ceilf( gDP.scissor.lry )) lry = (s32)ceilf( gDP.scissor.lry );
 	if (ulx < 0) ulx = 0;
 	if (uly < 0) uly = 0;
 	if (lrx > width) lrx = width;
@@ -1116,6 +1118,9 @@ static void _gDPFillRDRAM( s32 ulx, s32 uly, s32 lrx, s32 lry )
 	if (width == 0 || lrx <= ulx || lry <= uly)
 		return;
 
+#if defined(FF7_DIAG) && defined(FF7_SWRLOG)
+	{ static unsigned int nl; if (nl++ < 4000) ff7_diag_printf("SWF ci=%06x w=%d x=%d..%d y=%d..%d fill=%08x", (unsigned)gDP.colorImage.address, width, ulx, lrx, uly, lry, (unsigned)gDP.fillColor.color); }
+#endif
 	const u32 stride = (u32)width << 1;
 	const u32 rowBytes = (u32)(lrx - ulx) << 1;
 	const u32 start = gDP.colorImage.address + (u32)uly * stride + ((u32)ulx << 1);
@@ -1177,10 +1182,10 @@ static BOOL _gDPSwTexRect( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, 
 
 	s32 x0 = (s32)ulx, y0 = (s32)uly, x1 = (s32)lrx, y1 = (s32)lry;
 	const s32 width = (s32)gDP.colorImage.width;
-	if (x0 < (s32)gDP.scissor.ulx) x0 = (s32)gDP.scissor.ulx;
-	if (y0 < (s32)gDP.scissor.uly) y0 = (s32)gDP.scissor.uly;
-	if (x1 > (s32)gDP.scissor.lrx) x1 = (s32)gDP.scissor.lrx;
-	if (y1 > (s32)gDP.scissor.lry) y1 = (s32)gDP.scissor.lry;
+	if (x0 < (s32)ceilf( gDP.scissor.ulx )) x0 = (s32)ceilf( gDP.scissor.ulx );
+	if (y0 < (s32)ceilf( gDP.scissor.uly )) y0 = (s32)ceilf( gDP.scissor.uly );
+	if (x1 > (s32)ceilf( gDP.scissor.lrx )) x1 = (s32)ceilf( gDP.scissor.lrx );
+	if (y1 > (s32)ceilf( gDP.scissor.lry )) y1 = (s32)ceilf( gDP.scissor.lry );
 	if (x0 < 0) x0 = 0;
 	if (y0 < 0) y0 = 0;
 	if (x1 > width) x1 = width;
@@ -1188,6 +1193,9 @@ static BOOL _gDPSwTexRect( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, 
 	if ((u32)y1 > (RDRAMSize - gDP.colorImage.address) / stride) y1 = (s32)((RDRAMSize - gDP.colorImage.address) / stride);
 	if (x1 <= x0 || y1 <= y0)
 		return TRUE;
+#if defined(FF7_DIAG) && defined(FF7_SWRLOG)
+	{ static unsigned int nl; if (nl++ < 20000) ff7_diag_printf("SWR ci=%06x w=%d x=%d..%d y=%d..%d rect=%.2f,%.2f,%.2f,%.2f st=%.2f,%.2f d=%.3f,%.3f tile=%d f%u s%u uls=%u ult=%u ac=%d", (unsigned)gDP.colorImage.address, width, x0, x1, y0, y1, ulx, uly, lrx, lry, s, t, dsdx, dtdy, tile, (unsigned)tl->format, (unsigned)tl->size, (unsigned)tl->uls, (unsigned)tl->ult, (int)gDP.otherMode.alphaCompare); }
+#endif
 
 	const u32 mS = tl->masks ? (1u << tl->masks) - 1 : 0xFFFFFFFFu, mT = tl->maskt ? (1u << tl->maskt) - 1 : 0xFFFFFFFFu;
 	const BOOL ac = gDP.otherMode.alphaCompare != 0;
@@ -1599,6 +1607,12 @@ static void _gDPResolveArtifactDepths()
 void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f32 t, f32 dsdx, f32 dtdy, const f32 *colorOverride )
 {
 	if (_gDPArtifactDepthCopy( ulx, uly, lry, s ))
+		return;
+
+	// LLE: pepa's tiny3d battle draws CI8 sprites into the depth image's memory (colour image == depth image),
+	// which on the N64 never reaches the screen. All draws share one EFB here, so they showed up as black
+	// character silhouettes over the arena; they are not visible output, so skip them.
+	if (glN64_lleSwRaster && gDP.colorImage.address == gDP.depthImageAddress && gDP.depthImageAddress != 0)
 		return;
 
  	if (gDP.otherMode.cycleType == G_CYC_COPY)

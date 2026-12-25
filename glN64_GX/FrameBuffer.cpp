@@ -13,6 +13,13 @@
 #include <gccore.h>
 #include <ogc/lwp_heap.h>
 #include <string.h>
+#ifdef FF7_BTLDUMP
+#include <ogc/system.h>
+extern unsigned int RDP_lleFrames;
+#define FB_LOG(...) do { if (RDP_lleFrames >= FF7_BTLDUMP && RDP_lleFrames < FF7_BTLDUMP + 40) SYS_Report(__VA_ARGS__); } while (0)
+#else
+#define FB_LOG(...) do {} while (0)
+#endif
 #endif // __GX__
 
 #ifndef __LINUX__
@@ -503,6 +510,7 @@ void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height )
 
 	// height is deliberately not part of the key
 	FrameBuffer *current = _fbFindTarget( address, size, width );
+	FB_LOG("[FF7] FB f=%u SAVE %06x w%u s%u h%u existing=%d\n", RDP_lleFrames, (unsigned)address, (unsigned)width, (unsigned)size, (unsigned)height, current != NULL);
 
 	if (current != NULL)
 	{
@@ -678,6 +686,7 @@ void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height )
 	{
 		current->texture->textureBytes = 0;
 		fbUnderConstruction = NULL;
+		FB_LOG("[FF7] FB f=%u SAVE %06x ALLOC FAILED\n", RDP_lleFrames, (unsigned)address);
 		FrameBuffer_Remove( current );
 		return;
 	}
@@ -854,6 +863,7 @@ void FrameBuffer_RestoreBuffer( u32 address, u16 size, u16 width )
 
 	FrameBuffer *target = _fbFindTarget( address, size, width );
 	FrameBuffer *current = frameBuffer.top;
+	FB_LOG("[FF7] FB f=%u RESTORE %06x w%u s%u target=%d\n", RDP_lleFrames, (unsigned)address, (unsigned)width, (unsigned)size, target != NULL);
 
 	while (current != NULL)
 	{

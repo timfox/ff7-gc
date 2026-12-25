@@ -1,3 +1,12 @@
+ifdef FF7_SWRLOG
+CXXFLAGS += -DFF7_SWRLOG
+endif
+ifdef FF7_BTLDUMP
+CXXFLAGS += -DFF7_BTLDUMP=$(FF7_BTLDUMP)
+endif
+ifdef FF7_FRSUM
+CXXFLAGS += -DFF7_FRSUM
+endif
 # FF7_DIAG=1 make ... enables OSReport diagnostics (main/ff7_diag.c)
 ifdef FF7_DIAG
 CXXFLAGS += -DFF7_DIAG

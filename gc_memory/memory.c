@@ -2015,6 +2015,7 @@ void read_vih()
 	hword = *((unsigned short*)((unsigned char*)readvi[*address_low & 0xfffc] + ((*address_low&3)^S16) ));
 }
 
+extern void VI_GX_originWritten(unsigned int);
 void read_vid()
 {
 	switch(*address_low)
@@ -2029,6 +2030,8 @@ void read_vid()
 void write_vi()
 {
 	FF7_DIAG_CALL(ff7_diag_vi_write(*address_low, word));
+	if (*address_low == 0x4 && vi_register.vi_origin != word)
+		VI_GX_originWritten(word);
 	switch(*address_low)
 	{
 		case 0x0:
@@ -2165,6 +2168,8 @@ void write_vid()
 				vi_register.vi_status = dword >> 32;
 				viStatusChanged();
 			}
+			if (vi_register.vi_origin != (dword & 0xFFFFFFFF))
+				VI_GX_originWritten(dword & 0xFFFFFFFF);
 			vi_register.vi_origin = dword & 0xFFFFFFFF;
 			return;
 		break;

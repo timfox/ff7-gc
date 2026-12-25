@@ -146,6 +146,57 @@ void GX_CheckResChange() {
 }
 
 extern void RDP_LLEFlushTris();
+#ifdef __GX__
+// Low-level RDP games (libdragon rdpq) render one displayed frame as several SYNC_FULL lists (pepa's battle: scene,
+// overlay, UI) into the same colour image, and keep rendering the next frame into another buffer while the VI still
+// shows this one. The EFB is the only framebuffer here, so copying it at VI time can catch it half-way through the
+// next frame. Present it when the game flips the VI origin instead: at that point the buffer is complete.
+void RDP_lleNoteOrigin(u32 origin);	// RDP.cpp
+static unsigned int viSinceOrigin = 0, viOriginPeriod = 0, viOriginCount = 0;
+
+extern "C" void VI_GX_originWritten(unsigned int newOrigin)
+{
+	extern unsigned int RDP_lleFrames;
+	if (RDP_lleFrames == 0 || OGL.frameBufferTextures)
+		return;
+	RDP_lleNoteOrigin( newOrigin );
+	if (viOriginCount < 4 && ++viOriginCount > 1)
+		viOriginPeriod = viSinceOrigin;
+	else if (viOriginCount >= 4)
+		viOriginPeriod = (viOriginPeriod * 3 + viSinceOrigin) / 4;
+	viSinceOrigin = 0;
+	if (gSP.changed & CHANGED_COLORBUFFER)
+		VI_GX_presentEFB();
+}
+
+// VI-time fallback for games that never flip the origin (single buffered): present as before
+static BOOL VI_GX_presentAtVI()
+{
+	extern unsigned int RDP_lleFrames;
+	if (RDP_lleFrames == 0 || OGL.frameBufferTextures || viOriginCount < 2)
+		return TRUE;
+	return (++viSinceOrigin > 2 * viOriginPeriod + 4) ? TRUE : FALSE;
+}
+
+// Copy the finished EFB to the XFB (and clear the EFB).
+void VI_GX_presentEFB()
+{
+	VI_GX_cleanUp();
+#ifdef HW_DOL
+	VI_GX_showLoadIcon();
+#endif
+	VI_GX_showFPS();
+	VI_GX_showDEBUG();
+	{	// A low-level RDP game owns its colour images: frames that only redraw part of the screen (pepa's battle
+		// UI on top of a scene drawn earlier) rely on the rest of the buffer still being there, so do not clear.
+		extern unsigned int RDP_lleFrames;
+		GX_CopyDisp(VI.xfb[VI.which_fb], RDP_lleFrames ? GX_FALSE : GX_TRUE);
+	}
+	GX_SetDrawSync(VI.which_fb);
+	gSP.changed &= ~CHANGED_COLORBUFFER;
+}
+#endif // __GX__
+
 void VI_UpdateScreen()
 {
 	RDP_LLEFlushTris();
@@ -245,18 +296,8 @@ void VI_UpdateScreen()
 	}
 	else
 	{
-		if (gSP.changed & CHANGED_COLORBUFFER)
-		{
-			VI_GX_cleanUp();
-#ifdef HW_DOL
-			VI_GX_showLoadIcon();
-#endif
-			VI_GX_showFPS();
-			VI_GX_showDEBUG();
-			GX_CopyDisp(VI.xfb[VI.which_fb], GX_TRUE);
-			GX_SetDrawSync(VI.which_fb);
-			gSP.changed &= ~CHANGED_COLORBUFFER;
-		}
+		if ((gSP.changed & CHANGED_COLORBUFFER) && VI_GX_presentAtVI())
+			VI_GX_presentEFB();
 	}
 #endif // __GX__
 
@@ -312,6 +353,12 @@ void VI_GX_showFPS(){
 	if (!t0) t0 = now;
 	unsigned el = diff_usec(t0, now);
 	if (el >= 500000) { fps = presented * 1000000.0f / el; presented = 0; t0 = now; }
+#ifdef FF7_DIAG
+	const bool t3dOsd = true;
+#else
+	const bool t3dOsd = showFPSonScreen;	// the tiny3d variant report is a debug aid: not in the clean (no-FPS) build
+#endif
+	if (t3d_osd_frames && !t3dOsd) t3d_osd_frames = 0;
 	if (t3d_osd_frames) { /* tiny3d variant report: shown for ~5 s after the microcode set changes */
 		GXColor c = {255,255,150,255};
 		t3d_osd_frames--;
@@ -319,6 +366,16 @@ void VI_GX_showFPS(){
 		menu::IplFont::getInstance().drawString(15,showFPSonScreen ? 55 : 35,t3d_osd, 0.8, false);
 		GX_SetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
 	}
+#ifdef FF7_FRSUM
+	{	// battle diagnosis: which RDP frame is presented, and how many frames completed since the last present
+		extern unsigned int RDP_lleFrames; static unsigned int lastF; char cap[48];
+		sprintf(cap, "f=%u d=%u", RDP_lleFrames, RDP_lleFrames - lastF); lastF = RDP_lleFrames;
+		GXColor c = {255,255,255,255};
+		menu::IplFont::getInstance().drawInit(c);
+		menu::IplFont::getInstance().drawString(15,75,cap, 0.8, false);
+		GX_SetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+	}
+#endif
 	if(showFPSonScreen) {
 		char caption[72];
 

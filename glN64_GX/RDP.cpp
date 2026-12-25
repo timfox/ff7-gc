@@ -617,7 +617,7 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 		if (mip) gSP.textureTile[1] = &gDP.tiles[tile];
 		gDP.changed |= CHANGED_TILE | CHANGED_TMEM;
 		gSP.changed |= CHANGED_TEXTURE;
-		s_gm = gSP.geometryMode;
+			s_gm = gSP.geometryMode;
 		if (zz) gSP.geometryMode |= G_ZBUFFER; else gSP.geometryMode &= ~G_ZBUFFER;
 		if (gDP.textureMode == TEXTUREMODE_NORMAL) gDP.textureMode = TEXTUREMODE_TEXRECT;
 		gDP.changed |= CHANGED_RENDERMODE;
@@ -629,6 +629,11 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 
 #ifdef FF7_DIAG
 	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x lvl=%u tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, (unsigned)((c[0] >> 19) & 7), tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
+#endif
+#ifdef FF7_BTLDUMP
+	{ static unsigned int lf = ~0u, n; if (RDP_lleFrames != lf) { lf = RDP_lleFrames; n = 0; }
+	  if (RDP_lleFrames >= FF7_BTLDUMP && RDP_lleFrames < FF7_BTLDUMP + 40 && (n++ % 60) == 0)
+		SYS_Report("[FF7] BD f=%u TRI op=%02x tile=%u (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f tx=%d zz=%d\n", RDP_lleFrames, op, tile, X[0], Y[0], Z[0], col[0][0], col[0][1], col[0][2], col[0][3], S[0], T[0], tx != NULL, zz != NULL); }
 #endif
 	FF7_PROF_BEGIN(pd);
 	OGL_RDPTriEmit( X, Y, Z, col, S, T );
@@ -658,6 +663,28 @@ static void RDP_LLEEndFrame()
 	RSP.DList++;
 	RDP_lleFrames++;
 	gSP.changed |= CHANGED_COLORBUFFER;	// VI_UpdateScreen presents the EFB
+}
+
+// Colour images the game has shown through the VI (origin writes). A libdragon game also renders into colour images
+// that are never displayed: the Z buffer's memory (tiny3d copies pre-rendered depth into it with copy texrects), an
+// RGBA32 scratch image, ... All of that shares the single EFB here, so once the screen buffers are known the draws
+// into any other screen-sized colour image are not visible output and are skipped.
+static u32 RDP_lleShown[8];
+static unsigned int RDP_lleShownN = 0, RDP_lleFlips = 0;
+void RDP_lleNoteOrigin( u32 origin )
+{
+	origin &= 0x00FFFFFF;
+	RDP_lleFlips++;
+	for (unsigned int i = 0; i < RDP_lleShownN; i++)
+		if (RDP_lleShown[i] == origin) return;
+	if (RDP_lleShownN < 8) RDP_lleShown[RDP_lleShownN++] = origin;
+}
+static BOOL RDP_lleOffscreenTarget()
+{
+	if (RDP_lleFlips < 8 || RDP_lleShownN < 2 || gDP.colorImage.width != (u32)VI.width) return FALSE;
+	for (unsigned int i = 0; i < RDP_lleShownN; i++)
+		if (gDP.colorImage.address >= RDP_lleShown[i] && gDP.colorImage.address < RDP_lleShown[i] + 0x2000) return FALSE;
+	return TRUE;
 }
 
 // Returns TRUE if a SYNC_FULL was executed (caller raises the DP interrupt).
@@ -722,6 +749,37 @@ BOOL RDP_ProcessList()
 			ff7_diag_printf("USEX op=%02x cyc=%d timg=%06x f%u s%u mux=%08x%08x om=%08x/%08x", op, (int)gDP.otherMode.cycleType, (unsigned)ta, (unsigned)gDP.textureImage.format, (unsigned)gDP.textureImage.size,
 				(unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.otherMode.h, (unsigned)gDP.otherMode.l); } }
 #endif
+#ifdef FF7_BTLDUMP
+		{	// BD: command-level log of FF7_BTLDUMP .. +5 frames; triangles are folded into one line per run
+			static unsigned int trun; const bool on = (RDP_lleFrames >= FF7_BTLDUMP && RDP_lleFrames < FF7_BTLDUMP + 40);
+			if (on) {
+				if (op >= 0x08 && op <= 0x0F) { if (trun++ == 0) SYS_Report("[FF7] BD f=%u tlut=%d pal[0..3]=%04x %04x %04x %04x pal[16..19]=%04x %04x %04x %04x tex[0..7]=%016llx tri-run start op=%02x ci=%06x timg=%06x tile0 f%u s%u tmem=%u line=%u cyc=%d om=%08x/%08x mux=%08x%08x\n", RDP_lleFrames, (int)gDP.otherMode.textureLUT, ((const u16*)&TMEM[256])[0], ((const u16*)&TMEM[256])[1], ((const u16*)&TMEM[256])[2], ((const u16*)&TMEM[256])[3], ((const u16*)&TMEM[256])[64], ((const u16*)&TMEM[256])[65], ((const u16*)&TMEM[256])[66], ((const u16*)&TMEM[256])[67], (unsigned long long)TMEM[gSP.textureTile[0]->tmem & 0x1FF], op, (unsigned)gDP.colorImage.address, (unsigned)gDP.textureImage.address, (unsigned)gSP.textureTile[0]->format, (unsigned)gSP.textureTile[0]->size, (unsigned)gSP.textureTile[0]->tmem, (unsigned)gSP.textureTile[0]->line, (int)gDP.otherMode.cycleType, (unsigned)gDP.otherMode.h, (unsigned)gDP.otherMode.l, (unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1); }
+				else { if (trun) { SYS_Report("[FF7] BD f=%u tri-run end n=%u\n", RDP_lleFrames, trun); trun = 0; }
+					if (op == 0x24 || op == 0x25) SYS_Report("[FF7] BD f=%u op=%02x %08x %08x %08x %08x ci=%06x/w%u/s%u cyc=%d ac=%d timg=%06x tf%u/s%u tmem=%u ln=%u pal=%u mux=%08x%08x\n", RDP_lleFrames, op, w0, w1, *(const u32*)&mem[cur + 8], *(const u32*)&mem[cur + 12], (unsigned)gDP.colorImage.address, (unsigned)gDP.colorImage.width, (unsigned)gDP.colorImage.size, (int)gDP.otherMode.cycleType, (int)gDP.otherMode.alphaCompare, (unsigned)gDP.textureImage.address, (unsigned)gDP.tiles[(w1 >> 24) & 7].format, (unsigned)gDP.tiles[(w1 >> 24) & 7].size, (unsigned)gDP.tiles[(w1 >> 24) & 7].tmem, (unsigned)gDP.tiles[(w1 >> 24) & 7].line, (unsigned)gDP.tiles[(w1 >> 24) & 7].palette, (unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1);
+					else SYS_Report("[FF7] BD f=%u op=%02x %08x %08x\n", RDP_lleFrames, op, w0, w1); }
+			} else trun = 0;
+		}
+#endif
+#if defined(FF7_DIAG) || defined(FF7_FRSUM)
+		{	// FRSUM: per-SYNC_FULL-frame summary (colour images set, op counts, VI origin) - battle diagnosis
+			static struct { u32 ci[6][4]; unsigned nci; unsigned tri, trect, frect, copy, fill, c1, c2, ldb, ldt, ldtile, setti; } fs;
+			static unsigned int nl;
+			if (op == 0x3F) { u32 a = w1 & 0xFFFFFF, wd = (w0 & 0xFFF) + 1, fz = (w0 >> 19) & 7, sz = (w0 >> 19) & 3; (void)sz; bool f = false;
+				for (unsigned q = 0; q < fs.nci; q++) if (fs.ci[q][0] == a) { f = true; fs.ci[q][3]++; }
+				if (!f && fs.nci < 6) { fs.ci[fs.nci][0] = a; fs.ci[fs.nci][1] = wd; fs.ci[fs.nci][2] = (w0 >> 21) & 7 | ((w0 >> 19) & 3) << 4; fs.ci[fs.nci][3] = 1; fs.nci++; } (void)fz; }
+			else if (op >= 0x08 && op <= 0x0F) fs.tri++;
+			else if (op == 0x24 || op == 0x25) { fs.trect++; if (gDP.otherMode.cycleType == G_CYC_COPY) fs.copy++; else if (gDP.otherMode.cycleType == G_CYC_1CYCLE) fs.c1++; else fs.c2++; }
+			else if (op == 0x36) { fs.frect++; if (gDP.otherMode.cycleType == G_CYC_FILL) fs.fill++; }
+			else if (op == 0x33) fs.ldb++; else if (op == 0x30) fs.ldt++; else if (op == 0x34) fs.ldtile++; else if (op == 0x3D) fs.setti++;
+			else if (op == 0x29) { if (RDP_lleFrames > 400 && nl < 30000) { nl++; char b[160]; int q = 0; b[0] = 0;
+					for (unsigned i = 0; i < fs.nci; i++) q += snprintf(b + q, sizeof b - q, " %06x/w%u/f%x x%u", fs.ci[i][0], fs.ci[i][1], fs.ci[i][2], fs.ci[i][3]);
+					unsigned int ch[5], wh0 = 0; { static const u32 ca[5] = { 0x55d020, 0x56d030, 0x5c9840, 0x5eff80, 0x59d060 };
+					  for (int ci = 0; ci < 5; ci++) { unsigned int h = 2166136261u; const u32 *w = (const u32*)&RDRAM[ca[ci]]; for (u32 k = 0; k < 0x4000; k++) h = (h ^ w[k]) * 16777619u; ch[ci] = h; }
+					  const u16 *hw = (const u16*)&RDRAM[0x5c9840]; for (u32 k = 0; k < 0x8000; k++) if (hw[k] != 0 && hw[k] != 1) wh0++; }
+					SYS_Report("[FF7] FRSUM f=%u vi=%06x dep=%06x tri=%u trect=%u(copy=%u 1c=%u 2c=%u) frect=%u(fill=%u) ldb=%u ldt=%u ldtile=%u timg=%u chunk=%08x,%08x,%08x,%08x,%08x white0=%u ci:%s\n", RDP_lleFrames, (unsigned)(*REG.VI_ORIGIN & 0xFFFFFF), (unsigned)gDP.depthImageAddress, fs.tri, fs.trect, fs.copy, fs.c1, fs.c2, fs.frect, fs.fill, fs.ldb, fs.ldt, fs.ldtile, fs.setti, ch[0], ch[1], ch[2], ch[3], ch[4], wh0, b); }
+				memset( &fs, 0, sizeof fs ); }
+		}
+#endif
 #ifdef FF7_DIAG
 		{ static unsigned int nd2; if (gDP.colorImage.width != VI.width && gDP.colorImage.address != 0 && gDP.colorImage.size == 2 && RDP_lleFrames > 400 && gDP.colorImage.address != 0x498f80 && gDP.colorImage.address != 0x518fc0 &&
 		      (op == 0x24 || op == 0x25 || op == 0x36 || (op >= 0x08 && op <= 0x0F)) && nd2++ < 400)
@@ -740,6 +798,12 @@ BOOL RDP_ProcessList()
 				for (int ty = 0; ty < 64; ty += 8) { char hb[170]; int q = 0; for (int tx = 0; tx < 512; tx += 16) q += snprintf(hb + q, sizeof hb - q, "%04x", *(const u16*)&RDRAM[0x55d020 + ty * 1024 + tx * 2]); ff7_diag_printf("CH0 %03d %s", ty, hb); } } }
 			ff7_diag_printf("CHUNKHASH f=%u c0=%08x(nz=%d) c1=%08x t498f80=%08x", RDP_lleFrames, h0, z != 0, h1, h2); } }
 #endif
+		if (((op >= 0x08 && op <= 0x0F) || op == 0x24 || op == 0x25 || (op == 0x36 && gDP.colorImage.address != gDP.depthImageAddress)) && RDP_lleOffscreenTarget())
+		{
+			if (!(op >= 0x08 && op <= 0x0F)) RDP_LLEBeginFrame();	// keep the frame bookkeeping, draw nothing
+			cur += len;
+			continue;
+		}
 		if (op == 0x29)
 		{
 			RDP_LLEBeginFrame();
