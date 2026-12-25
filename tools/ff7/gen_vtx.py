@@ -40,6 +40,7 @@ MACS = {'VMULF','VMUDL','VMUDM','VMUDN','VMUDH','VMACF','VMADL','VMADM','VMADN',
 stat = dict(alu=0, inl=0, other=0, lanes=0, dead=0, unk=set())
 SPEC = os.environ.get('FF7_VTX_SPEC', '1') == '1'  # call the exact cxd4 LWC2/SWC2 handler with constant args (no table dispatch/decode)
 OPT = os.environ.get('FF7_VTX_OPT', '1') == '1'
+DIVINL = os.environ.get('FF7_VTX_DIVINL', '1') == '1'  # inline the divide-group COP2 ops
 def sel(e, i):
     if e < 2: return i
     if e < 4: return (i & ~1) | (e & 1)
@@ -204,6 +205,22 @@ def instr(a, w):
             for i in sorted(lanes): emit('  %s_%s(%d, %d, %d, %d, t%d);' % ('LV' if c['name'] in MACS else 'LN', c['name'], inf['mask'][i], vd, vs, i, sel(e, i)))
             emit('}')
         elif c['cls'] == 'move' and inf.get('dead'): stat['dead'] += 1
+        elif c['cls'] == 'div' and DIVINL and fn in (48, 49, 50, 51, 52, 53, 54):
+            # exact inline of cxd4 VRCP/VRCPL/VRCPH/VMOV/VRSQ/VRSQL/VRSQH (same do_div): no COP2 dispatch, no vector copies
+            stat['div'] = stat.get('div', 0) + 1
+            e = (w >> 21) & 15; vt = rt; vd = sa; ln = rd & 7; el = e & 7
+            sq = 'SP_DIV_SQRT_YES' if fn >= 52 else 'SP_DIV_SQRT_NO'
+            if fn in (48, 52):
+                emit('DivIn = (i32)VR[%d][%d]; do_div(DivIn, %s, SP_DIV_PRECISION_SINGLE);' % (vt, el, sq))
+            elif fn in (49, 53):
+                emit('if (DPH == SP_DIV_PRECISION_SINGLE) DivIn = (s32)(s16)(VR[%d][%d]); else DivIn |= (s32)(u16)(VR[%d][%d] & 0xFFFFu);' % (vt, el, vt, el))
+                emit('do_div(DivIn, %s, DPH);' % sq)
+            elif fn in (50, 54):
+                emit('DivIn = VR[%d][%d] << 16;' % (vt, el))
+            for i in LANES: emit('ACCLOC_MM[%d] += ACCLOC_L[%d] >> 16; ACCLOC_L[%d] = (u16)VR[%d][%d];' % (i, i, i, vt, sel(e, i)))
+            if fn == 51: emit('VR[%d][%d] = VR[%d][%d];' % (vd, ln, vt, sel(e, ln)))
+            elif fn in (50, 54): emit('VR[%d][%d] = (i16)(DivOut >> 16); DPH = SP_DIV_PRECISION_DOUBLE;' % (vd, ln))
+            else: emit('VR[%d][%d] = (i16)DivOut; DPH = SP_DIV_PRECISION_SINGLE;' % (vd, ln))
         else:
             stat['other'] += 1
             if c['cls'] == 'unk': emit('ACC_STORE_ALL();')
