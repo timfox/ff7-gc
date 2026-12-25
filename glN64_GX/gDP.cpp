@@ -1635,7 +1635,15 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 		lry = ceilf( lry );
 	}
 
-	if (gDP.otherMode.cycleType == G_CYC_COPY && _gDPSwTarget() && _gDPSwTexRect( ulx, uly, lrx, lry, tile, s, t, dsdx, dtdy ))
+#if defined(FF7_DIAG)
+	if (_gDPSwTarget() && gDP.colorImage.width == 320 && gDP.colorImage.address != 0x7ca800) { static unsigned int nu; if (nu++ < 3000) ff7_diag_printf("SWTX ci=%06x cyc=%d f%u s%u tile=%d rect=%.0f,%.0f,%.0f,%.0f ac=%d tw=%d mux=%08x/%08x prim=%.2f,%.2f,%.2f,%.2f lut=%d line=%d tmem=%d pal=%d", (unsigned)gDP.colorImage.address, (int)gDP.otherMode.cycleType, (unsigned)gDP.tiles[tile].format, (unsigned)gDP.tiles[tile].size, tile, ulx, uly, lrx, lry, (int)gDP.otherMode.alphaCompare, (int)gDP.colorImage.width, (unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, gDP.primColor.r, gDP.primColor.g, gDP.primColor.b, gDP.primColor.a, (int)gDP.otherMode.textureLUT, (int)gDP.tiles[tile].line, (int)gDP.tiles[tile].tmem, (int)gDP.tiles[tile].palette); }
+#endif
+	// FF7 UI text: 1-cycle CI4/CI8 (TLUT) texrects with a plain TEXEL0 combiner into the 320-wide interface cache (never
+	// shown by the VI) are rasterised straight into RDRAM, exactly like the copy-mode ones: never touch the EFB.
+	if ((gDP.otherMode.cycleType == G_CYC_COPY ||
+	     (gDP.otherMode.cycleType == G_CYC_1CYCLE && gDP.combine.muxs0 == 0x00887f10 && gDP.combine.muxs1 == 0x88fcf279 &&
+	      gDP.colorImage.width == 320 && gDP.otherMode.textureLUT != 0 && gDP.tiles[tile].format == G_IM_FMT_CI)) &&
+	    _gDPSwTarget() && _gDPSwTexRect( ulx, uly, lrx, lry, tile, s, t, dsdx, dtdy ))
 		return;
 
 	// Save and restore the pointers rather than recomputing them: gSPUpdateTextureTiles()
