@@ -16,6 +16,16 @@ unsigned long long ff7_vtick[256]; unsigned int ff7_vlt; int ff7_vli;
 #endif
 #include "ff7_tri_ops.h"
 unsigned int ff7_vtx_exitpc;
+static inline void ff7_cf_st(const i16 *a, const i16 *b, const i16 *c, const i16 *d, const i16 *e) { memcpy(cf_ne, a, 16); memcpy(cf_co, b, 16); memcpy(cf_clip, c, 16); memcpy(cf_comp, d, 16); memcpy(cf_vce, e, 16); }
+static inline void ff7_cf_ld(i16 *a, i16 *b, i16 *c, i16 *d, i16 *e) { memcpy(a, cf_ne, 16); memcpy(b, cf_co, 16); memcpy(c, cf_clip, 16); memcpy(d, cf_comp, 16); memcpy(e, cf_vce, 16); }
+#define CF_DECL i16 cfl_ne[8], cfl_co[8], cfl_clip[8], cfl_comp[8], cfl_vce[8]
+#define CF_RELOAD() ff7_cf_ld(cfl_ne, cfl_co, cfl_clip, cfl_comp, cfl_vce)
+#define CF_STORE() ff7_cf_st(cfl_ne, cfl_co, cfl_clip, cfl_comp, cfl_vce)
+#define cf_ne cfl_ne
+#define cf_co cfl_co
+#define cf_clip cfl_clip
+#define cf_comp cfl_comp
+#define cf_vce cfl_vce
 #undef FACC_L
 #define FACC_L ACCLOC_L
 #undef ALW_
@@ -26,7 +36,8 @@ unsigned int ff7_vtx_exitpc;
 static void ff7_vtx_native(void)
 {
     u32 ACCLOC_L[8], ACCLOC_MM[8];
-    ACC_RELOAD_ALL();
+    CF_DECL;
+    ACC_RELOAD_ALL(); CF_RELOAD();
     goto L1814;
 L1808:
 VBLK(0);
@@ -220,7 +231,7 @@ VBLK(33);
     /* 18a8 */
     { u32 c = (SR[25] == SR[19]);
     LPV(2, 0, 1, 19);
-      if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = 0xbb4; return; } }
+      if (c) { ACC_STORE_ALL(); CF_STORE(); ff7_vtx_exitpc = 0xbb4; return; } }
 L18b0:
 VBLK(42);
     /* 18b0 */
@@ -256,7 +267,9 @@ VBLK(44);
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 5, t); }
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 6, t); }
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 7, t); }
+    CF_STORE();
     inst_word = 0x484c0800; COP2(0x484c0800);
+    CF_RELOAD();
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 0, t); }
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 1, t); }
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 2, t); }
@@ -319,7 +332,9 @@ VBLK(44);
     ACCLOC_MM[6] += ACCLOC_L[6] >> 16; ACCLOC_L[6] = (u16)VR[6][7];
     ACCLOC_MM[7] += ACCLOC_L[7] >> 16; ACCLOC_L[7] = (u16)VR[6][7];
     VR[8][7] = (i16)DivOut; DPH = SP_DIV_PRECISION_SINGLE;
+    CF_STORE();
     inst_word = 0x484b0800; COP2(0x484b0800);
+    CF_RELOAD();
     LDV(13, 8, 0, 29);
     DivIn = VR[0][7] << 16;
     ACCLOC_MM[0] += ACCLOC_L[0] >> 16; ACCLOC_L[0] = (u16)VR[0][7];
@@ -564,7 +579,7 @@ VBLK(44);
       case 0xaf8: goto L1af8;
       case 0xb9c: goto L1b9c;
       case 0xbb0: goto L1bb0;
-      default: ACC_STORE_ALL(); ff7_vtx_exitpc = t; return; } }
+      default: ACC_STORE_ALL(); CF_STORE(); ff7_vtx_exitpc = t; return; } }
 L1a0c:
 VBLK(129);
     { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 0, t); }
@@ -928,9 +943,13 @@ VBLK(188);
     { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 6, t); }
     { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 7, t); }
     { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 7, t); }
+    CF_STORE();
     inst_word = 0x488fd300; COP2(0x488fd300);
+    CF_RELOAD();
     SPECIAL(0x000f0c02, 0);
+    CF_STORE();
     inst_word = 0x4881cb00; COP2(0x4881cb00);
+    CF_RELOAD();
     DivIn = VR[21][0] << 16;
     ACCLOC_MM[0] += ACCLOC_L[0] >> 16; ACCLOC_L[0] = (u16)VR[21][0];
     ACCLOC_MM[1] += ACCLOC_L[1] >> 16; ACCLOC_L[1] = (u16)VR[21][0];
@@ -1159,9 +1178,14 @@ VBLK(234);
       case 0xaf8: goto L1af8;
       case 0xb9c: goto L1b9c;
       case 0xbb0: goto L1bb0;
-      default: ACC_STORE_ALL(); ff7_vtx_exitpc = t; return; } }
-    ACC_STORE_ALL(); ff7_vtx_exitpc = 0xbb8; return;
+      default: ACC_STORE_ALL(); CF_STORE(); ff7_vtx_exitpc = t; return; } }
+    ACC_STORE_ALL(); CF_STORE(); ff7_vtx_exitpc = 0xbb8; return;
 }
+#undef cf_ne
+#undef cf_co
+#undef cf_clip
+#undef cf_comp
+#undef cf_vce
 #undef FACC_L
 #undef ALW_
 #define FACC_L VACC_L
