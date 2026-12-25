@@ -395,8 +395,10 @@ unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped, RDP_lleTris;
 // (the GBI macros use 12). libdragon's rdpq keeps its own flags in bits 10-11 (e.g. fd88fc1f for a
 // 32-texel image), so reading 12 bits made the image 3104 texels wide and every LOAD_TILE row after
 // the first came from the wrong RDRAM address (02_rdpqdemo tile noise).
+static void RDP_LLEFlushSwTarget();
 static void RDP_LLESetCImg( u32 w0, u32 w1 )
 {
+	if ((w1 & 0x00FFFFFF) != gDP.colorImage.address) RDP_LLEFlushSwTarget();
 	gDPSetColorImage( _SHIFTR( w0, 21, 3 ), _SHIFTR( w0, 19, 2 ), _SHIFTR( w0, 0, 10 ) + 1, w1 & 0x00FFFFFF );
 }
 
@@ -406,6 +408,7 @@ static void RDP_LLESetTImg( u32 w0, u32 w1 )
 }
 
 extern char glN64_useFrameBufferTextures;
+void FrameBuffer_ReadEFBToRDRAM( u32 address, u32 stride, u32 w, u32 h );
 static void RDP_LLEInit()
 {
 	// LLE (rdpq/libdragon) games render into off-screen RGBA16 color images and read them back as textures
@@ -491,8 +494,39 @@ static void RDP_LLETriEnd()
 
 void RDP_LLEFlushTris() { RDP_LLETriEnd(); }
 
+// Triangles into an off-screen 16-bit colour image that is not a VI buffer and not the Z image (the arena scene of
+// pepa's FF7 demo goes to 0x5c9840, 328 wide): GX draws them into the EFB, so when the game switches to another
+// colour image (or syncs) the EFB is read back into that image's RDRAM, where the copy texrects/loads that
+// consume it look. Same predicate as the software rasteriser's target (gDP.cpp _gDPSwTarget).
+static u32 s_swTriImg, s_swTriStride, s_swTriW, s_swTriH;
+static BOOL RDP_lleSwTriTarget()
+{
+	return gDP.colorImage.size == G_IM_SIZ_16b && gDP.colorImage.format == G_IM_FMT_RGBA && gDP.colorImage.width != VI.width &&
+	       gDP.colorImage.width != 0 && gDP.colorImage.address != gDP.depthImageAddress && gDP.colorImage.address < RDRAMSize;
+}
+static void RDP_LLEFlushSwTarget()
+{
+	if (!s_swTriImg) return;
+	RDP_LLETriEnd();
+	FrameBuffer_ReadEFBToRDRAM( s_swTriImg, s_swTriStride, s_swTriW, s_swTriH );
+	s_swTriImg = 0;
+}
+
 static void RDP_LLETriangle( u32 op, const u32 *c )
 {
+	if (RDP_lleSwTriTarget())
+	{
+		if (s_swTriImg != gDP.colorImage.address)
+		{
+			RDP_LLEFlushSwTarget();
+			s_swTriImg = gDP.colorImage.address; s_swTriStride = gDP.colorImage.width;
+			float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			OGL_ClearColorBuffer( black );
+			OGL_ClearDepthBuffer();
+		}
+		s_swTriW = (u32)ceilf( gDP.scissor.lrx ); s_swTriH = (u32)ceilf( gDP.scissor.lry );
+	}
+
 	u32 off = 8;	// words
 	const u32 *sh = (op & 4) ? &c[off] : NULL; if (op & 4) off += 16;
 	const u32 *tx = (op & 2) ? &c[off] : NULL; if (op & 2) off += 16;
@@ -692,6 +726,9 @@ static BOOL RDP_lleOffscreenTarget()
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
 extern int gDP_lleSync;
+#ifdef FF7_BTLTRACE
+unsigned int ff7_bt_on;
+#endif
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 unsigned int ff7_rdpdump_on;	// 1 while the FF7_RDPDUMP-th list is processed: Textures.cpp/gDP.cpp then log loads
 #endif
@@ -760,6 +797,29 @@ BOOL RDP_ProcessList()
 			} else trun = 0;
 		}
 #endif
+#ifdef FF7_BTLTRACE
+		{	// BTLTRACE=N: from the N-th SetColorImage 0x800000 log 4 frames as run-length segments (colour image, op class, tile, timg, rect)
+			static unsigned int arm, lf = ~0u, nline, fr0 = ~0u, tris, lastTris; static struct { u32 ci, w, ts, timg, cls, n; u32 r0[4], r1[4]; } sg; static int have;
+			extern unsigned int ff7_bt_on; bool tracing = (fr0 != ~0u && RDP_lleFrames >= fr0 && RDP_lleFrames < fr0 + 6 && nline < 4000);
+			if (op == 0x3F && (w1 & 0xFFFFFF) == 0x800000 && fr0 == ~0u && lastTris > 1500 && ++arm == FF7_BTLTRACE) fr0 = RDP_lleFrames;
+			if (op >= 0x08 && op <= 0x0F) tris++; else if (op == 0x29) { lastTris = tris; tris = 0; }
+			ff7_bt_on = tracing;
+			if (tracing) {
+				u32 cls = 0, rr[4] = {0,0,0,0}, ts = (gSP.textureTile[0]->format << 4) | gSP.textureTile[0]->size;
+				if (op >= 0x08 && op <= 0x0F) cls = 1;
+				else if (op == 0x24 || op == 0x25) { cls = 2 + (u32)gDP.otherMode.cycleType; rr[0] = (w1 >> 12) & 0xFFF; rr[1] = w1 & 0xFFF; rr[2] = (w0 >> 12) & 0xFFF; rr[3] = w0 & 0xFFF; }
+				else if (op == 0x36) { cls = 8 + (u32)gDP.otherMode.cycleType; rr[0] = (w1 >> 12) & 0xFFF; rr[1] = w1 & 0xFFF; rr[2] = (w0 >> 12) & 0xFFF; rr[3] = w0 & 0xFFF; }
+				bool special = (op == 0x3F || op == 0x3E || op == 0x3D || op == 0x29);
+				if (cls && have && sg.cls == cls && sg.ci == gDP.colorImage.address && sg.timg == gDP.textureImage.address && (cls == 1 || sg.ts == ts)) { sg.n++; memcpy(sg.r1, rr, sizeof rr); }
+				else {
+					if (have) { SYS_Report("[FF7] BT f=%u SEG ci=%06x/w%u cls=%u n=%u tile=%02x timg=%06x r0=%u,%u,%u,%u r1=%u,%u,%u,%u\n", RDP_lleFrames, sg.ci, sg.w, sg.cls, sg.n, sg.ts, sg.timg, sg.r0[0], sg.r0[1], sg.r0[2], sg.r0[3], sg.r1[0], sg.r1[1], sg.r1[2], sg.r1[3]); nline++; have = 0; }
+					if (cls) { sg.ci = gDP.colorImage.address; sg.w = gDP.colorImage.width; sg.cls = cls; sg.n = 1; sg.ts = ts; sg.timg = gDP.textureImage.address; memcpy(sg.r0, rr, sizeof rr); memcpy(sg.r1, rr, sizeof rr); have = 1; }
+					if (special) { SYS_Report("[FF7] BT f=%u op=%02x %08x %08x\n", RDP_lleFrames, op, w0, w1); nline++; }
+				}
+			}
+			(void)lf;
+		}
+#endif
 #if defined(FF7_DIAG) || defined(FF7_FRSUM)
 		{	// FRSUM: per-SYNC_FULL-frame summary (colour images set, op counts, VI origin) - battle diagnosis
 			static struct { u32 ci[6][4]; unsigned nci; unsigned tri, trect, frect, copy, fill, c1, c2, ldb, ldt, ldtile, setti; } fs;
@@ -806,6 +866,7 @@ BOOL RDP_ProcessList()
 		}
 		if (op == 0x29)
 		{
+			RDP_LLEFlushSwTarget();
 			RDP_LLEBeginFrame();
 			gDP_lleSync = 1;
 			RDP_FullSync( w0, w1 );

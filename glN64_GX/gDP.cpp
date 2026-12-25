@@ -454,6 +454,10 @@ void gDPUpdateColorImage()
 #endif
 
 static void _gDPWriteRDRAM( u32 dst, const u8 *src, u32 fill, u32 numBytes );
+#ifdef FF7_BTLTRACE
+#include <ogc/system.h>
+extern unsigned int ff7_bt_on;
+#endif
 
 void gDPSetColorImage( u32 format, u32 size, u32 width, u32 address )
 {
@@ -500,6 +504,9 @@ void gDPSetColorImage( u32 format, u32 size, u32 width, u32 address )
 			gDP.m_fbCopySource = 0;
 		}
 
+#ifdef FF7_BTLTRACE
+		if (ff7_bt_on) SYS_Report("[FF7] BT SETCI old=%06x/w%u/s%u changed=%d -> new=%06x/w%u/s%u fbt=%d\n", (unsigned)gDP.colorImage.address, (unsigned)gDP.colorImage.width, (unsigned)gDP.colorImage.size, (int)gDP.colorImage.changed, (unsigned)address, (unsigned)width, (unsigned)size, (int)OGL.frameBufferTextures);
+#endif
 		if (OGL.frameBufferTextures)
 		{
 			if (gDP.colorImage.changed)
@@ -743,6 +750,9 @@ static BOOL _gDPCheckForFrameBufferTexture( u32 address, u32 width, u32 bytes, u
 		return FALSE;
 
 	FrameBuffer *buffer = FrameBuffer_FindBuffer( address );
+#ifdef FF7_BTLTRACE
+	if (ff7_bt_on) SYS_Report("[FF7] BT FBTEX addr=%06x w=%u bytes=%u type=%u buf=%p start=%06x w=%u s=%u\n", address, width, bytes, loadType, (void*)buffer, buffer ? buffer->startAddress : 0, buffer ? buffer->width : 0, buffer ? buffer->size : 0);
+#endif
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 	{ static unsigned int nfb; if (address >= 0x55d000 && address < 0x5a0000 && nfb++ < 40)
 		ff7_diag_printf("FBTEX addr=%06x w=%u bytes=%u type=%u buf=%p start=%06x end=%06x bw=%u bsz=%u bh=%u valid=%d", address, width, bytes, loadType, (void*)buffer,

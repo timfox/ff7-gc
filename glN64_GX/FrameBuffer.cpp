@@ -13,10 +13,15 @@
 #include <gccore.h>
 #include <ogc/lwp_heap.h>
 #include <string.h>
+#include <malloc.h>
 #ifdef FF7_BTLDUMP
 #include <ogc/system.h>
 extern unsigned int RDP_lleFrames;
 #define FB_LOG(...) do { if (RDP_lleFrames >= FF7_BTLDUMP && RDP_lleFrames < FF7_BTLDUMP + 40) SYS_Report(__VA_ARGS__); } while (0)
+#elif defined(FF7_BTLTRACE)
+#include <ogc/system.h>
+extern unsigned int RDP_lleFrames, ff7_bt_on;
+#define FB_LOG(...) do { if (ff7_bt_on) SYS_Report(__VA_ARGS__); } while (0)
 #else
 #define FB_LOG(...) do {} while (0)
 #endif
@@ -1160,6 +1165,54 @@ void FrameBuffer_CopyToRDRAM( u32 sourceAddress, u32 address, u32 width, u32 hei
 	FrameBuffer *written = FrameBuffer_GetBuffer( address );
 	if (written != NULL && written->isDepthBuffer)
 		written->changed = FALSE;
+}
+
+// Read the top-left w x h N64 pixels of the EFB (rendered at 2x) back into an RGBA5551 colour image in RDRAM.
+// libdragon/rdpq games render a scene with triangles into an off-screen colour image (not a VI buffer) and
+// later read it as a texture / copy texrect source; RDRAM is the only place those later reads look.
+void FrameBuffer_ReadEFBToRDRAM( u32 address, u32 stride, u32 w, u32 h )
+{
+	if (w > 320) w = 320;
+	if (h > 240) h = 240;
+	if (w == 0 || h == 0 || w > stride || address + (stride * (h - 1) + w) * 2 > RDRAMSize) return;
+	const f32 sx = OGL.GXscaleX, sy = OGL.GXscaleY;
+	const BOOL half = (sx == 2.0f && sy == 2.0f) ? TRUE : FALSE;	// 2:1 box filter in the copy
+	u32 dw = half ? ((w + 3) & ~3u) : (((u32)(w * sx + 0.5f) + 3) & ~3u);
+	u32 dh = half ? ((h + 3) & ~3u) : (((u32)(h * sy + 0.5f) + 3) & ~3u);
+	const u32 srcW = half ? dw << 1 : dw, srcH = half ? dh << 1 : dh;
+	FB_LOG("[FF7] BT READEFB %06x stride=%u w=%u h=%u scale=%.2fx%.2f half=%d\n", (unsigned)address, (unsigned)stride, (unsigned)w, (unsigned)h, sx, sy, (int)half);
+	if (srcW > (u32)OGL.GXwidth || srcH > (u32)OGL.GXheight) return;
+	const u32 bytes = dw * dh * 2;
+	u16 *buf = (u16*)__lwp_heap_allocate( GXtexCache, bytes );
+	while (!buf && TextureCache_FreeOneTexture())
+		buf = (u16*)__lwp_heap_allocate( GXtexCache, bytes );
+	if (buf == NULL) return;
+	if (OGL.numTriangles) OGL_DrawTriangles();
+	OGL_ApplyPendingClears();
+	GX_SetTexCopySrc( OGL.GXorigX, OGL.GXorigY, (u16)srcW, (u16)srcH );
+	GX_SetTexCopyDst( (u16)dw, (u16)dh, GX_TF_RGB565, half ? GX_TRUE : GX_FALSE );
+	GX_SetCopyFilter( GX_FALSE, NULL, GX_FALSE, NULL );
+	GX_CopyTex( buf, GX_FALSE );
+	GX_PixModeSync();
+	GX_SetCopyFilter( rmode->aa, rmode->sample_pattern, GX_TRUE, rmode->vfilter );
+	GX_DrawDone();
+	DCInvalidateRange( buf, bytes );
+	const f32 fx = half ? 1.0f : sx, fy = half ? 1.0f : sy;
+	for (u32 y = 0; y < h; y++)
+	{
+		u32 ty = (u32)((y + 0.5f) * fy); if (ty >= dh) ty = dh - 1;
+		u16 *dst = (u16*)&RDRAM[address + y * stride * 2];
+		const u16 *trow = buf + (ty >> 2) * (dw >> 2) * 16 + (ty & 3) * 4;
+		for (u32 x = 0; x < w; x++)
+		{
+			u32 tx = (u32)((x + 0.5f) * fx); if (tx >= dw) tx = dw - 1;
+			const u16 v = trow[(tx >> 2) * 16 + (tx & 3)];
+			dst[x] = (u16)((v & 0xF800) | (v & 0x07C0) | ((v & 0x1F) << 1) | 1);
+		}
+	}
+	__lwp_heap_free( GXtexCache, buf );
+	DCFlushRange( &RDRAM[address], stride * h * 2 );
+	FrameBuffer_RestampMarkers( address, address + (stride * (h - 1) + w) * 2 - 1 );
 }
 
 void FrameBuffer_IncrementVIcount()
