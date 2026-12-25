@@ -67,6 +67,7 @@ void export_SP_memory(void) {}
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #include "ff7_vtx.h"
 #include "ff7_strip.h"
+#include "ff7_disp.h"
 #endif
 
 static struct hle_t *g_h;
@@ -160,6 +161,7 @@ unsigned int cxd4_run(struct hle_t *h)
         ff7_diag_printf("LSOPS %s", b); o = 0;
         for (k = 0; k < 64; k++) if (ff7_rsp_hist[k] > big && o < 190) o += snprintf(b + o, sizeof b - o, "op%02o=%u ", k, ff7_rsp_hist[k]);
         ff7_diag_printf("OPS %s", b);
+        if (cxd4_kicks == 600) { unsigned int w; for (w = 0; w < 0x100; w += 0x20) { char q[200]; int z, y = 0; for (z = 0; z < 8; z++) y += snprintf(q + y, sizeof q - y, "%08x ", *(u32 *)(IMEM + w + 4 * z)); ff7_diag_printf("IMEMDUMP %03x: %s", w, q); } }
         if ((cxd4_kicks % 600) == 0) { unsigned int t2 = 0; for (k = 0; k < 1024; k++) t2 += ff7_rsp_pchist[k];
             o = 0; for (k = 0; k < 1024; k += 8) { unsigned int sm = 0; int q; for (q = 0; q < 8; q++) sm += ff7_rsp_pchist[k + q];
                 if (sm * 100ull > t2 && o < 200) o += snprintf(b + o, sizeof b - o, "%03x:%u%% ", k * 4, (unsigned)(sm * 100ull / t2)); }

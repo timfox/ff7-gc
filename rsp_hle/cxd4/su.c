@@ -1977,6 +1977,7 @@ unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
 extern int ff7_strip_hook(u32 *pc);
+extern int ff7_disp_hook(u32 *pc);
 #endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
@@ -2018,6 +2019,9 @@ NOINLINE void run_task(void)
 #endif
 #if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NOSTRIP)
         if (PC == 0xef8u) { u32 npc; if (ff7_strip_hook(&npc)) { PC = npc; continue; } }
+#endif
+#if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NODISP)
+        if (PC == 0x40u) { u32 npc; if (ff7_disp_hook(&npc)) { PC = npc; continue; } }
 #endif
         if (PC == ff7_stop_pc) goto RSP_halted_CPU_exit_point;
 #ifdef FF7_TRIVERIFY
