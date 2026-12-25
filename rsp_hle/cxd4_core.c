@@ -77,6 +77,9 @@ void export_SP_memory(void) {}
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 #include "ff7_tri.h"
 #endif
+#if !defined(FF7_TRI) && !defined(FF7_TRIVERIFY)
+static int tri_nested; /* FF7_NOTRI builds: the strip/disp/dma/blk hooks still test it */
+#endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #include "ff7_vtx.h"
 #include "ff7_strip.h"
