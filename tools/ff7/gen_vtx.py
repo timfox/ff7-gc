@@ -38,6 +38,7 @@ LAT = {0: 'VMULF', 4: 'VMUDL', 5: 'VMUDM', 6: 'VMUDN', 7: 'VMUDH', 8: 'VMACF', 1
        16: 'VADD', 17: 'VSUB', 20: 'VADDC', 21: 'VSUBC', 32: 'VLT', 35: 'VGE', 36: 'VCL', 37: 'VCH', 39: 'VMRG', 40: 'VAND', 42: 'VOR'}
 MACS = {'VMULF','VMUDL','VMUDM','VMUDN','VMUDH','VMACF','VMADL','VMADM','VMADN','VMADH'}
 stat = dict(alu=0, inl=0, other=0, lanes=0, dead=0, unk=set())
+SPEC = os.environ.get('FF7_VTX_SPEC', '1') == '1'  # call the exact cxd4 LWC2/SWC2 handler with constant args (no table dispatch/decode)
 OPT = os.environ.get('FF7_VTX_OPT', '1') == '1'
 def sel(e, i):
     if e < 2: return i
@@ -183,6 +184,12 @@ def instr(a, w):
     elif op == 0x10: raise Exception('cop0 at %x' % a)
     elif op == 0x32 or op == 0x3a:
         if inf.get('dead'): stat['dead'] += 1; return
+        if SPEC:
+            ld = ('LBV','LSV','LLV','LDV','LQV','LRV','LPV','LUV','LHV','LFV',None,'LTV'); st = ('SBV','SSV','SLV','SDV','SQV','SRV','SPV','SUV','SHV','SFV','SWV','STV')
+            nm = (ld if op == 0x32 else st)[rd] if rd < 12 else None
+            if nm:
+                off = w & 0x7F; off = off - 128 if off & 0x40 else off
+                emit('%s(%d, %d, %d, %d);' % (nm, rt, (w >> 7) & 15, off, rs)); return
         emit(('MWC2_load(0x%08x);' if op == 0x32 else 'MWC2_store(0x%08x);') % w)
     elif op == 0x12:
         c = classify(w)
