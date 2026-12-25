@@ -42,6 +42,7 @@ SPEC = os.environ.get('FF7_VTX_SPEC', '1') == '1'  # call the exact cxd4 LWC2/SW
 OPT = os.environ.get('FF7_VTX_OPT', '1') == '1'
 FLAGLOC = os.environ.get('FF7_VTX_FLAGLOC', '1') == '1'  # VCO/VCC/VCE flags in function-local arrays (stored to the globals at exits and around generic COP2)
 MOVINL = os.environ.get('FF7_VTX_MOVINL', '1') == '1'  # inline MTC2 / CFC2(VCC)
+VCHF = os.environ.get('FF7_VTX_VCHF', '1') == '1'  # sign-split VCH lane macro (LF_VCH, differentially tested by tools/ff7/test_vch.c)
 DIVINL = os.environ.get('FF7_VTX_DIVINL', '1') == '1'  # inline the divide-group COP2 ops
 def sel(e, i):
     if e < 2: return i
@@ -204,7 +205,7 @@ def instr(a, w):
             e, vt, vs, vd = c['e'], c['vt'], c['vs'], c['vd']
             tls = sorted({sel(e, i) for i in lanes})
             emit('{ i16 ' + ', '.join('t%d = VR[%d][%d]' % (x, vt, x) for x in tls) + ';')
-            for i in sorted(lanes): emit('  %s_%s(%d, %d, %d, %d, t%d);' % ('LV' if c['name'] in MACS else 'LN', c['name'], inf['mask'][i], vd, vs, i, sel(e, i)))
+            for i in sorted(lanes): emit('  %s_%s(%d, %d, %d, %d, t%d);' % ('LV' if c['name'] in MACS else ('LF' if VCHF and c['name'] == 'VCH' else 'LN'), c['name'], inf['mask'][i], vd, vs, i, sel(e, i)))
             emit('}')
         elif c['cls'] == 'move' and inf.get('dead'): stat['dead'] += 1
         elif c['cls'] == 'div' and DIVINL and fn in (48, 49, 50, 51, 52, 53, 54):
@@ -261,7 +262,7 @@ def flush_run():
         for i in LANES:
             for c, inf in g:
                 if i not in inf['lanes']: continue
-                emit('{ i16 t = VR[%d][%d]; %s_%s(%d, %d, %d, %d, t); }' % (c['vt'], sel(c['e'], i), 'LV' if c['name'] in MACS else 'LN', c['name'], inf['mask'][i], c['vd'], c['vs'], i))
+                emit('{ i16 t = VR[%d][%d]; %s_%s(%d, %d, %d, %d, t); }' % (c['vt'], sel(c['e'], i), 'LV' if c['name'] in MACS else ('LF' if VCHF and c['name'] == 'VCH' else 'LN'), c['name'], inf['mask'][i], c['vd'], c['vs'], i))
     RUN = []
 def cond(w):
     op, rs, rt, rd, sa, fn = f(w)

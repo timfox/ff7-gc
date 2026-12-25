@@ -68,6 +68,14 @@
     ALW_(M, i, r); LD_(M, D, i, r); \
     VCEF_(M, i, vce); if ((M) & 128) cf_clip[i] = ge; if ((M) & 64) cf_comp[i] = le; if ((M) & 32) cf_ne[i] = eq ^ 1; if ((M) & 16) cf_co[i] = sn; } while (0)
 
+/* Branch-simplified VCH (case split on sign(s^t)); same outputs as LN_VCH, differentially tested in tools/ff7/test_vch.c */
+#define LF_VCH(M, D, S, i, t) do { i16 t_ = (i16)(t), s_ = VR[S][i]; i16 r, ge, le, eq, vce, sn; \
+    if ((i16)(s_ ^ t_) < 0) { i16 pre = (t_ == -32768) ? 32767 : (i16)(-t_); sn = 1; vce = (s_ == (i16)~t_); eq = (s_ == pre) | vce; \
+        ge = (t_ < 0); le = (pre >= s_); r = le ? (i16)(-t_) : s_; } \
+    else { sn = 0; vce = 0; eq = (s_ == t_); ge = (s_ >= t_); le = (t_ < 0); r = ge ? t_ : s_; } \
+    ALW_(M, i, r); LD_(M, D, i, r); \
+    VCEF_(M, i, vce); if ((M) & 128) cf_clip[i] = ge; if ((M) & 64) cf_comp[i] = le; if ((M) & 32) cf_ne[i] = eq ^ 1; if ((M) & 16) cf_co[i] = sn; } while (0)
+
 /* ---- accumulator-in-locals flavour used by gen_vtx.py (ACCLOC_L: u32 unnormalised low sum, true L = ACCLOC_L & 0xFFFF,
  * ACCLOC_MM: u32 H:M; the true H:M is ACCLOC_MM + (ACCLOC_L >> 16)). MAC ops only add into the two words; carry is folded in
  * (LV_NORM_) only when a destination or an exit needs the value. MUD ops reset both words. */
