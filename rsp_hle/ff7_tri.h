@@ -45,7 +45,7 @@ static void tri_chk_at(unsigned addr, int n)
 }
 #endif
 
-unsigned int ff7_tri_stat[8]; /* 0 calls 1 native 2 fallback-sig 3 fallback-clip 4 fallback-buf 5 verified 6 mismatches */
+unsigned int ff7_tri_stat[10]; /* 0 calls 1 native 2 fallback-sig 3 fallback-clip 4 fallback-buf 5 verified 6 mismatches */
 static unsigned int tri_sig_gen = 0xFFFFFFFFu; static int tri_sig_ok;
 static int tri_nested;
 
@@ -117,6 +117,23 @@ static void fast_set_end(u32 v)
     GET_RCP_REG(DPC_END_REG) = v & 0x00FFFFF8ul;
     GBI_phase();
 }
+#if !defined(FF7_NOFASTSWAP)
+/* The RDP buffer is full: do exactly what the microcode does at LABEL_RDPQ_Triangle_Send_Async_0009
+ * (0x16a8): new buffer = [0x1cc], old = [0x1c8]; swap them and run the real RSPQCmd_RdpSetBuffer (0x170)
+ * in the interpreter to flush the old buffer and make the new one current. Returns 0 (nothing touched)
+ * if the new buffer is not a plain in-RDRAM buffer. */
+static int ff7_tri_swap(void)
+{
+    u32 nb = *(u32 *)(DMEM + 0x1cc), ob = *(u32 *)(DMEM + 0x1c8), sa4 = SR[4], sa5 = SR[5], sa6 = SR[6], ra = SR[31];
+    if ((nb & 0x00FFFFFFu) + 0x10000u > 0x00800000u) return 0;
+    *(u32 *)(DMEM + 0x1c8) = nb; *(u32 *)(DMEM + 0x1cc) = ob;
+    SR[4] = nb; SR[5] = nb; SR[6] = nb + 0x10000u; SR[31] = 0xFF0;
+    tri_nested = 1; ff7_stop_pc = 0xFF0; *RSP_INFO_NAME.SP_PC_REG = 0x04001170; run_task(); tri_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
+    SR[4] = sa4; SR[5] = sa5; SR[6] = sa6; SR[31] = ra;
+    ff7_tri_stat[8]++;
+    return 1;
+}
+#endif
 static void ff7_tri_fast(void)
 {
     u32 a[3]; i16 x[3], y[3]; u32 clip = 0, k, cur, ps, h, bo, off, *c;
@@ -137,7 +154,12 @@ static void ff7_tri_fast(void)
     ff7_fast_stat[0]++;
     h = (*(u32 *)(DMEM + 0x410) & 0xFFFF) | ((u32)(nz ^ 1) << 7) | (clip >> 13) | 0x40;
     ps = 32 + ((h & 0x100) ? 16 : 0) + ((h & 0x200) ? 64 : 0) + ((h & 0x400) ? 64 : 0);
-    cur = *(u32 *)(DMEM + 0x1d0); off = cur & 0x00FFFFF8ul;
+    cur = *(u32 *)(DMEM + 0x1d0);
+#if !defined(FF7_NOFASTSWAP)
+    if (cur + ps > *(u32 *)(DMEM + 0x1d4)) { if (!ff7_tri_swap()) return; cur = *(u32 *)(DMEM + 0x1d0); }
+    if ((cur & 0x00FFFFF8ul) + 176u > 0x00800000ul) return;
+#endif
+    off = cur & 0x00FFFFF8ul;
     if (*(u8 *)(DMEM + 0x1e1) == 0) fast_set_end(cur);
     c = (u32 *)(DRAM + off);
     c[0] = h << 16;
@@ -243,12 +265,17 @@ int ff7_tri_hook(u32 *pc)
     unsigned int clip;
     if (tri_nested) return 0;
     ff7_tri_stat[0]++;
+#ifdef FF7_DIAG
+    if ((ff7_tri_stat[0] % 100000u) == 0) FF7_DIAG_CALL(ff7_diag_printf("TRISTAT calls=%u fast=%u sig=%u clip=%u buf=%u ptr=%u swaps=%u", ff7_tri_stat[0], ff7_tri_stat[1], ff7_tri_stat[2], ff7_tri_stat[3], ff7_tri_stat[4], ff7_tri_stat[7], ff7_tri_stat[8]));
+#endif
     if (!tri_check_sig()) { ff7_tri_stat[2]++; return 0; }
     if ((a0 | a1 | a2) & 3u) { ff7_tri_stat[7]++; return 0; } /* odd/out-of-range vertex pointer: cxd4 loads then silently no-op (stale lanes) */
     clip = (*(u16 *)(DMEM + ((a0 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a1 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a2 + 6) & 0xFFF)));
     if (clip & 0x1F00) { ff7_tri_stat[3]++; return 0; }
     cur = *(u32 *)(DMEM + 0x1d0); sent = *(u32 *)(DMEM + 0x1d4);
+#if defined(FF7_NOFASTSWAP) || defined(FF7_TRIVERIFY) || defined(FF7_FASTVERIFY) || defined(FF7_NOFASTTRI)
     if (cur + 176u < cur || cur + 176u > sent) { ff7_tri_stat[4]++; return 0; }
+#endif
 #ifdef FF7_TRIVERIFY
     {
         unsigned nI, vI, nN, vN; int r;
@@ -294,6 +321,7 @@ int ff7_tri_hook(u32 *pc)
         return 1;
     }
 #endif
+    if (cur + 176u < cur || cur + 176u > sent) { ff7_tri_stat[4]++; return 0; }
 #ifdef FF7_DIAG
     { static unsigned long long acc; static unsigned int n; unsigned int t0 = ff7_tb(), rc;
       rc = ff7_tri_native(); acc += (unsigned int)(ff7_tb() - t0);
