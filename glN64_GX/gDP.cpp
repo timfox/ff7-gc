@@ -27,8 +27,10 @@ extern "C" {
 #include "gDP.h"
 extern unsigned int RDP_lleCmds;
 extern unsigned int RDP_lleFrames;
-#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+#ifdef FF7_DIAG
 extern "C" void ff7_diag_printf(const char* fmt, ...);
+#endif
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 extern unsigned int ff7_rdpdump_on;
 #endif
 #include "Config.h"
@@ -51,6 +53,8 @@ extern unsigned int ff7_rdpdump_on;
 #include <stdlib.h>
 #endif
 
+extern char glN64_useFrameBufferTextures;
+char glN64_lleSwRaster = 0;
 gDPInfo gDP;
 char enablegDPUpdateColorImage = 0;
 
@@ -1134,8 +1138,108 @@ static void _gDPFillRDRAM( s32 ulx, s32 uly, s32 lrx, s32 lry )
 	FrameBuffer_RestampMarkers( start, start + (u32)(lry - uly - 1) * stride + rowBytes - 1 );
 }
 
+
+// ---- LLE/rdpq software rasteriser for NON-VI 16-bit colour images (fill + copy-mode texrects) ----------------
+// pepa's FF7 demo composes its field background into off-screen RGBA16 images with a fill rect and many COPY-mode
+// texrects, then the CPU/RSP and later LoadTile read them from RDRAM. The EFB path never put those pixels in RDRAM
+// (and 512x512 does not fit the EFB), so they are rasterised straight into RDRAM here.
+static BOOL _gDPSwTarget()
+{
+	return glN64_lleSwRaster && gDP.colorImage.size == G_IM_SIZ_16b && gDP.colorImage.format == G_IM_FMT_RGBA &&
+	       gDP.colorImage.width != VI.width && gDP.colorImage.width != 0 &&
+	       gDP.colorImage.address != gDP.depthImageAddress && gDP.colorImage.address < RDRAMSize;
+}
+
+static inline BOOL _gDPSwTexel( const gDPTile *tl, s32 c, s32 r, u16 *out )
+{
+	const u32 i = (u32)(r & 1) << 1;
+	const u64 *row = &TMEM[(tl->tmem + tl->line * (u32)r) & 0x1FF];
+	if (tl->format == G_IM_FMT_RGBA && tl->size == G_IM_SIZ_16b)
+		*out = ((const u16*)row)[(u32)c ^ i];
+	else if (tl->format == G_IM_FMT_CI && tl->size == G_IM_SIZ_8b)
+		*out = *(const u16*)(const void*)&TMEM[256 + ((const u8*)row)[(u32)c ^ (i << 1)]];
+	else if (tl->format == G_IM_FMT_CI && tl->size == G_IM_SIZ_4b)
+	{
+		const u8 b = ((const u8*)row)[((u32)c >> 1) ^ (i << 1)];
+		*out = *(const u16*)(const void*)&TMEM[256 + (tl->palette << 4) + ((c & 1) ? (b & 0x0F) : (b >> 4))];
+	}
+	else
+		return FALSE;
+	return TRUE;
+}
+
+static BOOL _gDPSwTexRect( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f32 t, f32 dsdx, f32 dtdy )
+{
+	const gDPTile *tl = &gDP.tiles[tile];
+	u16 probe;
+	if (!_gDPSwTexel( tl, 0, 0, &probe ))
+		return FALSE;
+
+	s32 x0 = (s32)ulx, y0 = (s32)uly, x1 = (s32)lrx, y1 = (s32)lry;
+	const s32 width = (s32)gDP.colorImage.width;
+	if (x0 < (s32)gDP.scissor.ulx) x0 = (s32)gDP.scissor.ulx;
+	if (y0 < (s32)gDP.scissor.uly) y0 = (s32)gDP.scissor.uly;
+	if (x1 > (s32)gDP.scissor.lrx) x1 = (s32)gDP.scissor.lrx;
+	if (y1 > (s32)gDP.scissor.lry) y1 = (s32)gDP.scissor.lry;
+	if (x0 < 0) x0 = 0;
+	if (y0 < 0) y0 = 0;
+	if (x1 > width) x1 = width;
+	const u32 stride = (u32)width << 1;
+	if ((u32)y1 > (RDRAMSize - gDP.colorImage.address) / stride) y1 = (s32)((RDRAMSize - gDP.colorImage.address) / stride);
+	if (x1 <= x0 || y1 <= y0)
+		return TRUE;
+
+	const u32 mS = tl->masks ? (1u << tl->masks) - 1 : 0xFFFFFFFFu, mT = tl->maskt ? (1u << tl->maskt) - 1 : 0xFFFFFFFFu;
+	const BOOL ac = gDP.otherMode.alphaCompare != 0;
+	for (s32 y = y0; y < y1; y++)
+	{
+		s32 r = (s32)floorf( t + ((f32)y - uly) * dtdy ) - (s32)tl->ult;
+		if (r < 0) r = 0;
+		r = (s32)((u32)r & mT);
+		u16 *dst = (u16*)&RDRAM[gDP.colorImage.address + (u32)y * stride];
+		for (s32 x = x0; x < x1; x++)
+		{
+			s32 c = (s32)floorf( s + ((f32)x - ulx) * dsdx ) - (s32)tl->uls;
+			if (c < 0) c = 0;
+			c = (s32)((u32)c & mS);
+			u16 v;
+			_gDPSwTexel( tl, c, r, &v );
+			if (ac && !(v & 1))
+				continue;
+			dst[x] = v;
+		}
+	}
+	const u32 start = gDP.colorImage.address + (u32)y0 * stride;
+	FrameBuffer_RestampMarkers( start, gDP.colorImage.address + (u32)y1 * stride - 1 );
+#if defined(FF7_DIAG)
+	{	// self-check against an independent byte-level reference for the rect's first pixel
+		static unsigned int nchk, nbad;
+		if (nchk < 400)
+		{
+			nchk++;
+			s32 c = (s32)floorf( s + ((f32)x0 - ulx) * dsdx ) - (s32)tl->uls; if (c < 0) c = 0; c = (s32)((u32)c & mS);
+			s32 r = (s32)floorf( t + ((f32)y0 - uly) * dtdy ) - (s32)tl->ult; if (r < 0) r = 0; r = (s32)((u32)r & mT);
+			const u8 *tm = (const u8*)TMEM; u32 rb = ((tl->tmem + tl->line * (u32)r) & 0x1FF) * 8; u16 ref = 0; BOOL ok = TRUE;
+			if (tl->format == G_IM_FMT_RGBA)      { u32 o = rb + (((u32)c ^ ((u32)(r & 1) << 1)) << 1); ref = (u16)((tm[o] << 8) | tm[o + 1]); }
+			else if (tl->size == G_IM_SIZ_8b)     { u32 idx = tm[rb + ((u32)c ^ ((u32)(r & 1) << 2))]; u32 o = (256 + idx) * 8; ref = (u16)((tm[o] << 8) | tm[o + 1]); }
+			else                                  { u32 b = tm[rb + (((u32)c >> 1) ^ ((u32)(r & 1) << 2))]; u32 idx = (c & 1) ? (b & 15) : (b >> 4); u32 o = (256 + (tl->palette << 4) + idx) * 8; ref = (u16)((tm[o] << 8) | tm[o + 1]); }
+			const u16 got = *(const u16*)&RDRAM[gDP.colorImage.address + (u32)y0 * stride + ((u32)x0 << 1)];
+			if (!(ac && !(ref & 1)) && got != ref) { ok = FALSE; nbad++; }
+			if (nchk == 400 || !ok) ff7_diag_printf("SWRECT selfcheck n=%u bad=%u %s", nchk, nbad, ok ? "ok" : "MISMATCH");
+		}
+	}
+#endif
+	return TRUE;
+}
+
 void gDPFillRectangle( s32 ulx, s32 uly, s32 lrx, s32 lry )
 {
+	if (_gDPSwTarget() && gDP.otherMode.cycleType == G_CYC_FILL)
+	{
+		_gDPFillRDRAM( ulx, uly, lrx, lry );
+		return;
+	}
+
 	DepthBuffer *buffer = DepthBuffer_FindBuffer( gDP.colorImage.address );
 
 	if (buffer)
@@ -1507,6 +1611,9 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 	{
 		lry = ceilf( lry );
 	}
+
+	if (gDP.otherMode.cycleType == G_CYC_COPY && _gDPSwTarget() && _gDPSwTexRect( ulx, uly, lrx, lry, tile, s, t, dsdx, dtdy ))
+		return;
 
 	// Save and restore the pointers rather than recomputing them: gSPUpdateTextureTiles()
 	// can shift the base tile (G_TL_LOD + G_TD_DETAIL), and a texrect must not be the

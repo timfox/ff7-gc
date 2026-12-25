@@ -142,6 +142,13 @@ void ff7_diag_pi_dma(unsigned long cart, unsigned long dram, unsigned long len, 
 			done != len ? " [CLAMPED]" : "");
 }
 
+void ff7_diag_pi_bg(unsigned long cart, unsigned long dram, unsigned long len)
+{
+	static unsigned int n;
+	if (dram + len > 0x55d000 && dram < 0x5a0000 && n++ < 200)
+		ff7_diag_printf("BGDMA PI rom+0x%lx -> rdram=%06lx len=0x%lx", (cart - 0x10000000) & 0x3FFFFFE, dram, len);
+}
+
 /* FNV-1a of the bytes a cart DMA left in RDRAM: compare against the same slice of the ROM file on the host. */
 void ff7_diag_pi_crc(unsigned long cart, const unsigned char* data, unsigned long len)
 {

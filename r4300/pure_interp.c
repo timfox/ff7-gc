@@ -2978,10 +2978,28 @@ static void LWU()
    irt = word;
 }
 
+#ifdef FF7_DIAG
+static void ff7_bgstore(unsigned long a, unsigned long long v, int sz)
+{
+	static unsigned int n; static unsigned long pcs[64]; static unsigned int cnt[64];
+	unsigned long pa = a & 0x1FFFFFFF;
+	if (pa < 0x55d000 || pa >= 0x5a0000) return;
+	n++;
+	{ int i; for (i = 0; i < 64; i++) { if (pcs[i] == r4300.pc || pcs[i] == 0) { pcs[i] = r4300.pc; cnt[i]++; break; } } }
+	if (n <= 40 || (n & 0x1FFFF) == 0) {
+		int i; ff7_diag_printf("BGST #%u pc=%08lx addr=%08lx sz=%d val=%llx", n, (unsigned long)r4300.pc, a, sz, v);
+		if ((n & 0x1FFFF) == 0) for (i = 0; i < 64 && pcs[i]; i++) ff7_diag_printf("BGST pc=%08lx x%u", pcs[i], cnt[i]);
+	}
+}
+#define FF7_BGST(a,v,sz) ff7_bgstore((unsigned long)(a),(unsigned long long)(v),(sz))
+#else
+#define FF7_BGST(a,v,sz) ((void)0)
+#endif
 static void SB()
 {
    r4300.pc+=4;
    address = ea64(*PC.f.i.rs, iimmediate);
+   FF7_BGST(ea64(*PC.f.i.rs, iimmediate),irt,1);
    byte = (unsigned char)(irt & 0xFF);
    write_byte_in_memory();
    check_memory();
@@ -2991,6 +3009,7 @@ static void SH()
 {
    r4300.pc+=4;
    address = ea64(*PC.f.i.rs, iimmediate);
+   FF7_BGST(ea64(*PC.f.i.rs, iimmediate),irt,2);
    hword = (unsigned short)(irt & 0xFFFF);
    write_hword_in_memory();
    check_memory();
@@ -3034,6 +3053,7 @@ static void SW()
 {
    r4300.pc+=4;
    address = ea64(*PC.f.i.rs, iimmediate);
+   FF7_BGST(ea64(*PC.f.i.rs, iimmediate),irt,4);
    word = (unsigned long)(irt & 0xFFFFFFFF);
    write_word_in_memory();
    check_memory();
@@ -3288,6 +3308,7 @@ static void SD()
 {
    r4300.pc+=4;
    address = ea64(*PC.f.i.rs, iimmediate);
+   FF7_BGST(ea64(*PC.f.i.rs, iimmediate),irt,8);
    dword = irt;
    write_dword_in_memory();
    check_memory();

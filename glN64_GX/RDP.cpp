@@ -1,3 +1,5 @@
+#include <string.h>
+#include <stdio.h>
 #include <math.h>
 #include "../main/ff7_diag.h"
 #include <ogc/system.h>
@@ -409,7 +411,7 @@ static void RDP_LLEInit()
 	// LLE (rdpq/libdragon) games render into off-screen RGBA16 color images and read them back as textures
 	// (pepa's FF7 demo composes its field background in 512x64 chunks this way). Those images only exist in
 	// the EFB/glN64 FrameBuffer list, never in RDRAM, so textures must be resolved from them.
-	glN64_useFrameBufferTextures = 1;
+	extern char glN64_lleSwRaster; glN64_lleSwRaster = 1;
 	for (int i = 0; i < 64; i++)
 		RDP_lle[i] = RDP_Unknown;
 	// real RDP opcode = bits 29..24 (bits 31..30 are ignored by the hardware)
@@ -709,6 +711,18 @@ BOOL RDP_ProcessList()
 			ff7_diag_printf("TGT%d op=%02x cyc=%d mux=%08x%08x timg=%06x f%u s%u tlut=%d scis=%.0f,%.0f-%.0f,%.0f w0=%08x w1=%08x", ti, op, (int)gDP.otherMode.cycleType,
 				(unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.textureImage.address, (unsigned)gDP.textureImage.format, (unsigned)gDP.textureImage.size,
 				(int)gDP.otherMode.textureLUT, gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, w0, w1); }
+#endif
+#ifdef FF7_DIAG
+		if (op == 0x29) { static unsigned int hf; if ((hf++ & 31) == 0 && hf < 3000) { unsigned int h0 = 2166136261u, h1 = 2166136261u, h2 = 2166136261u, z = 0; u32 k;
+			for (k = 0; k < 0x10000; k++) { u8 b = RDRAM[0x55d020 + k]; h0 = (h0 ^ b) * 16777619u; z |= b; }
+			for (k = 0; k < 0x10000; k++) { h1 = (h1 ^ RDRAM[0x56d030 + k]) * 16777619u; }
+			for (k = 0; k < 0x10000; k++) { h2 = (h2 ^ RDRAM[0x498f80 + k]) * 16777619u; }
+			if (RDP_lleFrames >= 1000 && RDP_lleFrames < 1032) { static int done; if (!done) { done = 1;
+				int eq0 = !memcmp(&RDRAM[0x55d020], &RDRAM[0x498f80], 0x10000), eq1 = !memcmp(&RDRAM[0x56d030], &RDRAM[0x498f80 + 0x10000], 0x10000);
+				ff7_diag_printf("CHUNKCMP chunk0==target rows0-63: %d chunk1==target rows64-127: %d", eq0, eq1);
+				for (int ty = 0; ty < 512; ty += 8) { char hb[170]; int q = 0; for (int tx = 0; tx < 512; tx += 16) q += snprintf(hb + q, sizeof hb - q, "%04x", *(const u16*)&RDRAM[0x498f80 + ty * 1024 + tx * 2]); ff7_diag_printf("TH %03d %s", ty, hb); }
+				for (int ty = 0; ty < 64; ty += 8) { char hb[170]; int q = 0; for (int tx = 0; tx < 512; tx += 16) q += snprintf(hb + q, sizeof hb - q, "%04x", *(const u16*)&RDRAM[0x55d020 + ty * 1024 + tx * 2]); ff7_diag_printf("CH0 %03d %s", ty, hb); } } }
+			ff7_diag_printf("CHUNKHASH f=%u c0=%08x(nz=%d) c1=%08x t498f80=%08x", RDP_lleFrames, h0, z != 0, h1, h2); } }
 #endif
 		if (op == 0x29)
 		{
