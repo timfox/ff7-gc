@@ -457,7 +457,7 @@ void gDPSetColorImage( u32 format, u32 size, u32 width, u32 address )
 	{
 		static unsigned int ncimg; static u32 last;
 		u32 pa = RSP_SegmentToPhysical( address );
-		if (pa != last && width != 320 && pa != 0 && ncimg < 400) { ncimg++; last = pa;
+		if (pa != last && pa >= 0x55d000 && pa < 0x5a0000 && ncimg < 60) { ncimg++; last = pa;
 			ff7_diag_printf("SETCIMG #%u frame=%u fmt=%u siz=%u w=%u addr=%06x", ncimg, RDP_lleFrames, format, size, width, pa); }
 	}
 #endif
@@ -739,6 +739,11 @@ static BOOL _gDPCheckForFrameBufferTexture( u32 address, u32 width, u32 bytes, u
 		return FALSE;
 
 	FrameBuffer *buffer = FrameBuffer_FindBuffer( address );
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+	{ static unsigned int nfb; if (address >= 0x55d000 && address < 0x5a0000 && nfb++ < 40)
+		ff7_diag_printf("FBTEX addr=%06x w=%u bytes=%u type=%u buf=%p start=%06x end=%06x bw=%u bsz=%u bh=%u valid=%d", address, width, bytes, loadType, (void*)buffer,
+			buffer ? buffer->startAddress : 0, buffer ? buffer->endAddress : 0, buffer ? buffer->width : 0, buffer ? buffer->size : 0, buffer ? buffer->height : 0, buffer ? (int)FrameBuffer_IsValid(buffer) : -1); }
+#endif
 	if (buffer == NULL)
 	{
 		return FALSE;
