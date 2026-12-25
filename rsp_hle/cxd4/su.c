@@ -2026,7 +2026,7 @@ NOINLINE void run_task(void)
         if (PC == 0x208u) { u32 npc; if (ff7_dma_hook(&npc)) { PC = npc; continue; } }
 #endif
 #if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NOBLK)
-        if (PC == 0x730u || PC == 0x750u) { u32 npc = PC; if (ff7_blk_hook(&npc)) { PC = npc; continue; } }
+        if (PC == 0x730u || PC == 0x750u || PC == 0xbb4u || PC == 0x6f0u || PC == 0x70cu) { u32 npc = PC; if (ff7_blk_hook(&npc)) { PC = npc; continue; } }
 #endif
 #if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NODISP)
         if (PC == 0x40u) { u32 npc; if (ff7_disp_hook(&npc)) { PC = npc; continue; } }
