@@ -703,6 +703,13 @@ BOOL RDP_ProcessList()
 			else ff7_diag_printf("RDPD %02x %08x %08x", op, w0, w1); }
 		  if (op == 0x29) dframe++; }
 #endif
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+		{ static unsigned int ndraw[2]; int ti = gDP.colorImage.address == 0x498f80 ? 0 : gDP.colorImage.address == 0x518fc0 ? 1 : -1;
+		  if (ti >= 0 && (op == 0x24 || op == 0x25 || op == 0x36 || (op >= 0x08 && op <= 0x0F)) && ndraw[ti]++ < 70)
+			ff7_diag_printf("TGT%d op=%02x cyc=%d mux=%08x%08x timg=%06x f%u s%u tlut=%d scis=%.0f,%.0f-%.0f,%.0f w0=%08x w1=%08x", ti, op, (int)gDP.otherMode.cycleType,
+				(unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.textureImage.address, (unsigned)gDP.textureImage.format, (unsigned)gDP.textureImage.size,
+				(int)gDP.otherMode.textureLUT, gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, w0, w1); }
+#endif
 		if (op == 0x29)
 		{
 			RDP_LLEBeginFrame();
