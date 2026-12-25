@@ -11,6 +11,7 @@
 
 #ifdef __GX__
 #include <gccore.h>
+#include "../main/ff7_diag.h"
 #include <ogc/lwp_heap.h>
 #include <ogc/machine/processor.h>
 #include <stdio.h>
@@ -47,6 +48,9 @@
 #include "convert.h"
 #include "2xSAI.h"
 #include "FrameBuffer.h"
+#ifdef FF7_DIAG
+#define GX_DrawDone ff7_drawdone
+#endif
 
 TextureCache	cache;
 #ifdef __GX__
@@ -2263,7 +2267,13 @@ static u32 _TextureCache_HashMipTiles( u32 crc, u32 base, u32 levels, u32 width,
 	return crc;
 }
 
+#ifdef FF7_DIAG
+static void _TextureCache_Update_impl( u32 t );
+void TextureCache_Update( u32 t ) { FF7_PROF_BEGIN(pw, FF7P_TEXUPD); _TextureCache_Update_impl( t ); FF7_PROF_END(FF7P_TEXUPD, pw); }
+static void _TextureCache_Update_impl( u32 t )
+#else
 void TextureCache_Update( u32 t )
+#endif
 {
 	CachedTexture *current;
 	//s32 i, j, k;

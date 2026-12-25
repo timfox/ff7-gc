@@ -5,6 +5,7 @@
 **/
 
 #include <gccore.h>
+#include "../main/ff7_diag.h"
 #include <string.h>
 #include "DepthCopy.h"
 #include "N64.h"
@@ -17,6 +18,9 @@
 
 #ifdef HW_RVL
 #include "../gc_memory/MEM2.h"
+#ifdef FF7_DIAG
+#define GX_DrawDone ff7_drawdone
+#endif
 
 extern "C" int getVmodeAA();
 extern GXRModeObj *rmode;

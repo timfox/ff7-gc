@@ -129,7 +129,7 @@ EXPORT void CALL AiDacrateChanged(int SystemType)
 
 EXPORT void CALL AiLenChanged(void)
 {
-	FF7_PROF_BEGIN(pai);
+	FF7_PROF_BEGIN(pai, FF7P_AUDIO);
 	if (audioEnabled) {
 #ifdef RVL_LIBWIIDRC
 		while(buffered > (DSP_STREAMBUFFER_SIZE * 24))
@@ -138,6 +138,7 @@ EXPORT void CALL AiLenChanged(void)
 		uint32_t level = IRQ_Disable();
 #ifdef FF7_DIAG
 		{
+			FF7_PROF_BEGIN(pdg, FF7P_SWCHK);
 			static unsigned n, nz_calls; static unsigned long long bytes;
 			const short *p = (const short*)(AudioInfo.RDRAM + (*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF));
 			int len = *AudioInfo.AI_LEN_REG, i, peak = 0, nz = 0, clip = 0; long long dsum = 0, asum = 0;
@@ -154,6 +155,7 @@ EXPORT void CALL AiLenChanged(void)
 			if (n <= 5 || (n % 50) == 0 || peak > 0)
 				ff7_diag_printf("AUDIO #%u a=%06x len=%d dr=%u pads=%u f=%u peak=%d clip=%d mabs=%d mdif=%d nz=%d nzc=%u tot=%llu buf=%d cb=%u fd=%u st=%x drop=%u vis=%d aicb=%u dspt=%u tbms=%u",
 					n, (unsigned)*AudioInfo.AI_DRAM_ADDR_REG & 0xFFFFFF, len, (unsigned)*AudioInfo.AI_DACRATE_REG, ff7_pad_polls, freq, peak, clip, (int)(asum / (len/2 ? len/2 : 1)), (int)(dsum / (len/2 ? len/2 : 1)), nz, nz_calls, bytes, buffered, ff7_cb_calls, ff7_cb_feeds, ff7_cb_states, ff7_dropped, (int)(Timers.vis*10), ff7_ai_cbs, (unsigned)AESND_GetDSPProcessTime(), (unsigned)(ff7_tb() / 40500u));
+			FF7_PROF_END(FF7P_SWCHK, pdg);
 		}
 #endif
 		

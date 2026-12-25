@@ -11,6 +11,7 @@
 
 #ifdef __GX__
 #include <gccore.h>
+#include "../main/ff7_diag.h"
 #include <ogc/lwp_heap.h>
 #include <string.h>
 #endif // __GX__
@@ -472,7 +473,13 @@ void FrameBuffer_Destroy()
 		FrameBuffer_Remove( frameBuffer.bottom );
 }
 
+#ifdef FF7_DIAG
+static void _FrameBuffer_RefreshCurrent_impl( FrameBuffer *buffer );
+void FrameBuffer_RefreshCurrent( FrameBuffer *buffer ) { FF7_PROF_BEGIN(pw, FF7P_EFB); _FrameBuffer_RefreshCurrent_impl( buffer ); FF7_PROF_END(FF7P_EFB, pw); }
+static void _FrameBuffer_RefreshCurrent_impl( FrameBuffer *buffer )
+#else
 void FrameBuffer_RefreshCurrent( FrameBuffer *buffer )
+#endif
 {
 	if (buffer == NULL || buffer->texture == NULL || buffer->texture->GXtexture == NULL)
 		return;
@@ -496,7 +503,13 @@ void FrameBuffer_RefreshCurrent( FrameBuffer *buffer )
 	GX_SetCopyFilter(rmode->aa, rmode->sample_pattern, GX_TRUE, rmode->vfilter);
 }
 
+#ifdef FF7_DIAG
+static void _FrameBuffer_SaveBuffer_impl( u32 address, u16 size, u16 width, u16 height );
+void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height ) { FF7_PROF_BEGIN(pw, FF7P_EFB); _FrameBuffer_SaveBuffer_impl( address, size, width, height ); FF7_PROF_END(FF7P_EFB, pw); }
+static void _FrameBuffer_SaveBuffer_impl( u32 address, u16 size, u16 width, u16 height )
+#else
 void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height )
+#endif
 {
 	// The EFB copy below has to see the game's clear, not what preceded it.
 	OGL_ApplyPendingClears();
@@ -711,7 +724,13 @@ void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height )
 	gSP.changed |= CHANGED_TEXTURE;
 }
 
+#ifdef FF7_DIAG
+static void _FrameBuffer_RenderBuffer_impl( u32 address );
+void FrameBuffer_RenderBuffer( u32 address ) { FF7_PROF_BEGIN(pw, FF7P_EFB); _FrameBuffer_RenderBuffer_impl( address ); FF7_PROF_END(FF7P_EFB, pw); }
+static void _FrameBuffer_RenderBuffer_impl( u32 address )
+#else
 void FrameBuffer_RenderBuffer( u32 address )
+#endif
 {
 	OGL_ApplyPendingClears();
 
@@ -848,7 +867,13 @@ void FrameBuffer_RenderBuffer( u32 address )
 	}
 }
 
+#ifdef FF7_DIAG
+static void _FrameBuffer_RestoreBuffer_impl( u32 address, u16 size, u16 width );
+void FrameBuffer_RestoreBuffer( u32 address, u16 size, u16 width ) { FF7_PROF_BEGIN(pw, FF7P_EFB); _FrameBuffer_RestoreBuffer_impl( address, size, width ); FF7_PROF_END(FF7P_EFB, pw); }
+static void _FrameBuffer_RestoreBuffer_impl( u32 address, u16 size, u16 width )
+#else
 void FrameBuffer_RestoreBuffer( u32 address, u16 size, u16 width )
+#endif
 {
 	OGL_ApplyPendingClears();
 
@@ -1090,7 +1115,13 @@ void FrameBuffer_ActivateBufferTexture( s16 t, FrameBuffer *buffer )
 
 #ifdef __GX__
 
+#ifdef FF7_DIAG
+static void _FrameBuffer_CopyToRDRAM_impl( u32 sourceAddress, u32 address, u32 width, u32 height );
+void FrameBuffer_CopyToRDRAM( u32 sourceAddress, u32 address, u32 width, u32 height ) { FF7_PROF_BEGIN(pw, FF7P_EFB); _FrameBuffer_CopyToRDRAM_impl( sourceAddress, address, width, height ); FF7_PROF_END(FF7P_EFB, pw); }
+static void _FrameBuffer_CopyToRDRAM_impl( u32 sourceAddress, u32 address, u32 width, u32 height )
+#else
 void FrameBuffer_CopyToRDRAM( u32 sourceAddress, u32 address, u32 width, u32 height )
+#endif
 {
 	if (width == 0 || height == 0)
 		return;

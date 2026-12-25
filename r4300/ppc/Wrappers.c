@@ -198,7 +198,7 @@ unsigned int decodeNInterpret(MIPS_instr mips, unsigned int pc,
 #ifdef PROFILE
 	start_section(INTERP_SECTION);
 #endif
-	FF7_PROF_BEGIN(pio);
+	FF7_PROF_BEGIN(pio, FF7P_INTERP);
 	prefetch_opcode(mips);
 	interp_ops[MIPS_GET_OPCODE(mips)]();
 	FF7_PROF_END(FF7P_INTERP, pio);

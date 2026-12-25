@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ogc/system.h>
+#include <ogc/gx.h>
 #include "ff7_diag.h"
 #include "rom.h"
 #include "../r4300/r4300.h"
@@ -27,6 +28,36 @@ void ff7_diag_printf(const char* fmt, ...)
 unsigned long long ff7_prof[FF7P_N];
 unsigned int ff7_prof_cnt[FF7P_N];
 int ff7_in_rsp;
+unsigned long long ff7_ex[FF7P_N];
+unsigned int ff7_ex_cur = FF7P_CPU, ff7_ex_t0;
+unsigned int ff7_presented;   /* frames handed to the XFB by the plugin (VI_GX_showFPS) */
+
+void ff7_drawdone(void)
+{
+	FF7_PROF_BEGIN(pdd, FF7P_DRAWDONE);
+	GX_DrawDone();
+	FF7_PROF_END(FF7P_DRAWDONE, pdd);
+}
+
+/* software-rasteriser redraw statistics: how often does a rect land on the same place and produce the same pixels as last time */
+static struct { unsigned int key, hash; } sw_tab[2][1024];
+static unsigned int sw_calls[2], sw_same[2]; static unsigned long long sw_pix[2], sw_samepix[2];
+void ff7_sw_note(int kind, const unsigned char* base, unsigned int stride, int x0, int y0, int x1, int y1)
+{
+	unsigned int h = 2166136261u, key; int y, x;
+	for (y = y0; y < y1; y++) {
+		const unsigned short* row = (const unsigned short*)(base + (unsigned int)y * stride) + x0;
+		for (x = 0; x < x1 - x0; x++) { h ^= row[x]; h *= 16777619u; }
+	}
+	key = ((unsigned int)(base - (const unsigned char*)0) * 2654435761u) ^ ((unsigned int)x0 << 24) ^ ((unsigned int)y0 << 16) ^ ((unsigned int)x1 << 8) ^ (unsigned int)y1 ^ ((unsigned int)(y1 - y0) << 20);
+	{
+		unsigned int slot = (key ^ (key >> 10)) & 1023;
+		unsigned long long pix = (unsigned long long)(x1 - x0) * (unsigned int)(y1 - y0);
+		sw_calls[kind]++; sw_pix[kind] += pix;
+		if (sw_tab[kind][slot].key == key && sw_tab[kind][slot].hash == h) { sw_same[kind]++; sw_samepix[kind] += pix; }
+		sw_tab[kind][slot].key = key; sw_tab[kind][slot].hash = h;
+	}
+}
 /* interpreted R4300 ops: key = opcode (0..63), 64+funct (SPECIAL), 128+rt (REGIMM), 160+rs (COP0), 192+rs (COP1), 224+funct (SPECIAL2/other) */
 static unsigned int iop_cnt[256]; static unsigned long long iop_tb[256];
 void ff7_iop_note(unsigned int m, unsigned int ticks)
@@ -78,6 +109,27 @@ void ff7_prof_report(void)
 			if (nb) ff7_diag_printf("IOPS top interpreted R4300 ops: %s", out);
 			for (k = 0; k < 256; k++) { lc[k] = iop_cnt[k]; lt[k] = iop_tb[k]; }
 		}
+	}
+	{
+		/* complete, non-overlapping split of emulated GameCube time (exclusive buckets) */
+		int j; static unsigned long long lx[FF7P_N]; static unsigned int lpres, lvi, lsc[2], lss[2]; static unsigned long long lsp[2], lssp[2];
+		static const char* const nm[FF7P_N] = { "rsp_interp","rdp_cmds","tri_setup","tri_gxdraw","frame_u","native_tri","native_vtx","pi_dma","audio","vi_present","r4300_interp_ops","rdpin_u",
+			"sw_fill","sw_texrect","texcache_update","efb_copy","gx_drawdone","DIAG_OVERHEAD","cpu_dynarec_idle_irq" };
+		unsigned long long d[FF7P_N], tot = 0; char out[400]; int o = 0; unsigned int vi = ff7_prof_cnt[FF7P_VIPRES] - lvi, pr = ff7_presented - lpres;
+		double fr = pr ? (double)pr : 1.0;
+		ff7_x_leave(ff7_ex_cur);	/* flush the running bucket */
+		for (j = 0; j < FF7P_N; j++) { d[j] = ff7_ex[j] - lx[j]; lx[j] = ff7_ex[j]; tot += d[j]; }
+		ff7_diag_printf("XPROF #%u window=%.2fs presented=%u (%.1f FPS) vi_updates=%u (%.1f/s) accounted=%.1f%%", n - 1, dt / 40500000.0, pr, pr * 40500000.0 / dt, vi, vi * 40500000.0 / dt, 100.0 * tot / dt);
+		for (j = 0; j < FF7P_N; j++) {
+			if (j == FF7P_FRAME || j == FF7P_RDPIN || !d[j]) continue;
+			o += snprintf(out + o, sizeof out - o, "%s=%.2f ", nm[j], 100.0 * d[j] / dt);
+			if (o > 120) { ff7_diag_printf("XP#%u %s", n - 1, out); o = 0; }
+		}
+		if (o) ff7_diag_printf("XP#%u %s", n - 1, out);
+		ff7_diag_printf("XSW#%u fill: n=%u pix=%llu same=%u (%llu) | tex: n=%u pix=%llu same=%u (%llu)",
+			n - 1, sw_calls[0]-lsc[0], sw_pix[0]-lsp[0], sw_same[0]-lss[0], sw_samepix[0]-lssp[0], sw_calls[1]-lsc[1], sw_pix[1]-lsp[1], sw_same[1]-lss[1], sw_samepix[1]-lssp[1]);
+		for (j = 0; j < 2; j++) { lsc[j] = sw_calls[j]; lss[j] = sw_same[j]; lsp[j] = sw_pix[j]; lssp[j] = sw_samepix[j]; }
+		lpres = ff7_presented; lvi = ff7_prof_cnt[FF7P_VIPRES];
 	}
 	{ extern void ff7_ovt_report(unsigned int dt); ff7_ovt_report(dt); }
 #ifdef FF7_RSPHIST

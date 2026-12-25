@@ -622,7 +622,7 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 		if (gDP.textureMode == TEXTUREMODE_NORMAL) gDP.textureMode = TEXTUREMODE_TEXRECT;
 		gDP.changed |= CHANGED_RENDERMODE;
 		s_triKey = key;
-		FF7_PROF_BEGIN(pb);
+		FF7_PROF_BEGIN(pb, FF7P_TRIDRAW);
 		OGL_RDPTriRunBegin( tx != NULL );
 		FF7_PROF_END(FF7P_TRIDRAW, pb);
 	}
@@ -630,7 +630,7 @@ static void RDP_LLETriangle( u32 op, const u32 *c )
 #ifdef FF7_DIAG
 	{ static unsigned int nt; if (nt++ < 12 || (nt & 4095) == 0) ff7_diag_printf("TRI op=%02x lvl=%u tile=%u (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) (%.1f,%.1f,%.3f) col0=%.2f,%.2f,%.2f,%.2f st0=%.1f,%.1f cyc=%d zmode=%d/%d", op, (unsigned)((c[0] >> 19) & 7), tile, X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2], col[0][0],col[0][1],col[0][2],col[0][3], S[0],T[0], (int)gDP.otherMode.cycleType, (int)gDP.otherMode.depthCompare, (int)gDP.otherMode.depthUpdate); }
 #endif
-	FF7_PROF_BEGIN(pd);
+	FF7_PROF_BEGIN(pd, FF7P_TRIDRAW);
 	OGL_RDPTriEmit( X, Y, Z, col, S, T );
 	FF7_PROF_END(FF7P_TRIDRAW, pd);
 	RDP_lleTris++;
@@ -679,7 +679,7 @@ BOOL RDP_ProcessList()
 	u32 cur = *REG.DPC_CURRENT & mask & ~7u;
 	u32 end = *REG.DPC_END & mask & ~7u;
 	BOOL synced = FALSE;
-	FF7_PROF_BEGIN(plist);
+	FF7_PROF_BEGIN(plist, FF7P_RDPLIST);
 	while (cur < end)
 	{
 		u32 w0 = *(const u32*)&mem[cur];
@@ -761,7 +761,7 @@ BOOL RDP_ProcessList()
 		else if (op >= 0x08 && op <= 0x0F)
 		{
 			RDP_LLEBeginFrame();
-			FF7_PROF_BEGIN(pt);
+			FF7_PROF_BEGIN(pt, FF7P_TRI);
 			RDP_LLETriangle( op, (const u32*)&mem[cur] );
 			FF7_PROF_END(FF7P_TRI, pt);
 		}

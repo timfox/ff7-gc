@@ -2,6 +2,7 @@
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
 #include <ogc/system.h>
+#include "../main/ff7_diag.h"
 #include <malloc.h>
 /**
  * glN64_GX - VI.cpp
@@ -42,6 +43,9 @@ extern "C" void ff7_diag_printf(const char* fmt, ...);
 #include "F3D.h"
 #ifdef __GX__
 #include "Textures.h"
+#ifdef FF7_DIAG
+#define GX_DrawDone ff7_drawdone
+#endif
 #endif // __GX__
 
 VIInfo VI;
@@ -309,6 +313,9 @@ void VI_GX_showFPS(){
 	static float fps = 0.0f;
 	long long now = gettime();
 	presented++;
+#ifdef FF7_DIAG
+	{ extern unsigned int ff7_presented; ff7_presented++; }
+#endif
 	if (!t0) t0 = now;
 	unsigned el = diff_usec(t0, now);
 	if (el >= 500000) { fps = presented * 1000000.0f / el; presented = 0; t0 = now; }

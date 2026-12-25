@@ -365,7 +365,7 @@ void gen_interupt()
 				dpc_register.do_on_unfreeze |= DELAY_UPDATESCREEN;
 			else
 			{
-				FF7_PROF_BEGIN(pvi);
+				FF7_PROF_BEGIN(pvi, FF7P_VIPRES);
 				updateScreen();
 				FF7_PROF_END(FF7P_VIPRES, pvi);
 			}

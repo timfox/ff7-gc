@@ -20,6 +20,9 @@
  * Some of the parallel timing features require perfect timing or configs.
  */
 #include "module.h"
+#ifdef FF7_DIAG
+#include "../../main/ff7_diag.h"
+#endif
 
 /* memcpy() and memset() in SP DMA */
 #include <string.h>
@@ -2025,22 +2028,22 @@ NOINLINE void run_task(void)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == t3d_hook_tri) { u32 npc; int r;
 #ifdef FF7_DIAG
-            unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
+            unsigned int tb0; unsigned int xp; __asm__ volatile("mftb %0" : "=r"(tb0)); xp = ff7_x_enter(5);
 #endif
             r = ff7_tri_hook(&npc);
 #ifdef FF7_DIAG
-            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[5] += tb1 - tb0; ff7_prof_cnt[5]++; } }
+            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[5] += tb1 - tb0; ff7_prof_cnt[5]++; } ff7_x_leave(xp); }
 #endif
             if (r) { PC = npc; continue; } }
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
         if (PC == t3d_hook_vtx) { u32 npc; int r;
 #ifdef FF7_DIAG
-            unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
+            unsigned int tb0; unsigned int xp; __asm__ volatile("mftb %0" : "=r"(tb0)); xp = ff7_x_enter(6);
 #endif
             r = ff7_vtx_hook(&npc);
 #ifdef FF7_DIAG
-            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[6] += tb1 - tb0; ff7_prof_cnt[6]++; } }
+            { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[6] += tb1 - tb0; ff7_prof_cnt[6]++; } ff7_x_leave(xp); }
 #endif
             if (r) { PC = npc; continue; } }
 #endif

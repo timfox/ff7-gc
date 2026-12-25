@@ -12,6 +12,7 @@
 #ifdef __GX__
 
 #include <gccore.h>
+#include "../main/ff7_diag.h"
 #include <string.h>
 #include <stdio.h>
 #include "../gui/DEBUG.h"
@@ -51,6 +52,9 @@ extern unsigned int ff7_rdpdump_on;
 
 #ifdef __LINUX__
 #include <stdlib.h>
+#ifdef FF7_DIAG
+#define GX_DrawDone ff7_drawdone
+#endif
 #endif
 
 extern char glN64_useFrameBufferTextures;
@@ -1150,6 +1154,26 @@ static BOOL _gDPSwTarget()
 	       gDP.colorImage.address != gDP.depthImageAddress && gDP.colorImage.address < RDRAMSize;
 }
 
+#ifdef FF7_DIAG
+// redraw statistics: rect clipped like the rasteriser does, handed to ff7_sw_note (timed as diag overhead)
+static void _gDPSwNote( int kind, s32 x0, s32 y0, s32 x1, s32 y1 )
+{
+	FF7_PROF_BEGIN(pck, FF7P_SWCHK);
+	const s32 width = (s32)gDP.colorImage.width;
+	if (x0 < (s32)gDP.scissor.ulx) x0 = (s32)gDP.scissor.ulx;
+	if (y0 < (s32)gDP.scissor.uly) y0 = (s32)gDP.scissor.uly;
+	if (x1 > (s32)gDP.scissor.lrx) x1 = (s32)gDP.scissor.lrx;
+	if (y1 > (s32)gDP.scissor.lry) y1 = (s32)gDP.scissor.lry;
+	if (x0 < 0) x0 = 0;
+	if (y0 < 0) y0 = 0;
+	if (x1 > width) x1 = width;
+	const u32 stride = (u32)width << 1;
+	if (x1 > x0 && y1 > y0 && (u32)y1 <= (RDRAMSize - gDP.colorImage.address) / stride)
+		ff7_sw_note( kind, &RDRAM[gDP.colorImage.address], stride, x0, y0, x1, y1 );
+	FF7_PROF_END(FF7P_SWCHK, pck);
+}
+#endif
+
 static inline BOOL _gDPSwTexel( const gDPTile *tl, s32 c, s32 r, u16 *out )
 {
 	const u32 i = (u32)(r & 1) << 1;
@@ -1212,6 +1236,7 @@ static BOOL _gDPSwTexRect( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, 
 	const u32 start = gDP.colorImage.address + (u32)y0 * stride;
 	FrameBuffer_RestampMarkers( start, gDP.colorImage.address + (u32)y1 * stride - 1 );
 #if defined(FF7_DIAG)
+	FF7_PROF_BEGIN(pcs, FF7P_SWCHK);
 	{	// self-check against an independent byte-level reference for the rect's first pixel
 		static unsigned int nchk, nbad;
 		if (nchk < 400)
@@ -1228,6 +1253,7 @@ static BOOL _gDPSwTexRect( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, 
 			if (nchk == 400 || !ok) ff7_diag_printf("SWRECT selfcheck n=%u bad=%u %s", nchk, nbad, ok ? "ok" : "MISMATCH");
 		}
 	}
+	FF7_PROF_END(FF7P_SWCHK, pcs);
 #endif
 	return TRUE;
 }
@@ -1236,7 +1262,10 @@ void gDPFillRectangle( s32 ulx, s32 uly, s32 lrx, s32 lry )
 {
 	if (_gDPSwTarget() && gDP.otherMode.cycleType == G_CYC_FILL)
 	{
+		FF7_PROF_BEGIN(psf, FF7P_SWFILL);
 		_gDPFillRDRAM( ulx, uly, lrx, lry );
+		FF7_PROF_END(FF7P_SWFILL, psf);
+		FF7_DIAG_CALL(_gDPSwNote( 0, ulx, uly, lrx, lry ));
 		return;
 	}
 
@@ -1612,8 +1641,17 @@ void gDPTextureRectangle( f32 ulx, f32 uly, f32 lrx, f32 lry, s32 tile, f32 s, f
 		lry = ceilf( lry );
 	}
 
-	if (gDP.otherMode.cycleType == G_CYC_COPY && _gDPSwTarget() && _gDPSwTexRect( ulx, uly, lrx, lry, tile, s, t, dsdx, dtdy ))
-		return;
+	if (gDP.otherMode.cycleType == G_CYC_COPY && _gDPSwTarget())
+	{
+		FF7_PROF_BEGIN(pst, FF7P_SWTEX);
+		const BOOL swDone = _gDPSwTexRect( ulx, uly, lrx, lry, tile, s, t, dsdx, dtdy );
+		FF7_PROF_END(FF7P_SWTEX, pst);
+		if (swDone)
+		{
+			FF7_DIAG_CALL(_gDPSwNote( 1, (s32)ulx, (s32)uly, (s32)lrx, (s32)lry ));
+			return;
+		}
+	}
 
 	// Save and restore the pointers rather than recomputing them: gSPUpdateTextureTiles()
 	// can shift the base tile (G_TL_LOD + G_TD_DETAIL), and a texrect must not be the

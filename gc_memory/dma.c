@@ -467,5 +467,5 @@ void dma_si_read()
 }
 
 /* guest-time accounting of PI DMA (includes ROM-cache streaming): zero cost unless built with FF7_DIAG */
-void dma_pi_read() { FF7_PROF_BEGIN(t); dma_pi_read_impl(); FF7_PROF_END(FF7P_PIDMA, t); }
-void dma_pi_write() { FF7_PROF_BEGIN(t); dma_pi_write_impl(); FF7_PROF_END(FF7P_PIDMA, t); }
+void dma_pi_read() { FF7_PROF_BEGIN(t, FF7P_PIDMA); dma_pi_read_impl(); FF7_PROF_END(FF7P_PIDMA, t); }
+void dma_pi_write() { FF7_PROF_BEGIN(t, FF7P_PIDMA); dma_pi_write_impl(); FF7_PROF_END(FF7P_PIDMA, t); }
