@@ -706,6 +706,15 @@ BOOL RDP_ProcessList()
 		  if (op == 0x29) dframe++; }
 #endif
 #ifdef FF7_DIAG
+		{ static u32 seen[64][4]; static unsigned int ns; if (ns < 64 && RDP_lleFrames > 450 && gDP.colorImage.width == VI.width && (op == 0x24 || op == 0x25 || (op >= 0x08 && op <= 0x0F))) {
+			u32 k0 = gDP.textureImage.address, k1 = gDP.otherMode.l ^ (gDP.otherMode.h << 3), k2 = gDP.combine.muxs0 ^ gDP.combine.muxs1, k3 = (op << 8) | gSP.textureTile[0]->format << 4 | gSP.textureTile[0]->size;
+			bool f = false; for (unsigned q = 0; q < ns; q++) if (seen[q][0] == k0 && seen[q][1] == k1 && seen[q][2] == k2 && seen[q][3] == k3) { f = true; break; }
+			if (!f) { seen[ns][0] = k0; seen[ns][1] = k1; seen[ns][2] = k2; seen[ns][3] = k3; ns++;
+			  const gDPTile *tl = gSP.textureTile[0];
+			  ff7_diag_printf("COMBO f=%u op=%02x cyc=%d ac=%d om=%08x/%08x mux=%08x%08x timg=%06x tile f%u s%u line=%u tlut=%d w0=%08x w1=%08x", RDP_lleFrames, op, (int)gDP.otherMode.cycleType, (int)gDP.otherMode.alphaCompare,
+				(unsigned)gDP.otherMode.h, (unsigned)gDP.otherMode.l, (unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.textureImage.address, (unsigned)tl->format, (unsigned)tl->size, (unsigned)tl->line, (int)gDP.otherMode.textureLUT, w0, w1); } } }
+#endif
+#ifdef FF7_DIAG
 		{ static unsigned int nc; u32 ta = gDP.textureImage.address;
 		  if (op == 0x36 && gDP.colorImage.width != VI.width && gDP.colorImage.width < 300 && gDP.colorImage.address != 0 && nc++ < 20)
 			ff7_diag_printf("FILLX img=%06x w=%u fill=%08x", (unsigned)gDP.colorImage.address, (unsigned)gDP.colorImage.width, (unsigned)gDP.fillColor.color);

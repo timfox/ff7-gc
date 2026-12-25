@@ -324,6 +324,7 @@ void OGL_InitStates()
 #endif
 }
 
+extern char glN64_lleSwRaster;
 void OGL_UpdateScale()
 {
 	OGL.scaleX = OGL.width / (float)VI.width;
@@ -771,6 +772,12 @@ void OGL_UpdateStates()
 //			glEnable( GL_ALPHA_TEST );
 			// Arbitrary number -- gives nice results though
 //			glAlphaFunc( GL_GEQUAL, 0.5f );
+			GXalphaFunc = GX_GEQUAL;
+			GXalphaRef = (u8) 128;
+		}
+		// LLE/rdpq COPY mode (pepa's FF7 sprites: CI8+TLUT texrects, alpha compare off): texels with alpha 0 are transparent
+		else if (glN64_lleSwRaster && gDP.otherMode.cycleType == G_CYC_COPY)
+		{
 			GXalphaFunc = GX_GEQUAL;
 			GXalphaRef = (u8) 128;
 		}
