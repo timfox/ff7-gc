@@ -203,6 +203,27 @@ def instr(a, w):
             if c['cls'] == 'div': emit('ACC_RELOAD_L();')
             elif c['cls'] == 'unk': emit('ACC_RELOAD_ALL();')
     else: raise Exception('unhandled %08x at %x' % (w, a))
+RUN = []
+FUSE = os.environ.get('FF7_VTX_FUSE', '1') == '1'
+def flush_run():
+    """Emit pending vector ALU ops lane-major (lane 0 of every op, then lane 1, ...). Legal when no op reads, across lanes, a register
+    that another op in the group writes (or that it writes itself); such ops start a new group. Accumulators/flags/VR lane i are only
+    touched by lane i, so each lane's accumulator can live in registers. Scalar ops are moved ahead of the group (they commute)."""
+    global RUN
+    groups, cur, W, X = [], [], set(), set()
+    for it in RUN:
+        c, inf = it
+        cross = {c['vt']} if any(sel(c['e'], i) != i for i in inf['lanes']) else set()
+        if cross & (W | {c['vd']}) or c['vd'] in X:
+            groups.append(cur); cur, W, X = [], set(), set()
+        cur.append(it); W.add(c['vd']); X |= cross
+    if cur: groups.append(cur)
+    for g in groups:
+        for i in LANES:
+            for c, inf in g:
+                if i not in inf['lanes']: continue
+                emit('{ i16 t = VR[%d][%d]; %s_%s(%d, %d, %d, %d, t); }' % (c['vt'], sel(c['e'], i), 'LV' if c['name'] in MACS else 'LN', c['name'], inf['mask'][i], c['vd'], c['vs'], i))
+    RUN = []
 def cond(w):
     op, rs, rt, rd, sa, fn = f(w)
     if op == 4: return 'SR[%d] == SR[%d]' % (rs, rt)
@@ -218,10 +239,11 @@ def go(t, pc_at):
 a = BASE
 while a < END:
     w = words[a]
-    if a in labels: L.append('L%x:' % a)
+    if a in labels: flush_run(); L.append('L%x:' % a)
     if a in delay: a += 4; continue      # emitted with its branch (a label here would have been dropped)
     op, rs, rt, rd, sa, fn = f(w)
     if is_br(w):
+        flush_run()
         ds = words.get(a + 4)
         if ds is None: raise Exception('branch at region end %x' % a)
         emit('/* %x */' % a)
@@ -247,7 +269,16 @@ while a < END:
         if op in (2, 3) or (op == 0 and fn == 8):
             pass
         continue
-    instr(a, w); a += 1 * 4
+    cl = classify(w)
+    if FUSE and cl['cls'] == 'alu':
+        inf = INFO.get(a, {})
+        if inf.get('lanes'): stat['alu'] += 1; stat['lanes'] += len(inf['lanes']); RUN.append((cl, inf))
+        else: stat['dead'] += 1
+    elif FUSE and cl['cls'] == 'scalar' and not (op == 0 and fn == 13): instr(a, w)
+    elif FUSE and ((cl['cls'] == 'move' or cl['cls'] == 'load') and INFO.get(a, {}).get('dead')): stat['dead'] += 1
+    else: flush_run(); instr(a, w)
+    a += 4
+flush_run()
 L.append('    ACC_STORE_ALL(); ff7_vtx_exitpc = 0x%x; return;' % (END & 0xFFF))
 body = '\n'.join(L)
 body = body.replace('    /* ', '    /* ')

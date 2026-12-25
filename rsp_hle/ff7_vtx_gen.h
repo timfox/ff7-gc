@@ -24,147 +24,121 @@ L1808:
     MWC2_store(0xeaa31203);
       if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = 0x3c; return; } }
 L1814:
-    { i16 t0 = VR[8][0], t4 = VR[8][4];
-      LV_VMUDN(14, 14, 28, 0, t0);
-      LV_VMUDN(14, 14, 28, 1, t0);
-      LV_VMUDN(14, 14, 28, 2, t0);
-      LV_VMUDN(14, 14, 28, 3, t0);
-      LV_VMUDN(14, 14, 28, 4, t4);
-      LV_VMUDN(14, 14, 28, 5, t4);
-      LV_VMUDN(14, 14, 28, 6, t4);
-      LV_VMUDN(14, 14, 28, 7, t4);
-    }
     LHU(0x941b041c);
-    { i16 t0 = VR[8][0], t4 = VR[8][4];
-      LV_VMADH(14, 13, 27, 0, t0);
-      LV_VMADH(14, 13, 27, 1, t0);
-      LV_VMADH(14, 13, 27, 2, t0);
-      LV_VMADH(14, 13, 27, 3, t0);
-      LV_VMADH(14, 13, 27, 4, t4);
-      LV_VMADH(14, 13, 27, 5, t4);
-      LV_VMADH(14, 13, 27, 6, t4);
-      LV_VMADH(14, 13, 27, 7, t4);
-    }
-    { i16 t1 = VR[8][1], t5 = VR[8][5];
-      LV_VMADN(14, 14, 26, 0, t1);
-      LV_VMADN(14, 14, 26, 1, t1);
-      LV_VMADN(14, 14, 26, 2, t1);
-      LV_VMADN(14, 14, 26, 3, t1);
-      LV_VMADN(14, 14, 26, 4, t5);
-      LV_VMADN(14, 14, 26, 5, t5);
-      LV_VMADN(14, 14, 26, 6, t5);
-      LV_VMADN(14, 14, 26, 7, t5);
-    }
     ORI(0x341303a0);
-    { i16 t1 = VR[8][1], t5 = VR[8][5];
-      LV_VMADH(14, 13, 25, 0, t1);
-      LV_VMADH(14, 13, 25, 1, t1);
-      LV_VMADH(14, 13, 25, 2, t1);
-      LV_VMADH(14, 13, 25, 3, t1);
-      LV_VMADH(14, 13, 25, 4, t5);
-      LV_VMADH(14, 13, 25, 5, t5);
-      LV_VMADH(14, 13, 25, 6, t5);
-      LV_VMADH(14, 13, 25, 7, t5);
-    }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 14, 28, 0, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 13, 27, 0, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 14, 26, 0, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 13, 25, 0, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 14, 28, 1, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 13, 27, 1, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 14, 26, 1, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 13, 25, 1, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 14, 28, 2, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 13, 27, 2, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 14, 26, 2, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 13, 25, 2, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 14, 28, 3, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 13, 27, 3, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 14, 26, 3, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 13, 25, 3, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 14, 28, 4, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 13, 27, 4, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 14, 26, 4, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 13, 25, 4, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 14, 28, 5, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 13, 27, 5, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 14, 26, 5, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 13, 25, 5, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 14, 28, 6, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 13, 27, 6, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 14, 26, 6, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 13, 25, 6, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 14, 28, 7, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 13, 27, 7, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 14, 26, 7, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 13, 25, 7, t); }
     MWC2_load(0xca623001);
-    { i16 t2 = VR[8][2], t6 = VR[8][6];
-      LV_VMADN(14, 14, 24, 0, t2);
-      LV_VMADN(14, 14, 24, 1, t2);
-      LV_VMADN(14, 14, 24, 2, t2);
-      LV_VMADN(14, 14, 24, 3, t2);
-      LV_VMADN(14, 14, 24, 4, t6);
-      LV_VMADN(14, 14, 24, 5, t6);
-      LV_VMADN(14, 14, 24, 6, t6);
-      LV_VMADN(14, 14, 24, 7, t6);
-    }
     LBU(0x92860013);
     ADDIU(0x26b50048);
-    { i16 t2 = VR[8][2], t6 = VR[8][6];
-      LV_VMADH(14, 13, 23, 0, t2);
-      LV_VMADH(14, 13, 23, 1, t2);
-      LV_VMADH(14, 13, 23, 2, t2);
-      LV_VMADH(14, 13, 23, 3, t2);
-      LV_VMADH(14, 13, 23, 4, t6);
-      LV_VMADH(14, 13, 23, 5, t6);
-      LV_VMADH(14, 13, 23, 6, t6);
-      LV_VMADH(14, 13, 23, 7, t6);
-    }
-    { i16 t7 = VR[30][7];
-      LV_VMADN(15, 14, 22, 0, t7);
-      LV_VMADN(15, 14, 22, 1, t7);
-      LV_VMADN(15, 14, 22, 2, t7);
-      LV_VMADN(15, 14, 22, 3, t7);
-      LV_VMADN(15, 14, 22, 4, t7);
-      LV_VMADN(15, 14, 22, 5, t7);
-      LV_VMADN(15, 14, 22, 6, t7);
-      LV_VMADN(15, 14, 22, 7, t7);
-    }
     ADDIU(0x26d60048);
     LBU(0x927a000f);
-    { i16 t7 = VR[30][7];
-      LV_VMADH(1, 13, 21, 0, t7);
-      LV_VMADH(1, 13, 21, 1, t7);
-      LV_VMADH(1, 13, 21, 2, t7);
-      LV_VMADH(1, 13, 21, 3, t7);
-      LV_VMADH(1, 13, 21, 4, t7);
-      LV_VMADH(1, 13, 21, 5, t7);
-      LV_VMADH(1, 13, 21, 6, t7);
-      LV_VMADH(1, 13, 21, 7, t7);
-    }
-    { i16 t0 = VR[7][0], t4 = VR[7][4];
-      LV_VMULF(14, 29, 20, 0, t0);
-      LV_VMULF(14, 29, 20, 1, t0);
-      LV_VMULF(14, 29, 20, 2, t0);
-      LV_VMULF(14, 29, 20, 3, t0);
-      LV_VMULF(14, 29, 20, 4, t4);
-      LV_VMULF(14, 29, 20, 5, t4);
-      LV_VMULF(14, 29, 20, 6, t4);
-      LV_VMULF(14, 29, 20, 7, t4);
-    }
     SPECIAL(0x02d1f021, 0);
+    { i16 t = VR[8][2]; LV_VMADN(14, 14, 24, 0, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 13, 23, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 0, t); }
+    { i16 t = VR[7][0]; LV_VMULF(14, 29, 20, 0, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 14, 24, 1, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 13, 23, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 1, t); }
+    { i16 t = VR[7][0]; LV_VMULF(14, 29, 20, 1, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 14, 24, 2, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 13, 23, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 2, t); }
+    { i16 t = VR[7][0]; LV_VMULF(14, 29, 20, 2, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 14, 24, 3, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 13, 23, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 3, t); }
+    { i16 t = VR[7][0]; LV_VMULF(14, 29, 20, 3, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 14, 24, 4, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 13, 23, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 4, t); }
+    { i16 t = VR[7][4]; LV_VMULF(14, 29, 20, 4, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 14, 24, 5, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 13, 23, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 5, t); }
+    { i16 t = VR[7][4]; LV_VMULF(14, 29, 20, 5, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 14, 24, 6, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 13, 23, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 6, t); }
+    { i16 t = VR[7][4]; LV_VMULF(14, 29, 20, 6, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 14, 24, 7, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 13, 23, 7, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 14, 22, 7, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 13, 21, 7, t); }
+    { i16 t = VR[7][4]; LV_VMULF(14, 29, 20, 7, t); }
     MWC2_load(0xcb0b3800);
-    { i16 t1 = VR[7][1], t5 = VR[7][5];
-      LV_VMACF(15, 29, 19, 0, t1);
-      LV_VMACF(15, 29, 19, 1, t1);
-      LV_VMACF(15, 29, 19, 2, t1);
-      LV_VMACF(15, 29, 19, 3, t1);
-      LV_VMACF(15, 29, 19, 4, t5);
-      LV_VMACF(15, 29, 19, 5, t5);
-      LV_VMACF(15, 29, 19, 6, t5);
-      LV_VMACF(15, 29, 19, 7, t5);
-    }
-    { i16 t2 = VR[7][2], t6 = VR[7][6];
-      LV_VMACF(1, 7, 18, 0, t2);
-      LV_VMACF(1, 7, 18, 1, t2);
-      LV_VMACF(1, 7, 18, 2, t2);
-      LV_VMACF(1, 7, 18, 3, t2);
-      LV_VMACF(1, 7, 18, 4, t6);
-      LV_VMACF(1, 7, 18, 5, t6);
-      LV_VMACF(1, 7, 18, 6, t6);
-      LV_VMACF(1, 7, 18, 7, t6);
-    }
     SPECIAL(0x0000c825, 0);
     SPECIAL(0x00d03024, 0);
-    { i16 t0 = VR[10][0], t1 = VR[10][1], t2 = VR[10][2], t3 = VR[10][3], t4 = VR[10][4], t5 = VR[10][5], t6 = VR[10][6], t7 = VR[10][7];
-      LV_VMUDL(14, 6, 14, 0, t0);
-      LV_VMUDL(14, 6, 14, 1, t1);
-      LV_VMUDL(14, 6, 14, 2, t2);
-      LV_VMUDL(14, 6, 14, 3, t3);
-      LV_VMUDL(14, 6, 14, 4, t4);
-      LV_VMUDL(14, 6, 14, 5, t5);
-      LV_VMUDL(14, 6, 14, 6, t6);
-      LV_VMUDL(14, 6, 14, 7, t7);
-    }
-    { i16 t0 = VR[10][0], t1 = VR[10][1], t2 = VR[10][2], t3 = VR[10][3], t4 = VR[10][4], t5 = VR[10][5], t6 = VR[10][6], t7 = VR[10][7];
-      LV_VMADM(15, 5, 13, 0, t0);
-      LV_VMADM(15, 5, 13, 1, t1);
-      LV_VMADM(15, 5, 13, 2, t2);
-      LV_VMADM(15, 5, 13, 3, t3);
-      LV_VMADM(15, 5, 13, 4, t4);
-      LV_VMADM(15, 5, 13, 5, t5);
-      LV_VMADM(15, 5, 13, 6, t6);
-      LV_VMADM(15, 5, 13, 7, t7);
-    }
+    { i16 t = VR[7][1]; LV_VMACF(15, 29, 19, 0, t); }
+    { i16 t = VR[7][1]; LV_VMACF(15, 29, 19, 1, t); }
+    { i16 t = VR[7][1]; LV_VMACF(15, 29, 19, 2, t); }
+    { i16 t = VR[7][1]; LV_VMACF(15, 29, 19, 3, t); }
+    { i16 t = VR[7][5]; LV_VMACF(15, 29, 19, 4, t); }
+    { i16 t = VR[7][5]; LV_VMACF(15, 29, 19, 5, t); }
+    { i16 t = VR[7][5]; LV_VMACF(15, 29, 19, 6, t); }
+    { i16 t = VR[7][5]; LV_VMACF(15, 29, 19, 7, t); }
+    { i16 t = VR[7][2]; LV_VMACF(1, 7, 18, 0, t); }
+    { i16 t = VR[10][0]; LV_VMUDL(14, 6, 14, 0, t); }
+    { i16 t = VR[10][0]; LV_VMADM(15, 5, 13, 0, t); }
+    { i16 t = VR[7][2]; LV_VMACF(1, 7, 18, 1, t); }
+    { i16 t = VR[10][1]; LV_VMUDL(14, 6, 14, 1, t); }
+    { i16 t = VR[10][1]; LV_VMADM(15, 5, 13, 1, t); }
+    { i16 t = VR[7][2]; LV_VMACF(1, 7, 18, 2, t); }
+    { i16 t = VR[10][2]; LV_VMUDL(14, 6, 14, 2, t); }
+    { i16 t = VR[10][2]; LV_VMADM(15, 5, 13, 2, t); }
+    { i16 t = VR[7][2]; LV_VMACF(1, 7, 18, 3, t); }
+    { i16 t = VR[10][3]; LV_VMUDL(14, 6, 14, 3, t); }
+    { i16 t = VR[10][3]; LV_VMADM(15, 5, 13, 3, t); }
+    { i16 t = VR[7][6]; LV_VMACF(1, 7, 18, 4, t); }
+    { i16 t = VR[10][4]; LV_VMUDL(14, 6, 14, 4, t); }
+    { i16 t = VR[10][4]; LV_VMADM(15, 5, 13, 4, t); }
+    { i16 t = VR[7][6]; LV_VMACF(1, 7, 18, 5, t); }
+    { i16 t = VR[10][5]; LV_VMUDL(14, 6, 14, 5, t); }
+    { i16 t = VR[10][5]; LV_VMADM(15, 5, 13, 5, t); }
+    { i16 t = VR[7][6]; LV_VMACF(1, 7, 18, 6, t); }
+    { i16 t = VR[10][6]; LV_VMUDL(14, 6, 14, 6, t); }
+    { i16 t = VR[10][6]; LV_VMADM(15, 5, 13, 6, t); }
+    { i16 t = VR[7][6]; LV_VMACF(1, 7, 18, 7, t); }
+    { i16 t = VR[10][7]; LV_VMUDL(14, 6, 14, 7, t); }
+    { i16 t = VR[10][7]; LV_VMADM(15, 5, 13, 7, t); }
     /* 1874 */
     { u32 c = (SR[19] == SR[18]);
     { i16 t0 = VR[0][0], t1 = VR[0][1], t2 = VR[0][2], t3 = VR[0][3], t4 = VR[0][4], t5 = VR[0][5], t6 = VR[0][6], t7 = VR[0][7];
@@ -180,64 +154,54 @@ L1814:
       if (c) goto L18b8; }
 L187c:
     MWC2_load(0xca643800);
-    { i16 t0 = VR[2][0], t1 = VR[2][1], t2 = VR[2][2], t3 = VR[2][3], t4 = VR[2][4], t5 = VR[2][5], t6 = VR[2][6], t7 = VR[2][7];
-      LV_VMULF(1, 1, 7, 0, t0);
-      LV_VMULF(1, 1, 7, 1, t1);
-      LV_VMULF(1, 1, 7, 2, t2);
-      LV_VMULF(1, 1, 7, 3, t3);
-      LV_VMULF(1, 1, 7, 4, t4);
-      LV_VMULF(1, 1, 7, 5, t5);
-      LV_VMULF(1, 1, 7, 6, t6);
-      LV_VMULF(1, 1, 7, 7, t7);
-    }
+    { i16 t = VR[2][0]; LV_VMULF(1, 1, 7, 0, t); }
+    { i16 t = VR[2][1]; LV_VMULF(1, 1, 7, 1, t); }
+    { i16 t = VR[2][2]; LV_VMULF(1, 1, 7, 2, t); }
+    { i16 t = VR[2][3]; LV_VMULF(1, 1, 7, 3, t); }
+    { i16 t = VR[2][4]; LV_VMULF(1, 1, 7, 4, t); }
+    { i16 t = VR[2][5]; LV_VMULF(1, 1, 7, 5, t); }
+    { i16 t = VR[2][6]; LV_VMULF(1, 1, 7, 6, t); }
+    { i16 t = VR[2][7]; LV_VMULF(1, 1, 7, 7, t); }
     /* 1884 */
     { u32 c = (SR[26] != SR[0]);
     ORI(0x341f188c);
       if (c) goto L1a7c; }
 L188c:
     ORI(0x341f18b0);
-    { i16 t7 = VR[30][7];
-      LV_VMUDH(14, 29, 11, 0, t7);
-      LV_VMUDH(14, 29, 11, 1, t7);
-      LV_VMUDH(14, 29, 11, 2, t7);
-      LV_VMUDH(14, 29, 11, 3, t7);
-      LV_VMUDH(14, 29, 11, 4, t7);
-      LV_VMUDH(14, 29, 11, 5, t7);
-      LV_VMUDH(14, 29, 11, 6, t7);
-      LV_VMUDH(14, 29, 11, 7, t7);
-    }
-    { i16 t0 = VR[1][0], t4 = VR[1][4];
-      LV_VMACF(14, 29, 4, 0, t0);
-      LV_VMACF(14, 29, 4, 1, t0);
-      LV_VMACF(14, 29, 4, 2, t0);
-      LV_VMACF(14, 29, 4, 3, t0);
-      LV_VMACF(14, 29, 4, 4, t4);
-      LV_VMACF(14, 29, 4, 5, t4);
-      LV_VMACF(14, 29, 4, 6, t4);
-      LV_VMACF(14, 29, 4, 7, t4);
-    }
     ADDIU(0x26730010);
-    { i16 t1 = VR[1][1], t5 = VR[1][5];
-      LV_VMACF(14, 29, 4, 0, t1);
-      LV_VMACF(14, 29, 4, 1, t1);
-      LV_VMACF(14, 29, 4, 2, t1);
-      LV_VMACF(14, 29, 4, 3, t1);
-      LV_VMACF(14, 29, 4, 4, t5);
-      LV_VMACF(14, 29, 4, 5, t5);
-      LV_VMACF(14, 29, 4, 6, t5);
-      LV_VMACF(14, 29, 4, 7, t5);
-    }
     LBU(0x927a000f);
-    { i16 t2 = VR[1][2], t6 = VR[1][6];
-      LV_VMACF(15, 29, 4, 0, t2);
-      LV_VMACF(15, 29, 4, 1, t2);
-      LV_VMACF(15, 29, 4, 2, t2);
-      LV_VMACF(15, 29, 4, 3, t2);
-      LV_VMACF(15, 29, 4, 4, t6);
-      LV_VMACF(15, 29, 4, 5, t6);
-      LV_VMACF(15, 29, 4, 6, t6);
-      LV_VMACF(15, 29, 4, 7, t6);
-    }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 0, t); }
+    { i16 t = VR[1][0]; LV_VMACF(14, 29, 4, 0, t); }
+    { i16 t = VR[1][1]; LV_VMACF(14, 29, 4, 0, t); }
+    { i16 t = VR[1][2]; LV_VMACF(15, 29, 4, 0, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 1, t); }
+    { i16 t = VR[1][0]; LV_VMACF(14, 29, 4, 1, t); }
+    { i16 t = VR[1][1]; LV_VMACF(14, 29, 4, 1, t); }
+    { i16 t = VR[1][2]; LV_VMACF(15, 29, 4, 1, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 2, t); }
+    { i16 t = VR[1][0]; LV_VMACF(14, 29, 4, 2, t); }
+    { i16 t = VR[1][1]; LV_VMACF(14, 29, 4, 2, t); }
+    { i16 t = VR[1][2]; LV_VMACF(15, 29, 4, 2, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 3, t); }
+    { i16 t = VR[1][0]; LV_VMACF(14, 29, 4, 3, t); }
+    { i16 t = VR[1][1]; LV_VMACF(14, 29, 4, 3, t); }
+    { i16 t = VR[1][2]; LV_VMACF(15, 29, 4, 3, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 4, t); }
+    { i16 t = VR[1][4]; LV_VMACF(14, 29, 4, 4, t); }
+    { i16 t = VR[1][5]; LV_VMACF(14, 29, 4, 4, t); }
+    { i16 t = VR[1][6]; LV_VMACF(15, 29, 4, 4, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 5, t); }
+    { i16 t = VR[1][4]; LV_VMACF(14, 29, 4, 5, t); }
+    { i16 t = VR[1][5]; LV_VMACF(14, 29, 4, 5, t); }
+    { i16 t = VR[1][6]; LV_VMACF(15, 29, 4, 5, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 6, t); }
+    { i16 t = VR[1][4]; LV_VMACF(14, 29, 4, 6, t); }
+    { i16 t = VR[1][5]; LV_VMACF(14, 29, 4, 6, t); }
+    { i16 t = VR[1][6]; LV_VMACF(15, 29, 4, 6, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 11, 7, t); }
+    { i16 t = VR[1][4]; LV_VMACF(14, 29, 4, 7, t); }
+    { i16 t = VR[1][5]; LV_VMACF(14, 29, 4, 7, t); }
+    { i16 t = VR[1][6]; LV_VMACF(15, 29, 4, 7, t); }
     /* 18a8 */
     { u32 c = (SR[25] == SR[19]);
     MWC2_load(0xca623001);
@@ -257,52 +221,44 @@ L18b0:
     }
       if (c) goto L187c; }
 L18b8:
-    { i16 t3 = VR[13][3], t7 = VR[13][7];
-      LN_VCH(496, 29, 13, 0, t3);
-      LN_VCH(496, 29, 13, 1, t3);
-      LN_VCH(496, 29, 13, 2, t3);
-      LN_VCH(496, 29, 13, 3, t3);
-      LN_VCH(496, 29, 13, 4, t7);
-      LN_VCH(496, 29, 13, 5, t7);
-      LN_VCH(496, 29, 13, 6, t7);
-      LN_VCH(496, 29, 13, 7, t7);
-    }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 13, 0, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 13, 1, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 13, 2, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 13, 3, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 13, 4, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 13, 5, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 13, 6, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 13, 7, t); }
     MWC2_store(0xeac51802);
     MWC2_load(0xca843802);
-    { i16 t3 = VR[14][3], t7 = VR[14][7];
-      LN_VCL(192, 29, 14, 0, t3);
-      LN_VCL(192, 29, 14, 1, t3);
-      LN_VCL(192, 29, 14, 2, t3);
-      LN_VCL(192, 29, 14, 3, t3);
-      LN_VCL(192, 29, 14, 4, t7);
-      LN_VCL(192, 29, 14, 5, t7);
-      LN_VCL(192, 29, 14, 6, t7);
-      LN_VCL(192, 29, 14, 7, t7);
-    }
+    { i16 t = VR[14][3]; LN_VCL(192, 29, 14, 0, t); }
+    { i16 t = VR[14][3]; LN_VCL(192, 29, 14, 1, t); }
+    { i16 t = VR[14][3]; LN_VCL(192, 29, 14, 2, t); }
+    { i16 t = VR[14][3]; LN_VCL(192, 29, 14, 3, t); }
+    { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 4, t); }
+    { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 5, t); }
+    { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 6, t); }
+    { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 7, t); }
     inst_word = 0x484c0800; COP2(0x484c0800);
-    { i16 t3 = VR[13][3], t7 = VR[13][7];
-      LN_VCH(496, 29, 5, 0, t3);
-      LN_VCH(496, 29, 5, 1, t3);
-      LN_VCH(496, 29, 5, 2, t3);
-      LN_VCH(496, 29, 5, 3, t3);
-      LN_VCH(496, 29, 5, 4, t7);
-      LN_VCH(496, 29, 5, 5, t7);
-      LN_VCH(496, 29, 5, 6, t7);
-      LN_VCH(496, 29, 5, 7, t7);
-    }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 0, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 1, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 2, t); }
+    { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 3, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 5, 4, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 5, 5, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 5, 6, t); }
+    { i16 t = VR[13][7]; LN_VCH(496, 29, 5, 7, t); }
     MWC2_load(0xca831803);
     inst_word = 0x4b655c32; COP2(0x4b655c32);
     ACC_RELOAD_L();
-    { i16 t3 = VR[14][3], t7 = VR[14][7];
-      LN_VCL(496, 29, 6, 0, t3);
-      LN_VCL(496, 29, 6, 1, t3);
-      LN_VCL(496, 29, 6, 2, t3);
-      LN_VCL(496, 29, 6, 3, t3);
-      LN_VCL(496, 29, 6, 4, t7);
-      LN_VCL(496, 29, 6, 5, t7);
-      LN_VCL(496, 29, 6, 6, t7);
-      LN_VCL(496, 29, 6, 7, t7);
-    }
+    { i16 t = VR[14][3]; LN_VCL(496, 29, 6, 0, t); }
+    { i16 t = VR[14][3]; LN_VCL(496, 29, 6, 1, t); }
+    { i16 t = VR[14][3]; LN_VCL(496, 29, 6, 2, t); }
+    { i16 t = VR[14][3]; LN_VCL(496, 29, 6, 3, t); }
+    { i16 t = VR[14][7]; LN_VCL(496, 29, 6, 4, t); }
+    { i16 t = VR[14][7]; LN_VCL(496, 29, 6, 5, t); }
+    { i16 t = VR[14][7]; LN_VCL(496, 29, 6, 6, t); }
+    { i16 t = VR[14][7]; LN_VCL(496, 29, 6, 7, t); }
     MWC2_load(0xcbad1800);
     inst_word = 0x4b665a31; COP2(0x4b665a31);
     ACC_RELOAD_L();
@@ -316,278 +272,220 @@ L18b8:
     MWC2_load(0xcbad1c00);
     inst_word = 0x4be07c32; COP2(0x4be07c32);
     ACC_RELOAD_L();
-    { i16 t7 = VR[30][7];
-      LV_VMUDH(14, 29, 12, 0, t7);
-      LV_VMUDH(14, 29, 12, 1, t7);
-      LV_VMUDH(14, 29, 12, 2, t7);
-      LV_VMUDH(14, 29, 12, 3, t7);
-      LV_VMUDH(14, 29, 12, 4, t7);
-      LV_VMUDH(14, 29, 12, 5, t7);
-      LV_VMUDH(14, 29, 12, 6, t7);
-      LV_VMUDH(14, 29, 12, 7, t7);
-    }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 0, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 1, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 2, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 3, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 4, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 5, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 6, t); }
+    { i16 t = VR[30][7]; LV_VMUDH(14, 29, 12, 7, t); }
     MWC2_load(0xcbae1c01);
-    { i16 t2 = VR[5][2], t6 = VR[5][6];
-      LV_VMADN(14, 29, 15, 0, t2);
-      LV_VMADN(14, 29, 15, 1, t2);
-      LV_VMADN(14, 29, 15, 2, t2);
-      LV_VMADN(14, 29, 15, 3, t2);
-      LV_VMADN(14, 29, 15, 4, t6);
-      LV_VMADN(14, 29, 15, 5, t6);
-      LV_VMADN(14, 29, 15, 6, t6);
-      LV_VMADN(14, 29, 15, 7, t6);
-    }
     ADDIU(0x26940020);
-    { i16 t2 = VR[5][2], t6 = VR[5][6];
-      LV_VMADH(1, 1, 17, 0, t2);
-      LV_VMADH(1, 1, 17, 1, t2);
-      LV_VMADH(1, 1, 17, 2, t2);
-      LV_VMADH(1, 1, 17, 3, t2);
-      LV_VMADH(1, 1, 17, 4, t6);
-      LV_VMADH(1, 1, 17, 5, t6);
-      LV_VMADH(1, 1, 17, 6, t6);
-      LV_VMADH(1, 1, 17, 7, t6);
-    }
     ANDI(0x317a0303);
     SPECIAL(0x001a5142, 0);
-    { i16 t3 = VR[8][3], t7 = VR[8][7];
-      LV_VMUDL(14, 2, 6, 3, t3);
-      LV_VMUDL(14, 2, 6, 7, t7);
-    }
-    { i16 t3 = VR[8][3], t7 = VR[8][7];
-      LV_VMADM(14, 2, 5, 3, t3);
-      LV_VMADM(14, 2, 5, 7, t7);
-    }
     ANDI(0x31ad070b);
-    { i16 t3 = VR[16][3], t7 = VR[16][7];
-      LV_VMADN(1, 2, 6, 3, t3);
-      LV_VMADN(1, 2, 6, 7, t7);
-    }
     SPECIAL(0x034ad025, 0);
     SPECIAL(0x000b7902, 0);
-    { i16 t0 = VR[15][0];
-      LN_VLT(193, 1, 1, 0, t0);
-      LN_VLT(193, 1, 1, 1, t0);
-      LN_VLT(193, 1, 1, 2, t0);
-      LN_VLT(193, 1, 1, 3, t0);
-      LN_VLT(193, 1, 1, 4, t0);
-      LN_VLT(193, 1, 1, 5, t0);
-      LN_VLT(193, 1, 1, 6, t0);
-      LN_VLT(193, 1, 1, 7, t0);
-    }
     ANDI(0x31ef0303);
     SPECIAL(0x000f5142, 0);
-    { i16 t0 = VR[11][0], t1 = VR[11][1], t2 = VR[11][2], t3 = VR[11][3], t4 = VR[11][4], t5 = VR[11][5], t6 = VR[11][6], t7 = VR[11][7];
-      LV_VMULF(1, 4, 4, 0, t0);
-      LV_VMULF(1, 4, 4, 1, t1);
-      LV_VMULF(1, 4, 4, 2, t2);
-      LV_VMULF(1, 4, 4, 3, t3);
-      LV_VMULF(1, 4, 4, 4, t4);
-      LV_VMULF(1, 4, 4, 5, t5);
-      LV_VMULF(1, 4, 4, 6, t6);
-      LV_VMULF(1, 4, 4, 7, t7);
-    }
-    { i16 t3 = VR[2][3], t7 = VR[2][7];
-      LN_VSUBC(1, 29, 10, 2, t3);
-      LN_VSUBC(1, 29, 10, 6, t7);
-    }
     SPECIAL(0x01ea7825, 0);
     SPECIAL(0x000e5102, 0);
-    { i16 t3 = VR[8][3], t7 = VR[8][7];
-      LN_VADDC(17, 2, 8, 3, t3);
-      LN_VADDC(17, 2, 8, 7, t7);
-    }
+    { i16 t = VR[5][2]; LV_VMADN(14, 29, 15, 0, t); }
+    { i16 t = VR[5][2]; LV_VMADH(1, 1, 17, 0, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 0, t); }
+    { i16 t = VR[11][0]; LV_VMULF(1, 4, 4, 0, t); }
+    { i16 t = VR[5][2]; LV_VMADN(14, 29, 15, 1, t); }
+    { i16 t = VR[5][2]; LV_VMADH(1, 1, 17, 1, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 1, t); }
+    { i16 t = VR[11][1]; LV_VMULF(1, 4, 4, 1, t); }
+    { i16 t = VR[5][2]; LV_VMADN(14, 29, 15, 2, t); }
+    { i16 t = VR[5][2]; LV_VMADH(1, 1, 17, 2, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 2, t); }
+    { i16 t = VR[11][2]; LV_VMULF(1, 4, 4, 2, t); }
+    { i16 t = VR[5][2]; LV_VMADN(14, 29, 15, 3, t); }
+    { i16 t = VR[5][2]; LV_VMADH(1, 1, 17, 3, t); }
+    { i16 t = VR[8][3]; LV_VMUDL(14, 2, 6, 3, t); }
+    { i16 t = VR[8][3]; LV_VMADM(14, 2, 5, 3, t); }
+    { i16 t = VR[16][3]; LV_VMADN(1, 2, 6, 3, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 3, t); }
+    { i16 t = VR[11][3]; LV_VMULF(1, 4, 4, 3, t); }
+    { i16 t = VR[5][6]; LV_VMADN(14, 29, 15, 4, t); }
+    { i16 t = VR[5][6]; LV_VMADH(1, 1, 17, 4, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 4, t); }
+    { i16 t = VR[11][4]; LV_VMULF(1, 4, 4, 4, t); }
+    { i16 t = VR[5][6]; LV_VMADN(14, 29, 15, 5, t); }
+    { i16 t = VR[5][6]; LV_VMADH(1, 1, 17, 5, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 5, t); }
+    { i16 t = VR[11][5]; LV_VMULF(1, 4, 4, 5, t); }
+    { i16 t = VR[5][6]; LV_VMADN(14, 29, 15, 6, t); }
+    { i16 t = VR[5][6]; LV_VMADH(1, 1, 17, 6, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 6, t); }
+    { i16 t = VR[11][6]; LV_VMULF(1, 4, 4, 6, t); }
+    { i16 t = VR[5][6]; LV_VMADN(14, 29, 15, 7, t); }
+    { i16 t = VR[5][6]; LV_VMADH(1, 1, 17, 7, t); }
+    { i16 t = VR[8][7]; LV_VMUDL(14, 2, 6, 7, t); }
+    { i16 t = VR[8][7]; LV_VMADM(14, 2, 5, 7, t); }
+    { i16 t = VR[16][7]; LV_VMADN(1, 2, 6, 7, t); }
+    { i16 t = VR[15][0]; LN_VLT(193, 1, 1, 7, t); }
+    { i16 t = VR[11][7]; LV_VMULF(1, 4, 4, 7, t); }
+    { i16 t = VR[2][3]; LN_VSUBC(1, 29, 10, 2, t); }
+    { i16 t = VR[2][7]; LN_VSUBC(1, 29, 10, 6, t); }
+    { i16 t = VR[8][3]; LN_VADDC(17, 2, 8, 3, t); }
+    { i16 t = VR[8][7]; LN_VADDC(17, 2, 8, 7, t); }
     MWC2_store(0xeaa61c03);
-    { i16 t3 = VR[16][3], t7 = VR[16][7];
-      LN_VADD(1, 11, 16, 3, t3);
-      LN_VADD(1, 11, 16, 7, t7);
-    }
     SPECIAL(0x01ca7027, 0);
-    { i16 t6 = VR[31][6];
-      LV_VMUDM(1, 4, 4, 0, t6);
-      LV_VMUDM(1, 4, 4, 1, t6);
-      LV_VMUDM(1, 4, 4, 2, t6);
-      LV_VMUDM(1, 4, 4, 3, t6);
-      LV_VMUDM(1, 4, 4, 4, t6);
-      LV_VMUDM(1, 4, 4, 5, t6);
-      LV_VMUDM(1, 4, 4, 6, t6);
-      LV_VMUDM(1, 4, 4, 7, t6);
-    }
     SPECIAL(0x000d5102, 0);
     SPECIAL(0x01e67825, 0);
-    { i16 t2 = VR[29][2], t6 = VR[29][6];
-      LV_VMUDL(14, 2, 2, 3, t2);
-      LV_VMUDL(14, 2, 2, 7, t6);
-    }
-    { i16 t2 = VR[29][2], t6 = VR[29][6];
-      LV_VMADM(15, 11, 11, 3, t2);
-      LV_VMADM(15, 11, 11, 7, t6);
-    }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 0, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 1, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 2, t); }
+    { i16 t = VR[16][3]; LN_VADD(1, 11, 16, 3, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 3, t); }
+    { i16 t = VR[29][2]; LV_VMUDL(14, 2, 2, 3, t); }
+    { i16 t = VR[29][2]; LV_VMADM(15, 11, 11, 3, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 4, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 5, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 6, t); }
+    { i16 t = VR[16][7]; LN_VADD(1, 11, 16, 7, t); }
+    { i16 t = VR[31][6]; LV_VMUDM(1, 4, 4, 7, t); }
+    { i16 t = VR[29][6]; LV_VMUDL(14, 2, 2, 7, t); }
+    { i16 t = VR[29][6]; LV_VMADM(15, 11, 11, 7, t); }
     MWC2_load(0xcbae1801);
     MWC2_store(0xeaa51c02);
-    { i16 t3 = VR[0][3], t7 = VR[0][7];
-      LV_VMADN(1, 2, 0, 3, t3);
-      LV_VMADN(1, 2, 0, 7, t7);
-    }
     SPECIAL(0x01aa6827, 0);
     SB(0xa2ce0007);
+    { i16 t = VR[0][3]; LV_VMADN(1, 2, 0, 3, t); }
+    { i16 t = VR[0][7]; LV_VMADN(1, 2, 0, 7, t); }
     MWC2_store(0xeacb0b10);
-    { i16 t6 = VR[9][6];
-      LV_VMUDH(1, 4, 4, 0, t6);
-      LV_VMUDH(1, 4, 4, 1, t6);
-      LV_VMUDH(1, 4, 4, 2, t6);
-      LV_VMUDH(1, 4, 4, 3, t6);
-      LV_VMUDH(1, 4, 4, 4, t6);
-      LV_VMUDH(1, 4, 4, 5, t6);
-      LV_VMUDH(1, 4, 4, 6, t6);
-      LV_VMUDH(1, 4, 4, 7, t6);
-    }
-    { i16 t3 = VR[2][3], t7 = VR[2][7];
-      LV_VMUDL(14, 29, 6, 0, t3);
-      LV_VMUDL(14, 29, 6, 1, t3);
-      LV_VMUDL(14, 29, 6, 2, t3);
-      LV_VMUDL(14, 29, 6, 3, t3);
-      LV_VMUDL(14, 29, 6, 4, t7);
-      LV_VMUDL(14, 29, 6, 5, t7);
-      LV_VMUDL(14, 29, 6, 6, t7);
-      LV_VMUDL(14, 29, 6, 7, t7);
-    }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 0, t); }
+    { i16 t = VR[2][3]; LV_VMUDL(14, 29, 6, 0, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 1, t); }
+    { i16 t = VR[2][3]; LV_VMUDL(14, 29, 6, 1, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 2, t); }
+    { i16 t = VR[2][3]; LV_VMUDL(14, 29, 6, 2, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 3, t); }
+    { i16 t = VR[2][3]; LV_VMUDL(14, 29, 6, 3, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 4, t); }
+    { i16 t = VR[2][7]; LV_VMUDL(14, 29, 6, 4, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 5, t); }
+    { i16 t = VR[2][7]; LV_VMUDL(14, 29, 6, 5, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 6, t); }
+    { i16 t = VR[2][7]; LV_VMUDL(14, 29, 6, 6, t); }
+    { i16 t = VR[9][6]; LV_VMUDH(1, 4, 4, 7, t); }
+    { i16 t = VR[2][7]; LV_VMUDL(14, 29, 6, 7, t); }
     MWC2_store(0xeac20b11);
-    { i16 t3 = VR[2][3], t7 = VR[2][7];
-      LV_VMADM(15, 29, 5, 0, t3);
-      LV_VMADM(15, 29, 5, 1, t3);
-      LV_VMADM(15, 29, 5, 2, t3);
-      LV_VMADM(15, 29, 5, 3, t3);
-      LV_VMADM(15, 29, 5, 4, t7);
-      LV_VMADM(15, 29, 5, 5, t7);
-      LV_VMADM(15, 29, 5, 6, t7);
-      LV_VMADM(15, 29, 5, 7, t7);
-    }
+    { i16 t = VR[2][3]; LV_VMADM(15, 29, 5, 0, t); }
+    { i16 t = VR[2][3]; LV_VMADM(15, 29, 5, 1, t); }
+    { i16 t = VR[2][3]; LV_VMADM(15, 29, 5, 2, t); }
+    { i16 t = VR[2][3]; LV_VMADM(15, 29, 5, 3, t); }
+    { i16 t = VR[2][7]; LV_VMADM(15, 29, 5, 4, t); }
+    { i16 t = VR[2][7]; LV_VMADM(15, 29, 5, 5, t); }
+    { i16 t = VR[2][7]; LV_VMADM(15, 29, 5, 6, t); }
+    { i16 t = VR[2][7]; LV_VMADM(15, 29, 5, 7, t); }
     MWC2_store(0xeaa20f11);
-    { i16 t3 = VR[11][3], t7 = VR[11][7];
-      LV_VMADN(15, 2, 6, 0, t3);
-      LV_VMADN(15, 2, 6, 1, t3);
-      LV_VMADN(15, 2, 6, 2, t3);
-      LV_VMADN(15, 2, 6, 3, t3);
-      LV_VMADN(15, 2, 6, 4, t7);
-      LV_VMADN(15, 2, 6, 5, t7);
-      LV_VMADN(15, 2, 6, 6, t7);
-      LV_VMADN(15, 2, 6, 7, t7);
-    }
+    { i16 t = VR[11][3]; LV_VMADN(15, 2, 6, 0, t); }
+    { i16 t = VR[11][3]; LV_VMADN(15, 2, 6, 1, t); }
+    { i16 t = VR[11][3]; LV_VMADN(15, 2, 6, 2, t); }
+    { i16 t = VR[11][3]; LV_VMADN(15, 2, 6, 3, t); }
+    { i16 t = VR[11][7]; LV_VMADN(15, 2, 6, 4, t); }
+    { i16 t = VR[11][7]; LV_VMADN(15, 2, 6, 5, t); }
+    { i16 t = VR[11][7]; LV_VMADN(15, 2, 6, 6, t); }
+    { i16 t = VR[11][7]; LV_VMADN(15, 2, 6, 7, t); }
     MWC2_store(0xeaab0f10);
     MWC2_store(0xeaa43a01);
-    { i16 t3 = VR[11][3], t7 = VR[11][7];
-      LV_VMADH(1, 11, 5, 0, t3);
-      LV_VMADH(1, 11, 5, 1, t3);
-      LV_VMADH(1, 11, 5, 2, t3);
-      LV_VMADH(1, 11, 5, 3, t3);
-      LV_VMADH(1, 11, 5, 4, t7);
-      LV_VMADH(1, 11, 5, 5, t7);
-      LV_VMADH(1, 11, 5, 6, t7);
-      LV_VMADH(1, 11, 5, 7, t7);
-    }
+    { i16 t = VR[11][3]; LV_VMADH(1, 11, 5, 0, t); }
+    { i16 t = VR[11][3]; LV_VMADH(1, 11, 5, 1, t); }
+    { i16 t = VR[11][3]; LV_VMADH(1, 11, 5, 2, t); }
+    { i16 t = VR[11][3]; LV_VMADH(1, 11, 5, 3, t); }
+    { i16 t = VR[11][7]; LV_VMADH(1, 11, 5, 4, t); }
+    { i16 t = VR[11][7]; LV_VMADH(1, 11, 5, 5, t); }
+    { i16 t = VR[11][7]; LV_VMADH(1, 11, 5, 6, t); }
+    { i16 t = VR[11][7]; LV_VMADH(1, 11, 5, 7, t); }
     MWC2_load(0xca882000);
     SPECIAL(0x0346d025, 0);
-    { i16 t0 = VR[14][0], t1 = VR[14][1], t2 = VR[14][2], t3 = VR[14][3], t4 = VR[14][4], t5 = VR[14][5], t6 = VR[14][6], t7 = VR[14][7];
-      LV_VMUDL(14, 5, 2, 0, t0);
-      LV_VMUDL(14, 5, 2, 1, t1);
-      LV_VMUDL(14, 5, 2, 2, t2);
-      LV_VMUDL(14, 5, 2, 3, t3);
-      LV_VMUDL(14, 5, 2, 4, t4);
-      LV_VMUDL(14, 5, 2, 5, t5);
-      LV_VMUDL(14, 5, 2, 6, t6);
-      LV_VMUDL(14, 5, 2, 7, t7);
-    }
-    { i16 t0 = VR[14][0], t1 = VR[14][1], t2 = VR[14][2], t3 = VR[14][3], t4 = VR[14][4], t5 = VR[14][5], t6 = VR[14][6], t7 = VR[14][7];
-      LV_VMADM(14, 5, 11, 0, t0);
-      LV_VMADM(14, 5, 11, 1, t1);
-      LV_VMADM(14, 5, 11, 2, t2);
-      LV_VMADM(14, 5, 11, 3, t3);
-      LV_VMADM(14, 5, 11, 4, t4);
-      LV_VMADM(14, 5, 11, 5, t5);
-      LV_VMADM(14, 5, 11, 6, t6);
-      LV_VMADM(14, 5, 11, 7, t7);
-    }
+    { i16 t = VR[14][0]; LV_VMUDL(14, 5, 2, 0, t); }
+    { i16 t = VR[14][0]; LV_VMADM(14, 5, 11, 0, t); }
+    { i16 t = VR[14][1]; LV_VMUDL(14, 5, 2, 1, t); }
+    { i16 t = VR[14][1]; LV_VMADM(14, 5, 11, 1, t); }
+    { i16 t = VR[14][2]; LV_VMUDL(14, 5, 2, 2, t); }
+    { i16 t = VR[14][2]; LV_VMADM(14, 5, 11, 2, t); }
+    { i16 t = VR[14][3]; LV_VMUDL(14, 5, 2, 3, t); }
+    { i16 t = VR[14][3]; LV_VMADM(14, 5, 11, 3, t); }
+    { i16 t = VR[14][4]; LV_VMUDL(14, 5, 2, 4, t); }
+    { i16 t = VR[14][4]; LV_VMADM(14, 5, 11, 4, t); }
+    { i16 t = VR[14][5]; LV_VMUDL(14, 5, 2, 5, t); }
+    { i16 t = VR[14][5]; LV_VMADM(14, 5, 11, 5, t); }
+    { i16 t = VR[14][6]; LV_VMUDL(14, 5, 2, 6, t); }
+    { i16 t = VR[14][6]; LV_VMADM(14, 5, 11, 6, t); }
+    { i16 t = VR[14][7]; LV_VMUDL(14, 5, 2, 7, t); }
+    { i16 t = VR[14][7]; LV_VMADM(14, 5, 11, 7, t); }
     MWC2_store(0xeac61803);
     SB(0xa2ad0007);
-    { i16 t0 = VR[13][0], t1 = VR[13][1], t2 = VR[13][2], t3 = VR[13][3], t4 = VR[13][4], t5 = VR[13][5], t6 = VR[13][6], t7 = VR[13][7];
-      LV_VMADN(15, 6, 2, 0, t0);
-      LV_VMADN(15, 6, 2, 1, t1);
-      LV_VMADN(15, 6, 2, 2, t2);
-      LV_VMADN(15, 6, 2, 3, t3);
-      LV_VMADN(15, 6, 2, 4, t4);
-      LV_VMADN(15, 6, 2, 5, t5);
-      LV_VMADN(15, 6, 2, 6, t6);
-      LV_VMADN(15, 6, 2, 7, t7);
-    }
+    { i16 t = VR[13][0]; LV_VMADN(15, 6, 2, 0, t); }
+    { i16 t = VR[13][1]; LV_VMADN(15, 6, 2, 1, t); }
+    { i16 t = VR[13][2]; LV_VMADN(15, 6, 2, 2, t); }
+    { i16 t = VR[13][3]; LV_VMADN(15, 6, 2, 3, t); }
+    { i16 t = VR[13][4]; LV_VMADN(15, 6, 2, 4, t); }
+    { i16 t = VR[13][5]; LV_VMADN(15, 6, 2, 5, t); }
+    { i16 t = VR[13][6]; LV_VMADN(15, 6, 2, 6, t); }
+    { i16 t = VR[13][7]; LV_VMADN(15, 6, 2, 7, t); }
     MWC2_store(0xeac43801);
-    { i16 t0 = VR[13][0], t1 = VR[13][1], t2 = VR[13][2], t3 = VR[13][3], t4 = VR[13][4], t5 = VR[13][5], t6 = VR[13][6], t7 = VR[13][7];
-      LV_VMADH(14, 5, 11, 0, t0);
-      LV_VMADH(14, 5, 11, 1, t1);
-      LV_VMADH(14, 5, 11, 2, t2);
-      LV_VMADH(14, 5, 11, 3, t3);
-      LV_VMADH(14, 5, 11, 4, t4);
-      LV_VMADH(14, 5, 11, 5, t5);
-      LV_VMADH(14, 5, 11, 6, t6);
-      LV_VMADH(14, 5, 11, 7, t7);
-    }
+    { i16 t = VR[13][0]; LV_VMADH(14, 5, 11, 0, t); }
+    { i16 t = VR[13][1]; LV_VMADH(14, 5, 11, 1, t); }
+    { i16 t = VR[13][2]; LV_VMADH(14, 5, 11, 2, t); }
+    { i16 t = VR[13][3]; LV_VMADH(14, 5, 11, 3, t); }
+    { i16 t = VR[13][4]; LV_VMADH(14, 5, 11, 4, t); }
+    { i16 t = VR[13][5]; LV_VMADH(14, 5, 11, 5, t); }
+    { i16 t = VR[13][6]; LV_VMADH(14, 5, 11, 6, t); }
+    { i16 t = VR[13][7]; LV_VMADH(14, 5, 11, 7, t); }
     MWC2_store(0xebc107a4);
-    { i16 t7 = VR[30][7];
-      LV_VMADH(1, 5, 12, 0, t7);
-      LV_VMADH(1, 5, 12, 1, t7);
-      LV_VMADH(1, 5, 12, 2, t7);
-      LV_VMADH(1, 5, 12, 3, t7);
-      LV_VMADH(1, 5, 12, 4, t7);
-      LV_VMADH(1, 5, 12, 5, t7);
-      LV_VMADH(1, 5, 12, 6, t7);
-      LV_VMADH(1, 5, 12, 7, t7);
-    }
     SB(0xa2af0006);
-    { i16 t0 = VR[7][0], t1 = VR[7][1], t2 = VR[7][2], t3 = VR[7][3], t4 = VR[7][4], t5 = VR[7][5], t6 = VR[7][6], t7 = VR[7][7];
-      LN_VOR(1, 11, 0, 0, t0);
-      LN_VOR(1, 11, 0, 1, t1);
-      LN_VOR(1, 11, 0, 2, t2);
-      LN_VOR(1, 11, 0, 3, t3);
-      LN_VOR(1, 11, 0, 4, t4);
-      LN_VOR(1, 11, 0, 5, t5);
-      LN_VOR(1, 11, 0, 6, t6);
-      LN_VOR(1, 11, 0, 7, t7);
-    }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 0, t); }
+    { i16 t = VR[7][0]; LN_VOR(1, 11, 0, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 1, t); }
+    { i16 t = VR[7][1]; LN_VOR(1, 11, 0, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 2, t); }
+    { i16 t = VR[7][2]; LN_VOR(1, 11, 0, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 3, t); }
+    { i16 t = VR[7][3]; LN_VOR(1, 11, 0, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 4, t); }
+    { i16 t = VR[7][4]; LN_VOR(1, 11, 0, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 5, t); }
+    { i16 t = VR[7][5]; LN_VOR(1, 11, 0, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 6, t); }
+    { i16 t = VR[7][6]; LN_VOR(1, 11, 0, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 5, 12, 7, t); }
+    { i16 t = VR[7][7]; LN_VOR(1, 11, 0, 7, t); }
     MWC2_store(0xebc10380);
-    { i16 t3 = VR[8][3], t7 = VR[8][7];
-      LN_VAND(1, 7, 17, 0, t3);
-      LN_VAND(1, 7, 17, 1, t3);
-      LN_VAND(1, 7, 17, 2, t3);
-      LN_VAND(1, 7, 17, 3, t3);
-      LN_VAND(1, 7, 17, 4, t7);
-      LN_VAND(1, 7, 17, 5, t7);
-      LN_VAND(1, 7, 17, 6, t7);
-      LN_VAND(1, 7, 17, 7, t7);
-    }
     SB(0xa2da0006);
+    { i16 t = VR[8][3]; LN_VAND(1, 7, 17, 0, t); }
+    { i16 t = VR[8][3]; LN_VAND(1, 7, 17, 1, t); }
+    { i16 t = VR[8][3]; LN_VAND(1, 7, 17, 2, t); }
+    { i16 t = VR[8][3]; LN_VAND(1, 7, 17, 3, t); }
+    { i16 t = VR[8][7]; LN_VAND(1, 7, 17, 4, t); }
+    { i16 t = VR[8][7]; LN_VAND(1, 7, 17, 5, t); }
+    { i16 t = VR[8][7]; LN_VAND(1, 7, 17, 6, t); }
+    { i16 t = VR[8][7]; LN_VAND(1, 7, 17, 7, t); }
     MWC2_store(0xeaa51400);
-    { i16 t0 = VR[9][0], t1 = VR[9][1], t2 = VR[9][2], t3 = VR[9][3], t4 = VR[9][4], t5 = VR[9][5], t6 = VR[9][6], t7 = VR[9][7];
-      LN_VADDC(49, 3, 3, 0, t0);
-      LN_VADDC(49, 3, 3, 1, t1);
-      LN_VADDC(49, 3, 3, 2, t2);
-      LN_VADDC(49, 3, 3, 3, t3);
-      LN_VADDC(49, 3, 3, 4, t4);
-      LN_VADDC(49, 3, 3, 5, t5);
-      LN_VADDC(49, 3, 3, 6, t6);
-      LN_VADDC(49, 3, 3, 7, t7);
-    }
+    { i16 t = VR[9][0]; LN_VADDC(49, 3, 3, 0, t); }
+    { i16 t = VR[9][1]; LN_VADDC(49, 3, 3, 1, t); }
+    { i16 t = VR[9][2]; LN_VADDC(49, 3, 3, 2, t); }
+    { i16 t = VR[9][3]; LN_VADDC(49, 3, 3, 3, t); }
+    { i16 t = VR[9][4]; LN_VADDC(49, 3, 3, 4, t); }
+    { i16 t = VR[9][5]; LN_VADDC(49, 3, 3, 5, t); }
+    { i16 t = VR[9][6]; LN_VADDC(49, 3, 3, 6, t); }
+    { i16 t = VR[9][7]; LN_VADDC(49, 3, 3, 7, t); }
     MWC2_store(0xeaa50e02);
     MWC2_store(0xeac50a02);
-    { i16 t0 = VR[16][0], t1 = VR[16][1], t2 = VR[16][2], t3 = VR[16][3], t4 = VR[16][4], t5 = VR[16][5], t6 = VR[16][6], t7 = VR[16][7];
-      LV_VMUDN(15, 7, 7, 0, t0);
-      LV_VMUDN(15, 7, 7, 1, t1);
-      LV_VMUDN(15, 7, 7, 2, t2);
-      LV_VMUDN(15, 7, 7, 3, t3);
-      LV_VMUDN(15, 7, 7, 4, t4);
-      LV_VMUDN(15, 7, 7, 5, t5);
-      LV_VMUDN(15, 7, 7, 6, t6);
-      LV_VMUDN(15, 7, 7, 7, t7);
-    }
+    { i16 t = VR[16][0]; LV_VMUDN(15, 7, 7, 0, t); }
+    { i16 t = VR[16][1]; LV_VMUDN(15, 7, 7, 1, t); }
+    { i16 t = VR[16][2]; LV_VMUDN(15, 7, 7, 2, t); }
+    { i16 t = VR[16][3]; LV_VMUDN(15, 7, 7, 3, t); }
+    { i16 t = VR[16][4]; LV_VMUDN(15, 7, 7, 4, t); }
+    { i16 t = VR[16][5]; LV_VMUDN(15, 7, 7, 5, t); }
+    { i16 t = VR[16][6]; LV_VMUDN(15, 7, 7, 6, t); }
+    { i16 t = VR[16][7]; LV_VMUDN(15, 7, 7, 7, t); }
     /* 1a04 */
     { u32 t = SR[27] & 0xFFC;
       SR[31] = 0xa0c;
@@ -609,96 +507,78 @@ L18b8:
       case 0xbb0: goto L1bb0;
       default: ACC_STORE_ALL(); ff7_vtx_exitpc = t; return; } }
 L1a0c:
-    { i16 t0 = VR[0][0];
-      LN_VGE(1, 5, 5, 0, t0);
-      LN_VGE(1, 5, 5, 1, t0);
-      LN_VGE(1, 5, 5, 2, t0);
-      LN_VGE(1, 5, 5, 3, t0);
-      LN_VGE(1, 5, 5, 4, t0);
-      LN_VGE(1, 5, 5, 5, t0);
-      LN_VGE(1, 5, 5, 6, t0);
-      LN_VGE(1, 5, 5, 7, t0);
-    }
-    { i16 t0 = VR[12][0], t1 = VR[12][1], t2 = VR[12][2], t3 = VR[12][3], t4 = VR[12][4], t5 = VR[12][5], t6 = VR[12][6], t7 = VR[12][7];
-      LN_VSUBC(49, 4, 5, 0, t0);
-      LN_VSUBC(49, 4, 5, 1, t1);
-      LN_VSUBC(49, 4, 5, 2, t2);
-      LN_VSUBC(49, 4, 5, 3, t3);
-      LN_VSUBC(49, 4, 5, 4, t4);
-      LN_VSUBC(49, 4, 5, 5, t5);
-      LN_VSUBC(49, 4, 5, 6, t6);
-      LN_VSUBC(49, 4, 5, 7, t7);
-    }
-    { i16 t0 = VR[12][0], t1 = VR[12][1], t2 = VR[12][2], t3 = VR[12][3], t4 = VR[12][4], t5 = VR[12][5], t6 = VR[12][6], t7 = VR[12][7];
-      LN_VLT(193, 4, 4, 0, t0);
-      LN_VLT(193, 4, 4, 1, t1);
-      LN_VLT(193, 4, 4, 2, t2);
-      LN_VLT(193, 4, 4, 3, t3);
-      LN_VLT(193, 4, 4, 4, t4);
-      LN_VLT(193, 4, 4, 5, t5);
-      LN_VLT(193, 4, 4, 6, t6);
-      LN_VLT(193, 4, 4, 7, t7);
-    }
-    { i16 t0 = VR[9][0], t1 = VR[9][1], t2 = VR[9][2], t3 = VR[9][3], t4 = VR[9][4], t5 = VR[9][5], t6 = VR[9][6], t7 = VR[9][7];
-      LV_VMULF(1, 3, 11, 0, t0);
-      LV_VMULF(1, 3, 11, 1, t1);
-      LV_VMULF(1, 3, 11, 2, t2);
-      LV_VMULF(1, 3, 11, 3, t3);
-      LV_VMULF(1, 3, 11, 4, t4);
-      LV_VMULF(1, 3, 11, 5, t5);
-      LV_VMULF(1, 3, 11, 6, t6);
-      LV_VMULF(1, 3, 11, 7, t7);
-    }
-    { i16 t7 = VR[9][7];
-      LV_VMUDN(1, 4, 4, 0, t7);
-      LV_VMUDN(1, 4, 4, 1, t7);
-      LV_VMUDN(1, 4, 4, 2, t7);
-      LV_VMUDN(1, 4, 4, 3, t7);
-      LV_VMUDN(1, 4, 4, 4, t7);
-      LV_VMUDN(1, 4, 4, 5, t7);
-      LV_VMUDN(1, 4, 4, 6, t7);
-      LV_VMUDN(1, 4, 4, 7, t7);
-    }
-    { i16 t0 = VR[9][0];
-      LN_VADDC(1, 3, 3, 0, t0);
-      LN_VADDC(1, 3, 3, 1, t0);
-      LN_VADDC(1, 3, 3, 2, t0);
-      LN_VADDC(1, 3, 3, 3, t0);
-      LN_VADDC(1, 3, 3, 4, t0);
-      LN_VADDC(1, 3, 3, 5, t0);
-      LN_VADDC(1, 3, 3, 6, t0);
-      LN_VADDC(1, 3, 3, 7, t0);
-    }
-    { i16 t2 = VR[11][2], t6 = VR[11][6];
-      LV_VMULF(1, 4, 4, 0, t2);
-      LV_VMULF(1, 4, 4, 1, t2);
-      LV_VMULF(1, 4, 4, 2, t2);
-      LV_VMULF(1, 4, 4, 3, t2);
-      LV_VMULF(1, 4, 4, 4, t6);
-      LV_VMULF(1, 4, 4, 5, t6);
-      LV_VMULF(1, 4, 4, 6, t6);
-      LV_VMULF(1, 4, 4, 7, t6);
-    }
-    { i16 t0 = VR[9][0];
-      LV_VMULF(13, 4, 4, 0, t0);
-      LV_VMULF(13, 4, 4, 1, t0);
-      LV_VMULF(13, 4, 4, 2, t0);
-      LV_VMULF(13, 4, 4, 3, t0);
-      LV_VMULF(13, 4, 4, 4, t0);
-      LV_VMULF(13, 4, 4, 5, t0);
-      LV_VMULF(13, 4, 4, 6, t0);
-      LV_VMULF(13, 4, 4, 7, t0);
-    }
-    { i16 t0 = VR[4][0], t1 = VR[4][1], t2 = VR[4][2], t3 = VR[4][3], t4 = VR[4][4], t5 = VR[4][5], t6 = VR[4][6], t7 = VR[4][7];
-      LN_VADDC(49, 3, 3, 0, t0);
-      LN_VADDC(49, 3, 3, 1, t1);
-      LN_VADDC(49, 3, 3, 2, t2);
-      LN_VADDC(49, 3, 3, 3, t3);
-      LN_VADDC(49, 3, 3, 4, t4);
-      LN_VADDC(49, 3, 3, 5, t5);
-      LN_VADDC(49, 3, 3, 6, t6);
-      LN_VADDC(49, 3, 3, 7, t7);
-    }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 0, t); }
+    { i16 t = VR[12][0]; LN_VSUBC(49, 4, 5, 0, t); }
+    { i16 t = VR[12][0]; LN_VLT(193, 4, 4, 0, t); }
+    { i16 t = VR[9][0]; LV_VMULF(1, 3, 11, 0, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 0, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 0, t); }
+    { i16 t = VR[11][2]; LV_VMULF(1, 4, 4, 0, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 0, t); }
+    { i16 t = VR[4][0]; LN_VADDC(49, 3, 3, 0, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 1, t); }
+    { i16 t = VR[12][1]; LN_VSUBC(49, 4, 5, 1, t); }
+    { i16 t = VR[12][1]; LN_VLT(193, 4, 4, 1, t); }
+    { i16 t = VR[9][1]; LV_VMULF(1, 3, 11, 1, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 1, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 1, t); }
+    { i16 t = VR[11][2]; LV_VMULF(1, 4, 4, 1, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 1, t); }
+    { i16 t = VR[4][1]; LN_VADDC(49, 3, 3, 1, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 2, t); }
+    { i16 t = VR[12][2]; LN_VSUBC(49, 4, 5, 2, t); }
+    { i16 t = VR[12][2]; LN_VLT(193, 4, 4, 2, t); }
+    { i16 t = VR[9][2]; LV_VMULF(1, 3, 11, 2, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 2, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 2, t); }
+    { i16 t = VR[11][2]; LV_VMULF(1, 4, 4, 2, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 2, t); }
+    { i16 t = VR[4][2]; LN_VADDC(49, 3, 3, 2, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 3, t); }
+    { i16 t = VR[12][3]; LN_VSUBC(49, 4, 5, 3, t); }
+    { i16 t = VR[12][3]; LN_VLT(193, 4, 4, 3, t); }
+    { i16 t = VR[9][3]; LV_VMULF(1, 3, 11, 3, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 3, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 3, t); }
+    { i16 t = VR[11][2]; LV_VMULF(1, 4, 4, 3, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 3, t); }
+    { i16 t = VR[4][3]; LN_VADDC(49, 3, 3, 3, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 4, t); }
+    { i16 t = VR[12][4]; LN_VSUBC(49, 4, 5, 4, t); }
+    { i16 t = VR[12][4]; LN_VLT(193, 4, 4, 4, t); }
+    { i16 t = VR[9][4]; LV_VMULF(1, 3, 11, 4, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 4, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 4, t); }
+    { i16 t = VR[11][6]; LV_VMULF(1, 4, 4, 4, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 4, t); }
+    { i16 t = VR[4][4]; LN_VADDC(49, 3, 3, 4, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 5, t); }
+    { i16 t = VR[12][5]; LN_VSUBC(49, 4, 5, 5, t); }
+    { i16 t = VR[12][5]; LN_VLT(193, 4, 4, 5, t); }
+    { i16 t = VR[9][5]; LV_VMULF(1, 3, 11, 5, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 5, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 5, t); }
+    { i16 t = VR[11][6]; LV_VMULF(1, 4, 4, 5, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 5, t); }
+    { i16 t = VR[4][5]; LN_VADDC(49, 3, 3, 5, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 6, t); }
+    { i16 t = VR[12][6]; LN_VSUBC(49, 4, 5, 6, t); }
+    { i16 t = VR[12][6]; LN_VLT(193, 4, 4, 6, t); }
+    { i16 t = VR[9][6]; LV_VMULF(1, 3, 11, 6, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 6, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 6, t); }
+    { i16 t = VR[11][6]; LV_VMULF(1, 4, 4, 6, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 6, t); }
+    { i16 t = VR[4][6]; LN_VADDC(49, 3, 3, 6, t); }
+    { i16 t = VR[0][0]; LN_VGE(1, 5, 5, 7, t); }
+    { i16 t = VR[12][7]; LN_VSUBC(49, 4, 5, 7, t); }
+    { i16 t = VR[12][7]; LN_VLT(193, 4, 4, 7, t); }
+    { i16 t = VR[9][7]; LV_VMULF(1, 3, 11, 7, t); }
+    { i16 t = VR[9][7]; LV_VMUDN(1, 4, 4, 7, t); }
+    { i16 t = VR[9][0]; LN_VADDC(1, 3, 3, 7, t); }
+    { i16 t = VR[11][6]; LV_VMULF(1, 4, 4, 7, t); }
+    { i16 t = VR[9][0]; LV_VMULF(13, 4, 4, 7, t); }
+    { i16 t = VR[4][7]; LN_VADDC(49, 3, 3, 7, t); }
     MWC2_store(0xeac31003);
     /* 1a34 */
     { u32 c = (SR[20] != SR[23]);
@@ -717,16 +597,14 @@ L1a0c:
     }
     { ACC_STORE_ALL(); ff7_vtx_exitpc = 0x3c; return; }
 L1a44:
-    { i16 t2 = VR[4][2], t6 = VR[4][6];
-      LN_VGE(241, 4, 4, 0, t2);
-      LN_VGE(241, 4, 4, 1, t2);
-      LN_VGE(241, 4, 4, 2, t2);
-      LN_VGE(241, 4, 4, 3, t2);
-      LN_VGE(241, 4, 4, 4, t6);
-      LN_VGE(241, 4, 4, 5, t6);
-      LN_VGE(241, 4, 4, 6, t6);
-      LN_VGE(241, 4, 4, 7, t6);
-    }
+    { i16 t = VR[4][2]; LN_VGE(241, 4, 4, 0, t); }
+    { i16 t = VR[4][2]; LN_VGE(241, 4, 4, 1, t); }
+    { i16 t = VR[4][2]; LN_VGE(241, 4, 4, 2, t); }
+    { i16 t = VR[4][2]; LN_VGE(241, 4, 4, 3, t); }
+    { i16 t = VR[4][6]; LN_VGE(241, 4, 4, 4, t); }
+    { i16 t = VR[4][6]; LN_VGE(241, 4, 4, 5, t); }
+    { i16 t = VR[4][6]; LN_VGE(241, 4, 4, 6, t); }
+    { i16 t = VR[4][6]; LN_VGE(241, 4, 4, 7, t); }
     inst_word = 0x4b0440f3; COP2(0x4b0440f3);
     ACC_RELOAD_L();
     /* 1a4c */
@@ -741,26 +619,22 @@ L1a54:
     ACC_RELOAD_L();
     goto L1808;
 L1a60:
-    { i16 t0 = VR[9][0], t1 = VR[9][1], t2 = VR[9][2], t3 = VR[9][3], t4 = VR[9][4], t5 = VR[9][5], t6 = VR[9][6], t7 = VR[9][7];
-      LV_VMULF(14, 29, 11, 0, t0);
-      LV_VMULF(14, 29, 11, 1, t1);
-      LV_VMULF(14, 29, 11, 2, t2);
-      LV_VMULF(14, 29, 11, 3, t3);
-      LV_VMULF(14, 29, 11, 4, t4);
-      LV_VMULF(14, 29, 11, 5, t5);
-      LV_VMULF(14, 29, 11, 6, t6);
-      LV_VMULF(14, 29, 11, 7, t7);
-    }
-    { i16 t7 = VR[30][7];
-      LV_VMADH(15, 5, 5, 0, t7);
-      LV_VMADH(15, 5, 5, 1, t7);
-      LV_VMADH(14, 5, 5, 2, t7);
-      LV_VMADH(14, 5, 5, 3, t7);
-      LV_VMADH(15, 5, 5, 4, t7);
-      LV_VMADH(15, 5, 5, 5, t7);
-      LV_VMADH(14, 5, 5, 6, t7);
-      LV_VMADH(14, 5, 5, 7, t7);
-    }
+    { i16 t = VR[9][0]; LV_VMULF(14, 29, 11, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADH(15, 5, 5, 0, t); }
+    { i16 t = VR[9][1]; LV_VMULF(14, 29, 11, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADH(15, 5, 5, 1, t); }
+    { i16 t = VR[9][2]; LV_VMULF(14, 29, 11, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADH(14, 5, 5, 2, t); }
+    { i16 t = VR[9][3]; LV_VMULF(14, 29, 11, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADH(14, 5, 5, 3, t); }
+    { i16 t = VR[9][4]; LV_VMULF(14, 29, 11, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADH(15, 5, 5, 4, t); }
+    { i16 t = VR[9][5]; LV_VMULF(14, 29, 11, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADH(15, 5, 5, 5, t); }
+    { i16 t = VR[9][6]; LV_VMULF(14, 29, 11, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADH(14, 5, 5, 6, t); }
+    { i16 t = VR[9][7]; LV_VMULF(14, 29, 11, 7, t); }
+    { i16 t = VR[30][7]; LV_VMADH(14, 5, 5, 7, t); }
     MWC2_store(0xeac51000);
     /* 1a6c */
     { u32 c = (SR[20] != SR[23]);
@@ -787,244 +661,198 @@ L1a7c:
     MWC2_load(0xc8381c05);
     MWC2_load(0xc8351c06);
     MWC2_load(0xc8361c07);
-    { i16 t0 = VR[8][0], t4 = VR[8][4];
-      LV_VMUDN(14, 28, 28, 0, t0);
-      LV_VMUDN(14, 28, 28, 1, t0);
-      LV_VMUDN(14, 28, 28, 2, t0);
-      LV_VMUDN(14, 28, 28, 3, t0);
-      LV_VMUDN(14, 28, 28, 4, t4);
-      LV_VMUDN(14, 28, 28, 5, t4);
-      LV_VMUDN(14, 28, 28, 6, t4);
-      LV_VMUDN(14, 28, 28, 7, t4);
-    }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 28, 28, 0, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 28, 28, 1, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 28, 28, 2, t); }
+    { i16 t = VR[8][0]; LV_VMUDN(14, 28, 28, 3, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 28, 28, 4, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 28, 28, 5, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 28, 28, 6, t); }
+    { i16 t = VR[8][4]; LV_VMUDN(14, 28, 28, 7, t); }
     MWC2_load(0xc8381805);
-    { i16 t0 = VR[8][0], t4 = VR[8][4];
-      LV_VMADH(14, 27, 27, 0, t0);
-      LV_VMADH(14, 27, 27, 1, t0);
-      LV_VMADH(14, 27, 27, 2, t0);
-      LV_VMADH(14, 27, 27, 3, t0);
-      LV_VMADH(14, 27, 27, 4, t4);
-      LV_VMADH(14, 27, 27, 5, t4);
-      LV_VMADH(14, 27, 27, 6, t4);
-      LV_VMADH(14, 27, 27, 7, t4);
-    }
+    { i16 t = VR[8][0]; LV_VMADH(14, 27, 27, 0, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 27, 27, 1, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 27, 27, 2, t); }
+    { i16 t = VR[8][0]; LV_VMADH(14, 27, 27, 3, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 27, 27, 4, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 27, 27, 5, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 27, 27, 6, t); }
+    { i16 t = VR[8][4]; LV_VMADH(14, 27, 27, 7, t); }
     MWC2_load(0xc8371804);
-    { i16 t1 = VR[8][1], t5 = VR[8][5];
-      LV_VMADN(14, 28, 26, 0, t1);
-      LV_VMADN(14, 28, 26, 1, t1);
-      LV_VMADN(14, 28, 26, 2, t1);
-      LV_VMADN(14, 28, 26, 3, t1);
-      LV_VMADN(14, 28, 26, 4, t5);
-      LV_VMADN(14, 28, 26, 5, t5);
-      LV_VMADN(14, 28, 26, 6, t5);
-      LV_VMADN(14, 28, 26, 7, t5);
-    }
+    { i16 t = VR[8][1]; LV_VMADN(14, 28, 26, 0, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 28, 26, 1, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 28, 26, 2, t); }
+    { i16 t = VR[8][1]; LV_VMADN(14, 28, 26, 3, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 28, 26, 4, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 28, 26, 5, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 28, 26, 6, t); }
+    { i16 t = VR[8][5]; LV_VMADN(14, 28, 26, 7, t); }
     MWC2_load(0xc8361807);
     MWC2_load(0xc8351806);
-    { i16 t1 = VR[8][1], t5 = VR[8][5];
-      LV_VMADH(14, 27, 25, 0, t1);
-      LV_VMADH(14, 27, 25, 1, t1);
-      LV_VMADH(14, 27, 25, 2, t1);
-      LV_VMADH(14, 27, 25, 3, t1);
-      LV_VMADH(14, 27, 25, 4, t5);
-      LV_VMADH(14, 27, 25, 5, t5);
-      LV_VMADH(14, 27, 25, 6, t5);
-      LV_VMADH(14, 27, 25, 7, t5);
-    }
-    { i16 t2 = VR[8][2], t6 = VR[8][6];
-      LV_VMADN(14, 28, 24, 0, t2);
-      LV_VMADN(14, 28, 24, 1, t2);
-      LV_VMADN(14, 28, 24, 2, t2);
-      LV_VMADN(14, 28, 24, 3, t2);
-      LV_VMADN(14, 28, 24, 4, t6);
-      LV_VMADN(14, 28, 24, 5, t6);
-      LV_VMADN(14, 28, 24, 6, t6);
-      LV_VMADN(14, 28, 24, 7, t6);
-    }
-    { i16 t2 = VR[8][2], t6 = VR[8][6];
-      LV_VMADH(14, 27, 23, 0, t2);
-      LV_VMADH(14, 27, 23, 1, t2);
-      LV_VMADH(14, 27, 23, 2, t2);
-      LV_VMADH(14, 27, 23, 3, t2);
-      LV_VMADH(14, 27, 23, 4, t6);
-      LV_VMADH(14, 27, 23, 5, t6);
-      LV_VMADH(14, 27, 23, 6, t6);
-      LV_VMADH(14, 27, 23, 7, t6);
-    }
-    { i16 t7 = VR[30][7];
-      LV_VMADN(15, 28, 22, 0, t7);
-      LV_VMADN(15, 28, 22, 1, t7);
-      LV_VMADN(15, 28, 22, 2, t7);
-      LV_VMADN(15, 28, 22, 3, t7);
-      LV_VMADN(15, 28, 22, 4, t7);
-      LV_VMADN(15, 28, 22, 5, t7);
-      LV_VMADN(15, 28, 22, 6, t7);
-      LV_VMADN(15, 28, 22, 7, t7);
-    }
-    { i16 t7 = VR[30][7];
-      LV_VMADH(1, 27, 21, 0, t7);
-      LV_VMADH(1, 27, 21, 1, t7);
-      LV_VMADH(1, 27, 21, 2, t7);
-      LV_VMADH(1, 27, 21, 3, t7);
-      LV_VMADH(1, 27, 21, 4, t7);
-      LV_VMADH(1, 27, 21, 5, t7);
-      LV_VMADH(1, 27, 21, 6, t7);
-      LV_VMADH(1, 27, 21, 7, t7);
-    }
-    { i16 t3 = VR[31][3];
-      LV_VMUDL(14, 28, 28, 0, t3);
-      LV_VMUDL(14, 28, 28, 1, t3);
-      LV_VMUDL(14, 28, 28, 2, t3);
-      LV_VMUDL(14, 28, 28, 3, t3);
-      LV_VMUDL(14, 28, 28, 4, t3);
-      LV_VMUDL(14, 28, 28, 5, t3);
-      LV_VMUDL(14, 28, 28, 6, t3);
-      LV_VMUDL(14, 28, 28, 7, t3);
-    }
     SPECIAL(0x0012c825, 0);
-    { i16 t3 = VR[31][3];
-      LV_VMADM(15, 27, 27, 0, t3);
-      LV_VMADM(15, 27, 27, 1, t3);
-      LV_VMADM(15, 27, 27, 2, t3);
-      LV_VMADM(15, 27, 27, 3, t3);
-      LV_VMADM(15, 27, 27, 4, t3);
-      LV_VMADM(15, 27, 27, 5, t3);
-      LV_VMADM(15, 27, 27, 6, t3);
-      LV_VMADM(15, 27, 27, 7, t3);
-    }
-    { i16 t0 = VR[0][0], t1 = VR[0][1], t2 = VR[0][2], t3 = VR[0][3], t4 = VR[0][4], t5 = VR[0][5], t6 = VR[0][6], t7 = VR[0][7];
-      LV_VMADN(1, 28, 0, 0, t0);
-      LV_VMADN(1, 28, 0, 1, t1);
-      LV_VMADN(1, 28, 0, 2, t2);
-      LV_VMADN(1, 28, 0, 3, t3);
-      LV_VMADN(1, 28, 0, 4, t4);
-      LV_VMADN(1, 28, 0, 5, t5);
-      LV_VMADN(1, 28, 0, 6, t6);
-      LV_VMADN(1, 28, 0, 7, t7);
-    }
+    { i16 t = VR[8][1]; LV_VMADH(14, 27, 25, 0, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 28, 24, 0, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 27, 23, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 0, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 0, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 0, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 0, t); }
+    { i16 t = VR[0][0]; LV_VMADN(1, 28, 0, 0, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 27, 25, 1, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 28, 24, 1, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 27, 23, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 1, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 1, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 1, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 1, t); }
+    { i16 t = VR[0][1]; LV_VMADN(1, 28, 0, 1, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 27, 25, 2, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 28, 24, 2, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 27, 23, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 2, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 2, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 2, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 2, t); }
+    { i16 t = VR[0][2]; LV_VMADN(1, 28, 0, 2, t); }
+    { i16 t = VR[8][1]; LV_VMADH(14, 27, 25, 3, t); }
+    { i16 t = VR[8][2]; LV_VMADN(14, 28, 24, 3, t); }
+    { i16 t = VR[8][2]; LV_VMADH(14, 27, 23, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 3, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 3, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 3, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 3, t); }
+    { i16 t = VR[0][3]; LV_VMADN(1, 28, 0, 3, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 27, 25, 4, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 28, 24, 4, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 27, 23, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 4, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 4, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 4, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 4, t); }
+    { i16 t = VR[0][4]; LV_VMADN(1, 28, 0, 4, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 27, 25, 5, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 28, 24, 5, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 27, 23, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 5, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 5, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 5, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 5, t); }
+    { i16 t = VR[0][5]; LV_VMADN(1, 28, 0, 5, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 27, 25, 6, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 28, 24, 6, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 27, 23, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 6, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 6, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 6, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 6, t); }
+    { i16 t = VR[0][6]; LV_VMADN(1, 28, 0, 6, t); }
+    { i16 t = VR[8][5]; LV_VMADH(14, 27, 25, 7, t); }
+    { i16 t = VR[8][6]; LV_VMADN(14, 28, 24, 7, t); }
+    { i16 t = VR[8][6]; LV_VMADH(14, 27, 23, 7, t); }
+    { i16 t = VR[30][7]; LV_VMADN(15, 28, 22, 7, t); }
+    { i16 t = VR[30][7]; LV_VMADH(1, 27, 21, 7, t); }
+    { i16 t = VR[31][3]; LV_VMUDL(14, 28, 28, 7, t); }
+    { i16 t = VR[31][3]; LV_VMADM(15, 27, 27, 7, t); }
+    { i16 t = VR[0][7]; LV_VMADN(1, 28, 0, 7, t); }
 L1af8:
     MWC2_load(0xca771801);
     MWC2_load(0xca771c01);
-    { i16 t5 = VR[31][5];
-      LV_VMUDM(15, 23, 23, 0, t5);
-      LV_VMUDM(15, 23, 23, 1, t5);
-      LV_VMUDM(15, 23, 23, 2, t5);
-      LV_VMUDM(15, 23, 23, 3, t5);
-      LV_VMUDM(15, 23, 23, 4, t5);
-      LV_VMUDM(15, 23, 23, 5, t5);
-      LV_VMUDM(15, 23, 23, 6, t5);
-      LV_VMUDM(15, 23, 23, 7, t5);
-    }
-    { i16 t0 = VR[0][0], t1 = VR[0][1], t2 = VR[0][2], t3 = VR[0][3], t4 = VR[0][4], t5 = VR[0][5], t6 = VR[0][6], t7 = VR[0][7];
-      LV_VMADN(1, 24, 0, 0, t0);
-      LV_VMADN(1, 24, 0, 1, t1);
-      LV_VMADN(1, 24, 0, 2, t2);
-      LV_VMADN(1, 24, 0, 3, t3);
-      LV_VMADN(1, 24, 0, 4, t4);
-      LV_VMADN(1, 24, 0, 5, t5);
-      LV_VMADN(1, 24, 0, 6, t6);
-      LV_VMADN(1, 24, 0, 7, t7);
-    }
-    { i16 t0 = VR[28][0], t1 = VR[28][1], t2 = VR[28][2], t3 = VR[28][3], t4 = VR[28][4], t5 = VR[28][5], t6 = VR[28][6], t7 = VR[28][7];
-      LN_VSUBC(17, 24, 24, 0, t0);
-      LN_VSUBC(17, 24, 24, 1, t1);
-      LN_VSUBC(17, 24, 24, 2, t2);
-      LN_VSUBC(17, 24, 24, 3, t3);
-      LN_VSUBC(17, 24, 24, 4, t4);
-      LN_VSUBC(17, 24, 24, 5, t5);
-      LN_VSUBC(17, 24, 24, 6, t6);
-      LN_VSUBC(17, 24, 24, 7, t7);
-    }
-    { i16 t0 = VR[27][0], t1 = VR[27][1], t2 = VR[27][2], t3 = VR[27][3], t4 = VR[27][4], t5 = VR[27][5], t6 = VR[27][6], t7 = VR[27][7];
-      LN_VSUB(1, 23, 23, 0, t0);
-      LN_VSUB(1, 23, 23, 1, t1);
-      LN_VSUB(1, 23, 23, 2, t2);
-      LN_VSUB(1, 23, 23, 3, t3);
-      LN_VSUB(1, 23, 23, 4, t4);
-      LN_VSUB(1, 23, 23, 5, t5);
-      LN_VSUB(1, 23, 23, 6, t6);
-      LN_VSUB(1, 23, 23, 7, t7);
-    }
-    { i16 t0 = VR[24][0], t1 = VR[24][1], t2 = VR[24][2], t3 = VR[24][3], t4 = VR[24][4], t5 = VR[24][5], t6 = VR[24][6], t7 = VR[24][7];
-      LV_VMUDL(14, 21, 24, 0, t0);
-      LV_VMUDL(14, 21, 24, 1, t1);
-      LV_VMUDL(14, 21, 24, 2, t2);
-      LV_VMUDL(14, 21, 24, 3, t3);
-      LV_VMUDL(14, 21, 24, 4, t4);
-      LV_VMUDL(14, 21, 24, 5, t5);
-      LV_VMUDL(14, 21, 24, 6, t6);
-      LV_VMUDL(14, 21, 24, 7, t7);
-    }
-    { i16 t0 = VR[24][0], t1 = VR[24][1], t2 = VR[24][2], t3 = VR[24][3], t4 = VR[24][4], t5 = VR[24][5], t6 = VR[24][6], t7 = VR[24][7];
-      LV_VMADM(14, 21, 23, 0, t0);
-      LV_VMADM(14, 21, 23, 1, t1);
-      LV_VMADM(14, 21, 23, 2, t2);
-      LV_VMADM(14, 21, 23, 3, t3);
-      LV_VMADM(14, 21, 23, 4, t4);
-      LV_VMADM(14, 21, 23, 5, t5);
-      LV_VMADM(14, 21, 23, 6, t6);
-      LV_VMADM(14, 21, 23, 7, t7);
-    }
-    { i16 t0 = VR[23][0], t1 = VR[23][1], t2 = VR[23][2], t3 = VR[23][3], t4 = VR[23][4], t5 = VR[23][5], t6 = VR[23][6], t7 = VR[23][7];
-      LV_VMADN(15, 22, 24, 0, t0);
-      LV_VMADN(15, 22, 24, 1, t1);
-      LV_VMADN(15, 22, 24, 2, t2);
-      LV_VMADN(15, 22, 24, 3, t3);
-      LV_VMADN(15, 22, 24, 4, t4);
-      LV_VMADN(15, 22, 24, 5, t5);
-      LV_VMADN(15, 22, 24, 6, t6);
-      LV_VMADN(15, 22, 24, 7, t7);
-    }
-    { i16 t0 = VR[23][0], t1 = VR[23][1], t2 = VR[23][2], t3 = VR[23][3], t4 = VR[23][4], t5 = VR[23][5], t6 = VR[23][6], t7 = VR[23][7];
-      LV_VMADH(1, 21, 23, 0, t0);
-      LV_VMADH(1, 21, 23, 1, t1);
-      LV_VMADH(1, 21, 23, 2, t2);
-      LV_VMADH(1, 21, 23, 3, t3);
-      LV_VMADH(1, 21, 23, 4, t4);
-      LV_VMADH(1, 21, 23, 5, t5);
-      LV_VMADH(1, 21, 23, 6, t6);
-      LV_VMADH(1, 21, 23, 7, t7);
-    }
-    { i16 t1 = VR[22][1], t5 = VR[22][5];
-      LN_VADDC(17, 26, 22, 0, t1);
-      LN_VADDC(17, 26, 22, 1, t1);
-      LN_VADDC(17, 26, 22, 2, t1);
-      LN_VADDC(17, 26, 22, 4, t5);
-      LN_VADDC(17, 26, 22, 5, t5);
-      LN_VADDC(17, 26, 22, 6, t5);
-      LN_VADDC(17, 26, 22, 7, t5);
-    }
     ANDI(0x31ef7fff);
-    { i16 t1 = VR[21][1], t5 = VR[21][5];
-      LN_VADD(1, 25, 21, 0, t1);
-      LN_VADD(1, 25, 21, 1, t1);
-      LN_VADD(1, 25, 21, 2, t1);
-      LN_VADD(1, 25, 21, 4, t5);
-      LN_VADD(1, 25, 21, 5, t5);
-      LN_VADD(1, 25, 21, 6, t5);
-      LN_VADD(1, 25, 21, 7, t5);
-    }
-    { i16 t2 = VR[26][2], t6 = VR[26][6];
-      LN_VADDC(17, 22, 22, 0, t2);
-      LN_VADDC(17, 22, 22, 1, t2);
-      LN_VADDC(17, 22, 22, 2, t2);
-      LN_VADDC(17, 22, 22, 3, t2);
-      LN_VADDC(17, 22, 22, 4, t6);
-      LN_VADDC(17, 22, 22, 5, t6);
-      LN_VADDC(17, 22, 22, 6, t6);
-      LN_VADDC(17, 22, 22, 7, t6);
-    }
     SPECIAL(0x000f7c00, 0);
-    { i16 t2 = VR[25][2], t6 = VR[25][6];
-      LN_VADD(49, 21, 21, 0, t2);
-      LN_VADD(49, 21, 21, 1, t2);
-      LN_VADD(49, 21, 21, 2, t2);
-      LN_VADD(49, 21, 21, 3, t2);
-      LN_VADD(49, 21, 21, 4, t6);
-      LN_VADD(49, 21, 21, 5, t6);
-      LN_VADD(49, 21, 21, 6, t6);
-      LN_VADD(49, 21, 21, 7, t6);
-    }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 0, t); }
+    { i16 t = VR[0][0]; LV_VMADN(1, 24, 0, 0, t); }
+    { i16 t = VR[28][0]; LN_VSUBC(17, 24, 24, 0, t); }
+    { i16 t = VR[27][0]; LN_VSUB(1, 23, 23, 0, t); }
+    { i16 t = VR[24][0]; LV_VMUDL(14, 21, 24, 0, t); }
+    { i16 t = VR[24][0]; LV_VMADM(14, 21, 23, 0, t); }
+    { i16 t = VR[23][0]; LV_VMADN(15, 22, 24, 0, t); }
+    { i16 t = VR[23][0]; LV_VMADH(1, 21, 23, 0, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 1, t); }
+    { i16 t = VR[0][1]; LV_VMADN(1, 24, 0, 1, t); }
+    { i16 t = VR[28][1]; LN_VSUBC(17, 24, 24, 1, t); }
+    { i16 t = VR[27][1]; LN_VSUB(1, 23, 23, 1, t); }
+    { i16 t = VR[24][1]; LV_VMUDL(14, 21, 24, 1, t); }
+    { i16 t = VR[24][1]; LV_VMADM(14, 21, 23, 1, t); }
+    { i16 t = VR[23][1]; LV_VMADN(15, 22, 24, 1, t); }
+    { i16 t = VR[23][1]; LV_VMADH(1, 21, 23, 1, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 2, t); }
+    { i16 t = VR[0][2]; LV_VMADN(1, 24, 0, 2, t); }
+    { i16 t = VR[28][2]; LN_VSUBC(17, 24, 24, 2, t); }
+    { i16 t = VR[27][2]; LN_VSUB(1, 23, 23, 2, t); }
+    { i16 t = VR[24][2]; LV_VMUDL(14, 21, 24, 2, t); }
+    { i16 t = VR[24][2]; LV_VMADM(14, 21, 23, 2, t); }
+    { i16 t = VR[23][2]; LV_VMADN(15, 22, 24, 2, t); }
+    { i16 t = VR[23][2]; LV_VMADH(1, 21, 23, 2, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 3, t); }
+    { i16 t = VR[0][3]; LV_VMADN(1, 24, 0, 3, t); }
+    { i16 t = VR[28][3]; LN_VSUBC(17, 24, 24, 3, t); }
+    { i16 t = VR[27][3]; LN_VSUB(1, 23, 23, 3, t); }
+    { i16 t = VR[24][3]; LV_VMUDL(14, 21, 24, 3, t); }
+    { i16 t = VR[24][3]; LV_VMADM(14, 21, 23, 3, t); }
+    { i16 t = VR[23][3]; LV_VMADN(15, 22, 24, 3, t); }
+    { i16 t = VR[23][3]; LV_VMADH(1, 21, 23, 3, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 4, t); }
+    { i16 t = VR[0][4]; LV_VMADN(1, 24, 0, 4, t); }
+    { i16 t = VR[28][4]; LN_VSUBC(17, 24, 24, 4, t); }
+    { i16 t = VR[27][4]; LN_VSUB(1, 23, 23, 4, t); }
+    { i16 t = VR[24][4]; LV_VMUDL(14, 21, 24, 4, t); }
+    { i16 t = VR[24][4]; LV_VMADM(14, 21, 23, 4, t); }
+    { i16 t = VR[23][4]; LV_VMADN(15, 22, 24, 4, t); }
+    { i16 t = VR[23][4]; LV_VMADH(1, 21, 23, 4, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 5, t); }
+    { i16 t = VR[0][5]; LV_VMADN(1, 24, 0, 5, t); }
+    { i16 t = VR[28][5]; LN_VSUBC(17, 24, 24, 5, t); }
+    { i16 t = VR[27][5]; LN_VSUB(1, 23, 23, 5, t); }
+    { i16 t = VR[24][5]; LV_VMUDL(14, 21, 24, 5, t); }
+    { i16 t = VR[24][5]; LV_VMADM(14, 21, 23, 5, t); }
+    { i16 t = VR[23][5]; LV_VMADN(15, 22, 24, 5, t); }
+    { i16 t = VR[23][5]; LV_VMADH(1, 21, 23, 5, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 6, t); }
+    { i16 t = VR[0][6]; LV_VMADN(1, 24, 0, 6, t); }
+    { i16 t = VR[28][6]; LN_VSUBC(17, 24, 24, 6, t); }
+    { i16 t = VR[27][6]; LN_VSUB(1, 23, 23, 6, t); }
+    { i16 t = VR[24][6]; LV_VMUDL(14, 21, 24, 6, t); }
+    { i16 t = VR[24][6]; LV_VMADM(14, 21, 23, 6, t); }
+    { i16 t = VR[23][6]; LV_VMADN(15, 22, 24, 6, t); }
+    { i16 t = VR[23][6]; LV_VMADH(1, 21, 23, 6, t); }
+    { i16 t = VR[31][5]; LV_VMUDM(15, 23, 23, 7, t); }
+    { i16 t = VR[0][7]; LV_VMADN(1, 24, 0, 7, t); }
+    { i16 t = VR[28][7]; LN_VSUBC(17, 24, 24, 7, t); }
+    { i16 t = VR[27][7]; LN_VSUB(1, 23, 23, 7, t); }
+    { i16 t = VR[24][7]; LV_VMUDL(14, 21, 24, 7, t); }
+    { i16 t = VR[24][7]; LV_VMADM(14, 21, 23, 7, t); }
+    { i16 t = VR[23][7]; LV_VMADN(15, 22, 24, 7, t); }
+    { i16 t = VR[23][7]; LV_VMADH(1, 21, 23, 7, t); }
+    { i16 t = VR[22][1]; LN_VADDC(17, 26, 22, 0, t); }
+    { i16 t = VR[21][1]; LN_VADD(1, 25, 21, 0, t); }
+    { i16 t = VR[22][1]; LN_VADDC(17, 26, 22, 1, t); }
+    { i16 t = VR[21][1]; LN_VADD(1, 25, 21, 1, t); }
+    { i16 t = VR[22][1]; LN_VADDC(17, 26, 22, 2, t); }
+    { i16 t = VR[21][1]; LN_VADD(1, 25, 21, 2, t); }
+    { i16 t = VR[22][5]; LN_VADDC(17, 26, 22, 4, t); }
+    { i16 t = VR[21][5]; LN_VADD(1, 25, 21, 4, t); }
+    { i16 t = VR[22][5]; LN_VADDC(17, 26, 22, 5, t); }
+    { i16 t = VR[21][5]; LN_VADD(1, 25, 21, 5, t); }
+    { i16 t = VR[22][5]; LN_VADDC(17, 26, 22, 6, t); }
+    { i16 t = VR[21][5]; LN_VADD(1, 25, 21, 6, t); }
+    { i16 t = VR[22][5]; LN_VADDC(17, 26, 22, 7, t); }
+    { i16 t = VR[21][5]; LN_VADD(1, 25, 21, 7, t); }
+    { i16 t = VR[26][2]; LN_VADDC(17, 22, 22, 0, t); }
+    { i16 t = VR[25][2]; LN_VADD(49, 21, 21, 0, t); }
+    { i16 t = VR[26][2]; LN_VADDC(17, 22, 22, 1, t); }
+    { i16 t = VR[25][2]; LN_VADD(49, 21, 21, 1, t); }
+    { i16 t = VR[26][2]; LN_VADDC(17, 22, 22, 2, t); }
+    { i16 t = VR[25][2]; LN_VADD(49, 21, 21, 2, t); }
+    { i16 t = VR[26][2]; LN_VADDC(17, 22, 22, 3, t); }
+    { i16 t = VR[25][2]; LN_VADD(49, 21, 21, 3, t); }
+    { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 4, t); }
+    { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 4, t); }
+    { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 5, t); }
+    { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 5, t); }
+    { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 6, t); }
+    { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 6, t); }
+    { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 7, t); }
+    { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 7, t); }
     inst_word = 0x488fd300; COP2(0x488fd300);
     SPECIAL(0x000f0c02, 0);
     inst_word = 0x4881cb00; COP2(0x4881cb00);
@@ -1039,37 +867,31 @@ L1af8:
     ACC_RELOAD_L();
     inst_word = 0x4b006576; COP2(0x4b006576);
     ACC_RELOAD_L();
-    { i16 t3 = VR[26][3];
-      LV_VMUDL(14, 1, 22, 0, t3);
-      LV_VMUDL(14, 1, 22, 1, t3);
-      LV_VMUDL(14, 1, 22, 2, t3);
-      LV_VMUDL(14, 1, 22, 3, t3);
-      LV_VMUDL(14, 1, 22, 4, t3);
-      LV_VMUDL(14, 1, 22, 5, t3);
-      LV_VMUDL(14, 1, 22, 6, t3);
-      LV_VMUDL(14, 1, 22, 7, t3);
-    }
     SPECIAL(0x000f79c3, 0);
-    { i16 t3 = VR[26][3];
-      LV_VMADM(14, 1, 21, 0, t3);
-      LV_VMADM(14, 1, 21, 1, t3);
-      LV_VMADM(14, 1, 21, 2, t3);
-      LV_VMADM(14, 1, 21, 3, t3);
-      LV_VMADM(14, 1, 21, 4, t3);
-      LV_VMADM(14, 1, 21, 5, t3);
-      LV_VMADM(14, 1, 21, 6, t3);
-      LV_VMADM(14, 1, 21, 7, t3);
-    }
-    { i16 t3 = VR[25][3];
-      LV_VMADN(14, 1, 22, 0, t3);
-      LV_VMADN(14, 1, 22, 1, t3);
-      LV_VMADN(14, 1, 22, 2, t3);
-      LV_VMADN(14, 1, 22, 3, t3);
-      LV_VMADN(14, 1, 22, 4, t3);
-      LV_VMADN(14, 1, 22, 5, t3);
-      LV_VMADN(14, 1, 22, 6, t3);
-      LV_VMADN(14, 1, 22, 7, t3);
-    }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 0, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 0, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 0, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 1, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 1, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 1, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 2, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 2, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 2, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 3, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 3, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 3, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 4, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 4, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 4, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 5, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 5, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 5, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 6, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 6, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 6, t); }
+    { i16 t = VR[26][3]; LV_VMUDL(14, 1, 22, 7, t); }
+    { i16 t = VR[26][3]; LV_VMADM(14, 1, 21, 7, t); }
+    { i16 t = VR[25][3]; LV_VMADN(14, 1, 22, 7, t); }
     /* 1b6c */
     { u32 c = (SR[15] != SR[0]);
     { i16 t3 = VR[25][3];
@@ -1083,80 +905,64 @@ L1af8:
       LV_VMADH(1, 1, 21, 7, t3);
     }
       if (c) goto L1b9c; }
-    { i16 t7 = VR[31][7];
-      LV_VMUDN(15, 22, 22, 0, t7);
-      LV_VMUDN(15, 22, 22, 1, t7);
-      LV_VMUDN(15, 22, 22, 2, t7);
-      LV_VMUDN(15, 22, 22, 3, t7);
-      LV_VMUDN(15, 22, 22, 4, t7);
-      LV_VMUDN(15, 22, 22, 5, t7);
-      LV_VMUDN(15, 22, 22, 6, t7);
-      LV_VMUDN(15, 22, 22, 7, t7);
-    }
-    { i16 t7 = VR[31][7];
-      LV_VMADH(1, 21, 21, 0, t7);
-      LV_VMADH(1, 21, 21, 1, t7);
-      LV_VMADH(1, 21, 21, 2, t7);
-      LV_VMADH(1, 21, 21, 3, t7);
-      LV_VMADH(1, 21, 21, 4, t7);
-      LV_VMADH(1, 21, 21, 5, t7);
-      LV_VMADH(1, 21, 21, 6, t7);
-      LV_VMADH(1, 21, 21, 7, t7);
-    }
-    { i16 t0 = VR[1][0], t4 = VR[1][4];
-      LV_VMULF(1, 1, 1, 0, t0);
-      LV_VMULF(1, 1, 1, 4, t4);
-    }
-    { i16 t0 = VR[22][0], t4 = VR[22][4];
-      LV_VMUDL(14, 8, 24, 0, t0);
-      LV_VMUDL(14, 8, 24, 1, t0);
-      LV_VMUDL(14, 8, 24, 2, t0);
-      LV_VMUDL(14, 8, 24, 3, t0);
-      LV_VMUDL(14, 8, 24, 4, t4);
-      LV_VMUDL(14, 8, 24, 5, t4);
-      LV_VMUDL(14, 8, 24, 6, t4);
-      LV_VMUDL(14, 8, 24, 7, t4);
-    }
-    { i16 t0 = VR[22][0], t4 = VR[22][4];
-      LV_VMADM(14, 8, 23, 0, t0);
-      LV_VMADM(14, 8, 23, 1, t0);
-      LV_VMADM(14, 8, 23, 2, t0);
-      LV_VMADM(14, 8, 23, 3, t0);
-      LV_VMADM(14, 8, 23, 4, t4);
-      LV_VMADM(14, 8, 23, 5, t4);
-      LV_VMADM(14, 8, 23, 6, t4);
-      LV_VMADM(14, 8, 23, 7, t4);
-    }
-    { i16 t0 = VR[21][0], t4 = VR[21][4];
-      LV_VMADN(14, 8, 24, 0, t0);
-      LV_VMADN(14, 8, 24, 1, t0);
-      LV_VMADN(14, 8, 24, 2, t0);
-      LV_VMADN(14, 8, 24, 3, t0);
-      LV_VMADN(14, 8, 24, 4, t4);
-      LV_VMADN(14, 8, 24, 5, t4);
-      LV_VMADN(14, 8, 24, 6, t4);
-      LV_VMADN(14, 8, 24, 7, t4);
-    }
-    { i16 t0 = VR[21][0], t4 = VR[21][4];
-      LV_VMADH(1, 8, 23, 0, t0);
-      LV_VMADH(1, 8, 23, 1, t0);
-      LV_VMADH(1, 8, 23, 2, t0);
-      LV_VMADH(1, 8, 23, 3, t0);
-      LV_VMADH(1, 8, 23, 4, t4);
-      LV_VMADH(1, 8, 23, 5, t4);
-      LV_VMADH(1, 8, 23, 6, t4);
-      LV_VMADH(1, 8, 23, 7, t4);
-    }
-    { i16 t0 = VR[1][0], t4 = VR[1][4];
-      LV_VMULF(1, 8, 8, 0, t0);
-      LV_VMULF(1, 8, 8, 1, t0);
-      LV_VMULF(1, 8, 8, 2, t0);
-      LV_VMULF(1, 8, 8, 3, t0);
-      LV_VMULF(1, 8, 8, 4, t4);
-      LV_VMULF(1, 8, 8, 5, t4);
-      LV_VMULF(1, 8, 8, 6, t4);
-      LV_VMULF(1, 8, 8, 7, t4);
-    }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 0, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 0, t); }
+    { i16 t = VR[1][0]; LV_VMULF(1, 1, 1, 0, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 1, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 1, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 2, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 2, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 3, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 3, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 4, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 4, t); }
+    { i16 t = VR[1][4]; LV_VMULF(1, 1, 1, 4, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 5, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 5, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 6, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 6, t); }
+    { i16 t = VR[31][7]; LV_VMUDN(15, 22, 22, 7, t); }
+    { i16 t = VR[31][7]; LV_VMADH(1, 21, 21, 7, t); }
+    { i16 t = VR[22][0]; LV_VMUDL(14, 8, 24, 0, t); }
+    { i16 t = VR[22][0]; LV_VMADM(14, 8, 23, 0, t); }
+    { i16 t = VR[21][0]; LV_VMADN(14, 8, 24, 0, t); }
+    { i16 t = VR[21][0]; LV_VMADH(1, 8, 23, 0, t); }
+    { i16 t = VR[1][0]; LV_VMULF(1, 8, 8, 0, t); }
+    { i16 t = VR[22][0]; LV_VMUDL(14, 8, 24, 1, t); }
+    { i16 t = VR[22][0]; LV_VMADM(14, 8, 23, 1, t); }
+    { i16 t = VR[21][0]; LV_VMADN(14, 8, 24, 1, t); }
+    { i16 t = VR[21][0]; LV_VMADH(1, 8, 23, 1, t); }
+    { i16 t = VR[1][0]; LV_VMULF(1, 8, 8, 1, t); }
+    { i16 t = VR[22][0]; LV_VMUDL(14, 8, 24, 2, t); }
+    { i16 t = VR[22][0]; LV_VMADM(14, 8, 23, 2, t); }
+    { i16 t = VR[21][0]; LV_VMADN(14, 8, 24, 2, t); }
+    { i16 t = VR[21][0]; LV_VMADH(1, 8, 23, 2, t); }
+    { i16 t = VR[1][0]; LV_VMULF(1, 8, 8, 2, t); }
+    { i16 t = VR[22][0]; LV_VMUDL(14, 8, 24, 3, t); }
+    { i16 t = VR[22][0]; LV_VMADM(14, 8, 23, 3, t); }
+    { i16 t = VR[21][0]; LV_VMADN(14, 8, 24, 3, t); }
+    { i16 t = VR[21][0]; LV_VMADH(1, 8, 23, 3, t); }
+    { i16 t = VR[1][0]; LV_VMULF(1, 8, 8, 3, t); }
+    { i16 t = VR[22][4]; LV_VMUDL(14, 8, 24, 4, t); }
+    { i16 t = VR[22][4]; LV_VMADM(14, 8, 23, 4, t); }
+    { i16 t = VR[21][4]; LV_VMADN(14, 8, 24, 4, t); }
+    { i16 t = VR[21][4]; LV_VMADH(1, 8, 23, 4, t); }
+    { i16 t = VR[1][4]; LV_VMULF(1, 8, 8, 4, t); }
+    { i16 t = VR[22][4]; LV_VMUDL(14, 8, 24, 5, t); }
+    { i16 t = VR[22][4]; LV_VMADM(14, 8, 23, 5, t); }
+    { i16 t = VR[21][4]; LV_VMADN(14, 8, 24, 5, t); }
+    { i16 t = VR[21][4]; LV_VMADH(1, 8, 23, 5, t); }
+    { i16 t = VR[1][4]; LV_VMULF(1, 8, 8, 5, t); }
+    { i16 t = VR[22][4]; LV_VMUDL(14, 8, 24, 6, t); }
+    { i16 t = VR[22][4]; LV_VMADM(14, 8, 23, 6, t); }
+    { i16 t = VR[21][4]; LV_VMADN(14, 8, 24, 6, t); }
+    { i16 t = VR[21][4]; LV_VMADH(1, 8, 23, 6, t); }
+    { i16 t = VR[1][4]; LV_VMULF(1, 8, 8, 6, t); }
+    { i16 t = VR[22][4]; LV_VMUDL(14, 8, 24, 7, t); }
+    { i16 t = VR[22][4]; LV_VMADM(14, 8, 23, 7, t); }
+    { i16 t = VR[21][4]; LV_VMADN(14, 8, 24, 7, t); }
+    { i16 t = VR[21][4]; LV_VMADH(1, 8, 23, 7, t); }
+    { i16 t = VR[1][4]; LV_VMULF(1, 8, 8, 7, t); }
     /* 1b94 */
     { u32 c = (SR[0] == SR[0]);
     { i16 t0 = VR[7][0], t1 = VR[7][1], t2 = VR[7][2], t3 = VR[7][3], t4 = VR[7][4], t5 = VR[7][5], t6 = VR[7][6], t7 = VR[7][7];
@@ -1171,16 +977,14 @@ L1af8:
     }
       if (c) goto L1bb0; }
 L1b9c:
-    { i16 t0 = VR[1][0], t1 = VR[1][1], t2 = VR[1][2], t3 = VR[1][3], t4 = VR[1][4], t5 = VR[1][5], t6 = VR[1][6], t7 = VR[1][7];
-      LV_VMULF(13, 1, 1, 0, t0);
-      LV_VMULF(12, 1, 1, 1, t1);
-      LV_VMULF(12, 1, 1, 2, t2);
-      LV_VMULF(13, 1, 1, 3, t3);
-      LV_VMULF(13, 1, 1, 4, t4);
-      LV_VMULF(12, 1, 1, 5, t5);
-      LV_VMULF(12, 1, 1, 6, t6);
-      LV_VMULF(13, 1, 1, 7, t7);
-    }
+    { i16 t = VR[1][0]; LV_VMULF(13, 1, 1, 0, t); }
+    { i16 t = VR[1][1]; LV_VMULF(12, 1, 1, 1, t); }
+    { i16 t = VR[1][2]; LV_VMULF(12, 1, 1, 2, t); }
+    { i16 t = VR[1][3]; LV_VMULF(13, 1, 1, 3, t); }
+    { i16 t = VR[1][4]; LV_VMULF(13, 1, 1, 4, t); }
+    { i16 t = VR[1][5]; LV_VMULF(12, 1, 1, 5, t); }
+    { i16 t = VR[1][6]; LV_VMULF(12, 1, 1, 6, t); }
+    { i16 t = VR[1][7]; LV_VMULF(13, 1, 1, 7, t); }
     inst_word = 0x4b007073; COP2(0x4b007073);
     ACC_RELOAD_L();
     inst_word = 0x4b005073; COP2(0x4b005073);
