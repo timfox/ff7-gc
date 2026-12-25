@@ -181,6 +181,10 @@ int mapRegister(int reg){
 	}
 	regMap[reg].dirty = 0; // If it hasn't previously been mapped, its clean
 	// A constant that was flushed stays known, the load below reads that value
+	// Only the LSW is loaded here. The MSW stays in memory and may not be the sign (or zero) extension
+	// of the LSW (64-bit ops or the interpreter wrote it), so a stale 'sign' from the last writer of this
+	// gpr must not be used to fake the MSW later: mark it 'load from memory' (-1).
+	regMap[reg].sign = -1;
 	// Iterate over the HW registers and find one that's available
 	int available = getAvailableHWReg();
 	if(available >= 0){
@@ -212,7 +216,10 @@ RegMapping mapRegister64(int reg){
 				if(lru.hi >= 0) availableRegs[lru.hi] = 1;
 				regMap[reg].map.hi = lru.lo;
 			}
-			if(regMap[reg].sign){
+			if(regMap[reg].sign < 0){
+				// Clean LSW-only mapping: the real MSW is in memory
+				GEN_LWZ(regMap[reg].map.hi, (reg*8)+offsetof(R4300,gpr), DYNAREG_R4300);
+			} else if(regMap[reg].sign){
 				// Sign extend to 64-bits
 				GEN_SRAWI(regMap[reg].map.hi, regMap[reg].map.lo, 31);
 			} else {
