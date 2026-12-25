@@ -1979,6 +1979,7 @@ extern int ff7_vtx_hook(u32 *pc);
 extern int ff7_strip_hook(u32 *pc);
 extern int ff7_disp_hook(u32 *pc);
 extern int ff7_dma_hook(u32 *pc);
+extern int ff7_blk_hook(u32 *pc);
 #endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
@@ -2023,6 +2024,9 @@ NOINLINE void run_task(void)
 #endif
 #if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NODMA)
         if (PC == 0x208u) { u32 npc; if (ff7_dma_hook(&npc)) { PC = npc; continue; } }
+#endif
+#if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NOBLK)
+        if (PC == 0x730u || PC == 0x750u) { u32 npc = PC; if (ff7_blk_hook(&npc)) { PC = npc; continue; } }
 #endif
 #if defined(FF7_TRI) && defined(FF7_VTX) && !defined(FF7_NODISP)
         if (PC == 0x40u) { u32 npc; if (ff7_disp_hook(&npc)) { PC = npc; continue; } }
