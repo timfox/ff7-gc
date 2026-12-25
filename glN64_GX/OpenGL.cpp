@@ -2393,6 +2393,8 @@ void OGL_ApplyPendingClears()
 #ifdef FF7_DIAG
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
+// 0 = clear the whole EFB; N = only the top N N64 rows (RDP.cpp: a short off-screen pass must not wipe the visible screen)
+unsigned int OGL_GXclearRows;
 void OGL_GXclearEFB()
 {
 #ifdef FF7_DIAG
@@ -2432,14 +2434,17 @@ void OGL_GXclearEFB()
 	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
 	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
 	f32 ZmaxDepth = (f32) -0xFFFFFF/0x1000000;
+	f32 clearBottom = (f32) OGL.height;
+	if (OGL_GXclearRows) { f32 b = (f32)OGL_GXclearRows * OGL.GXscaleY * ((f32)OGL.height / (f32)OGL.GXheight); if (b < clearBottom) clearBottom = b; }
+	OGL_GXclearRows = 0;
 	GX_Begin(GX_QUADS, GX_VTXFMT0, 4);
 		GX_Position3f32(0.0f, 0.0f, ZmaxDepth);
 		GX_Color4u8(OGL.GXclearColor.r, OGL.GXclearColor.g, OGL.GXclearColor.b, OGL.GXclearColor.a); 
 		GX_Position3f32((f32) OGL.width, 0.0f, ZmaxDepth);
 		GX_Color4u8(OGL.GXclearColor.r, OGL.GXclearColor.g, OGL.GXclearColor.b, OGL.GXclearColor.a); 
-		GX_Position3f32((f32) OGL.width,(f32) OGL.height, ZmaxDepth);
+		GX_Position3f32((f32) OGL.width,clearBottom, ZmaxDepth);
 		GX_Color4u8(OGL.GXclearColor.r, OGL.GXclearColor.g, OGL.GXclearColor.b, OGL.GXclearColor.a); 
-		GX_Position3f32(0.0f,(f32) OGL.height, ZmaxDepth);
+		GX_Position3f32(0.0f,clearBottom, ZmaxDepth);
 		GX_Color4u8(OGL.GXclearColor.r, OGL.GXclearColor.g, OGL.GXclearColor.b, OGL.GXclearColor.a); 
 	GX_End();
 

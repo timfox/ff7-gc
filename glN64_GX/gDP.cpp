@@ -1158,11 +1158,10 @@ static void _gDPFillRDRAM( s32 ulx, s32 uly, s32 lrx, s32 lry )
 // pepa's FF7 demo composes its field background into off-screen RGBA16 images with a fill rect and many COPY-mode
 // texrects, then the CPU/RSP and later LoadTile read them from RDRAM. The EFB path never put those pixels in RDRAM
 // (and 512x512 does not fit the EFB), so they are rasterised straight into RDRAM here.
+BOOL RDP_lleSwTarget();
 static BOOL _gDPSwTarget()
 {
-	return glN64_lleSwRaster && gDP.colorImage.size == G_IM_SIZ_16b && gDP.colorImage.format == G_IM_FMT_RGBA &&
-	       gDP.colorImage.width != VI.width && gDP.colorImage.width != 0 &&
-	       gDP.colorImage.address != gDP.depthImageAddress && gDP.colorImage.address < RDRAMSize;
+	return glN64_lleSwRaster && RDP_lleSwTarget();
 }
 
 static inline BOOL _gDPSwTexel( const gDPTile *tl, s32 c, s32 r, u16 *out )

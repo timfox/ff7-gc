@@ -408,7 +408,12 @@ static void RDP_LLESetTImg( u32 w0, u32 w1 )
 }
 
 extern char glN64_useFrameBufferTextures;
-void FrameBuffer_ReadEFBToRDRAM( u32 address, u32 stride, u32 w, u32 h );
+void FrameBuffer_ReadEFBToRDRAM( u32 address, u32 stride, u32 w, u32 h, BOOL keyed );
+void FrameBuffer_Remove( struct FrameBuffer *buffer );
+struct FrameBuffer *FrameBuffer_GetBuffer( u32 startAddress );
+void FrameBuffer_SaveBuffer( u32 address, u16 size, u16 width, u16 height );
+void FrameBuffer_RestoreBuffer( u32 address, u16 size, u16 width );
+#define RDP_LLE_EFBSAVE_ADDR 0x100	/* private key of the EFB copy kept while a pass renders into the EFB */
 static void RDP_LLEInit()
 {
 	// LLE (rdpq/libdragon) games render into off-screen RGBA16 color images and read them back as textures
@@ -498,32 +503,40 @@ void RDP_LLEFlushTris() { RDP_LLETriEnd(); }
 // pepa's FF7 demo goes to 0x5c9840, 328 wide): GX draws them into the EFB, so when the game switches to another
 // colour image (or syncs) the EFB is read back into that image's RDRAM, where the copy texrects/loads that
 // consume it look. Same predicate as the software rasteriser's target (gDP.cpp _gDPSwTarget).
-static u32 s_swTriImg, s_swTriStride, s_swTriW, s_swTriH;
-static BOOL RDP_lleSwTriTarget()
-{
-	return gDP.colorImage.size == G_IM_SIZ_16b && gDP.colorImage.format == G_IM_FMT_RGBA && gDP.colorImage.width != VI.width &&
-	       gDP.colorImage.width != 0 && gDP.colorImage.address != gDP.depthImageAddress && gDP.colorImage.address < RDRAMSize;
-}
+BOOL RDP_lleSwTarget();
+static u32 s_swTriImg, s_swTriStride, s_swTriW, s_swTriH, s_swTriN; static BOOL s_swTriSmall; static f32 s_swSc[4];
 static void RDP_LLEFlushSwTarget()
 {
 	if (!s_swTriImg) return;
 	RDP_LLETriEnd();
-	FrameBuffer_ReadEFBToRDRAM( s_swTriImg, s_swTriStride, s_swTriW, s_swTriH );
-	s_swTriImg = 0;
+#ifdef FF7_BTLTRACE
+	{ static unsigned int np; if (np++ < 400) SYS_Report("[FF7] ARENAPASS f=%u img=%06x stride=%u scissor=%.1f,%.1f,%.1f,%.1f ntri=%u fill=%08x\n", RDP_lleFrames, (unsigned)s_swTriImg, (unsigned)s_swTriStride, s_swSc[0], s_swSc[1], s_swSc[2], s_swSc[3], s_swTriN, (unsigned)gDP.fillColor.color); }
+#endif
+	FrameBuffer_ReadEFBToRDRAM( s_swTriImg, s_swTriStride, s_swTriW, s_swTriH, s_swTriSmall );
+	if (s_swTriSmall && FrameBuffer_GetBuffer( RDP_LLE_EFBSAVE_ADDR ))
+		FrameBuffer_RestoreBuffer( RDP_LLE_EFBSAVE_ADDR, G_IM_SIZ_16b, (u16)VI.width );
+	s_swTriImg = 0; s_swTriN = 0;
 }
 
 static void RDP_LLETriangle( u32 op, const u32 *c )
 {
-	if (RDP_lleSwTriTarget())
+	if (RDP_lleSwTarget())
 	{
 		if (s_swTriImg != gDP.colorImage.address)
 		{
 			RDP_LLEFlushSwTarget();
 			s_swTriImg = gDP.colorImage.address; s_swTriStride = gDP.colorImage.width;
-			float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-			OGL_ClearColorBuffer( black );
+			// A short pass (the UI/banner cache: a few rows) must leave the visible screen in the EFB alone: keep a copy of the
+			// rows it overwrites and put them back, and read back only the pixels its triangles touched (magenta key).
+			// A tall pass (the arena scene) owns the whole EFB, the game redraws the screen from it afterwards.
+			s_swTriSmall = (gDP.scissor.lry <= 128.0f) ? TRUE : FALSE;
+			float key[4] = { 1.0f, 0.0f, 1.0f, 1.0f }, black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			if (s_swTriSmall) FrameBuffer_SaveBuffer( RDP_LLE_EFBSAVE_ADDR, G_IM_SIZ_16b, (u16)VI.width, (u16)(ceilf( gDP.scissor.lry ) + 2) );
+			{ extern unsigned int OGL_GXclearRows; OGL_GXclearRows = s_swTriSmall ? (u32)ceilf( gDP.scissor.lry ) : 0; }
+			OGL_ClearColorBuffer( s_swTriSmall ? key : black );
 			OGL_ClearDepthBuffer();
 		}
+		s_swTriN++; s_swSc[0] = gDP.scissor.ulx; s_swSc[1] = gDP.scissor.uly; s_swSc[2] = gDP.scissor.lrx; s_swSc[3] = gDP.scissor.lry;
 		s_swTriW = (u32)ceilf( gDP.scissor.lrx ); s_swTriH = (u32)ceilf( gDP.scissor.lry );
 	}
 
@@ -713,12 +726,46 @@ void RDP_lleNoteOrigin( u32 origin )
 		if (RDP_lleShown[i] == origin) return;
 	if (RDP_lleShownN < 8) RDP_lleShown[RDP_lleShownN++] = origin;
 }
+static BOOL RDP_lleIsShown( u32 address )
+{
+	for (unsigned int i = 0; i < RDP_lleShownN; i++)
+		if (address >= RDP_lleShown[i] && address < RDP_lleShown[i] + 0x2000) return TRUE;
+	return FALSE;
+}
+// A 16-bit RGBA colour image the game never shows (an off-screen render target: the arena image, the UI/banner cache, ...).
+// Fills and texrects into it are rasterised straight into RDRAM, triangles are read back from the EFB (see below).
+BOOL RDP_lleSwTarget()
+{
+	if (gDP.colorImage.size != G_IM_SIZ_16b || gDP.colorImage.format != G_IM_FMT_RGBA || gDP.colorImage.width == 0 ||
+	    gDP.colorImage.address == gDP.depthImageAddress || gDP.colorImage.address >= RDRAMSize) return FALSE;
+	if (gDP.colorImage.width != VI.width) return TRUE;
+	return (RDP_lleFlips >= 8 && RDP_lleShownN >= 2 && !RDP_lleIsShown( gDP.colorImage.address )) ? TRUE : FALSE;
+}
 static BOOL RDP_lleOffscreenTarget()
 {
 	if (RDP_lleFlips < 8 || RDP_lleShownN < 2 || gDP.colorImage.width != (u32)VI.width) return FALSE;
-	for (unsigned int i = 0; i < RDP_lleShownN; i++)
-		if (gDP.colorImage.address >= RDP_lleShown[i] && gDP.colorImage.address < RDP_lleShown[i] + 0x2000) return FALSE;
+	if (RDP_lleIsShown( gDP.colorImage.address )) return FALSE;
+	if (RDP_lleSwTarget()) return FALSE;	// rendered into RDRAM instead of being dropped
 	return TRUE;
+}
+
+// 32-bit colour images that are never shown (libdragon scratch images: the game saves screen blocks and rendered
+// characters into them and blits them back). We cannot render into them (they would share the single EFB), so
+// anything that later reads from them would show whatever RDRAM held: solid blue/black boxes. Remember where they are
+// and drop texrects sourced from them.
+static u32 RDP_lleAuxLo[4], RDP_lleAuxHi[4];
+static unsigned int RDP_lleAuxN;
+static void RDP_lleNoteAux()
+{
+	const u32 lo = gDP.colorImage.address, hi = lo + gDP.colorImage.width * 4 * 240;
+	for (unsigned int i = 0; i < RDP_lleAuxN; i++) if (RDP_lleAuxLo[i] == lo) return;
+	if (RDP_lleAuxN < 4) { RDP_lleAuxLo[RDP_lleAuxN] = lo; RDP_lleAuxHi[RDP_lleAuxN] = hi; RDP_lleAuxN++; }
+}
+static BOOL RDP_lleReadsAux()
+{
+	const u32 a = gDP.textureImage.address;
+	for (unsigned int i = 0; i < RDP_lleAuxN; i++) if (a >= RDP_lleAuxLo[i] && a < RDP_lleAuxHi[i]) return TRUE;
+	return FALSE;
 }
 
 // Returns TRUE if a SYNC_FULL was executed (caller raises the DP interrupt).
@@ -797,11 +844,14 @@ BOOL RDP_ProcessList()
 			} else trun = 0;
 		}
 #endif
+#ifndef FF7_BTLIMG
+#define FF7_BTLIMG 0x800000
+#endif
 #ifdef FF7_BTLTRACE
 		{	// BTLTRACE=N: from the N-th SetColorImage 0x800000 log 4 frames as run-length segments (colour image, op class, tile, timg, rect)
 			static unsigned int arm, lf = ~0u, nline, fr0 = ~0u, tris, lastTris; static struct { u32 ci, w, ts, timg, cls, n; u32 r0[4], r1[4]; } sg; static int have;
 			extern unsigned int ff7_bt_on; bool tracing = (fr0 != ~0u && RDP_lleFrames >= fr0 && RDP_lleFrames < fr0 + 6 && nline < 4000);
-			if (op == 0x3F && (w1 & 0xFFFFFF) == 0x800000 && fr0 == ~0u && lastTris > 1500 && ++arm == FF7_BTLTRACE) fr0 = RDP_lleFrames;
+			if (op == 0x3F && (w1 & 0xFFFFFF) == FF7_BTLIMG && fr0 == ~0u && lastTris > 1500 && ++arm == FF7_BTLTRACE) fr0 = RDP_lleFrames;
 			if (op >= 0x08 && op <= 0x0F) tris++; else if (op == 0x29) { lastTris = tris; tris = 0; }
 			ff7_bt_on = tracing;
 			if (tracing) {
@@ -809,7 +859,7 @@ BOOL RDP_ProcessList()
 				if (op >= 0x08 && op <= 0x0F) cls = 1;
 				else if (op == 0x24 || op == 0x25) { cls = 2 + (u32)gDP.otherMode.cycleType; rr[0] = (w1 >> 12) & 0xFFF; rr[1] = w1 & 0xFFF; rr[2] = (w0 >> 12) & 0xFFF; rr[3] = w0 & 0xFFF; }
 				else if (op == 0x36) { cls = 8 + (u32)gDP.otherMode.cycleType; rr[0] = (w1 >> 12) & 0xFFF; rr[1] = w1 & 0xFFF; rr[2] = (w0 >> 12) & 0xFFF; rr[3] = w0 & 0xFFF; }
-				bool special = (op == 0x3F || op == 0x3E || op == 0x3D || op == 0x29);
+				bool special = (op == 0x3F || op == 0x3E || op == 0x29 || op == 0x2D || op == 0x37 || op == 0x2F);
 				if (cls && have && sg.cls == cls && sg.ci == gDP.colorImage.address && sg.timg == gDP.textureImage.address && (cls == 1 || sg.ts == ts)) { sg.n++; memcpy(sg.r1, rr, sizeof rr); }
 				else {
 					if (have) { SYS_Report("[FF7] BT f=%u SEG ci=%06x/w%u cls=%u n=%u tile=%02x timg=%06x r0=%u,%u,%u,%u r1=%u,%u,%u,%u\n", RDP_lleFrames, sg.ci, sg.w, sg.cls, sg.n, sg.ts, sg.timg, sg.r0[0], sg.r0[1], sg.r0[2], sg.r0[3], sg.r1[0], sg.r1[1], sg.r1[2], sg.r1[3]); nline++; have = 0; }
@@ -861,9 +911,17 @@ BOOL RDP_ProcessList()
 		if (((op >= 0x08 && op <= 0x0F) || op == 0x24 || op == 0x25 || (op == 0x36 && gDP.colorImage.address != gDP.depthImageAddress)) && RDP_lleOffscreenTarget())
 		{
 			if (!(op >= 0x08 && op <= 0x0F)) RDP_LLEBeginFrame();	// keep the frame bookkeeping, draw nothing
+			if (gDP.colorImage.size == G_IM_SIZ_32b) RDP_lleNoteAux();
 			cur += len;
 			continue;
 		}
+		if ((op == 0x24 || op == 0x25) && RDP_lleAuxN && RDP_lleReadsAux())
+		{
+			RDP_LLEBeginFrame();	// texrect sourced from a scratch image we never rendered into: draw nothing
+			cur += len;
+			continue;
+		}
+		if (s_swTriImg && (op == 0x24 || op == 0x25 || op == 0x36)) RDP_LLEFlushSwTarget();	// keep draw order between EFB triangles and RDRAM rects
 		if (op == 0x29)
 		{
 			RDP_LLEFlushSwTarget();
