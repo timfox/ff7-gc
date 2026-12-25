@@ -46,6 +46,22 @@ CXXFLAGS += -DFF7_VTXVERIFY
 CFLAGS += -DFF7_VTXVERIFY
 endif
 
+# FF7_MIX=1: native pre-decoded libdragon audio RSP overlays (rsp_hle/ff7_ovl.h; opt-in, see audio LOG)
+ifdef FF7_MIX
+ifndef FF7_MIXVERIFY
+CXXFLAGS += -DFF7_MIX
+CFLAGS += -DFF7_MIX
+endif
+endif
+ifdef FF7_MIXVERIFY
+CXXFLAGS += -DFF7_MIXVERIFY
+CFLAGS += -DFF7_MIXVERIFY
+endif
+ifdef FF7_MIX_PREROT
+CXXFLAGS += -DFF7_MIX_PREROT
+CFLAGS += -DFF7_MIX_PREROT
+endif
+
 # Makefile variables and targets used in all builds
 
 CC  := $(DEVKITPPC)/bin/powerpc-eabi-gcc

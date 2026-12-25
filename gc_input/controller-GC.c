@@ -139,6 +139,11 @@ static int _GetKeys(int Control, BUTTONS * Keys, controller_config_t* config)
 		case 2:
 			if (t >= 200 && t < 1800 && ((t - 200) % 200) < 180) b |= PAD_BUTTON_B;
 			if (t >= 1850 && t < 1860) b |= PAD_BUTTON_A;
+			break;		case 3: /* music (PCM8) only */
+			if (t >= 150 && t < 160) b |= PAD_TRIGGER_L;
+			break;
+		case 4: /* looped Opus laser only, held */
+			if (t >= 150 && t < 6000) b |= PAD_BUTTON_B;
 			break;
 		}
 	}
