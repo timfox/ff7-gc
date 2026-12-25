@@ -798,6 +798,8 @@ unsigned int ff7_bt_on;
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 unsigned int ff7_rdpdump_on;	// 1 while the FF7_RDPDUMP-th list is processed: Textures.cpp/gDP.cpp then log loads
 #endif
+// Lowest scissor row (in game rows) the game has used on a screen buffer since the video mode last changed; 0 = unknown.
+float RDP_lleScissorMax = 0.0f;
 BOOL RDP_ProcessList()
 {
 	static BOOL inited = FALSE;
@@ -816,6 +818,11 @@ BOOL RDP_ProcessList()
 		u32 w1 = *(const u32*)&mem[cur + 4];
 		u32 op = (w0 >> 24) & 0x3F;
 		u32 len = RDP_CmdLength( op );
+		if (op == 0x2D && gDP.colorImage.width == (u32)VI.width && RDP_lleFlips >= 8 && RDP_lleShownN >= 2 && RDP_lleIsShown( gDP.colorImage.address ))
+		{	// SetScissor into a screen buffer: remember the lowest row the game ever draws (VI_GX_presentEFB blanks below it)
+			const float lry = (float)(w1 & 0xFFF) / 4.0f;
+			if (lry > RDP_lleScissorMax) RDP_lleScissorMax = lry;
+		}
 		if (cur + len > end) break;	// incomplete command, resume when DPC_END advances
 
 		if (!(op >= 0x08 && op <= 0x0F)) RDP_LLETriEnd();

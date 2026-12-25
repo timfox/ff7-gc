@@ -90,6 +90,13 @@ void VI_UpdateSize()
 	if (VI.width == 0) VI.width = 320;
 	if (VI.height == 0) VI.height = 240;
 
+	{	// the video mode changed: forget the drawn height (RDP.cpp), it is learnt again from the scissors
+		extern float RDP_lleScissorMax;
+		static u32 vStartPrev, yScalePrev, widthRegPrev;
+		const u32 vs = *REG.VI_V_START, ys = *REG.VI_Y_SCALE, wr = *REG.VI_WIDTH;
+		if (vs != vStartPrev || ys != yScalePrev || wr != widthRegPrev) RDP_lleScissorMax = 0.0f;
+		vStartPrev = vs; yScalePrev = ys; widthRegPrev = wr;
+	}
 	if (VI.width != widthPrev)
 	{
 		if (widthPrev != 0)
@@ -212,7 +219,43 @@ void VI_GX_presentEFB()
 	{	// A low-level RDP game owns its colour images: frames that only redraw part of the screen (pepa's battle
 		// UI on top of a scene drawn earlier) rely on the rest of the buffer still being there, so do not clear.
 		extern unsigned int RDP_lleFrames;
-		GX_CopyDisp(VI.xfb[VI.which_fb], RDP_lleFrames ? GX_FALSE : GX_TRUE);
+		extern float RDP_lleScissorMax;
+		// Rows below the game's own image (it draws RDP_lleScissorMax game rows; VI.height may be a few rows more) hold
+		// whatever the EFB had there: copy only the image rows to the XFB and keep the rest of the XFB black.
+		// Display copy only: neither the EFB nor RDRAM is written. A game that draws every row gets the full copy.
+		u32 xr = vmode->xfbHeight;
+		if (RDP_lleFrames && RDP_lleScissorMax >= 16.0f && VI.height > 0 && vmode->efbHeight > 0)
+		{
+			const float efbY = OGL.GXorigY + RDP_lleScissorMax * OGL.GXscaleY;
+			const u32 r = ((u32)(efbY * (float)vmode->xfbHeight / (float)vmode->efbHeight + 0.5f)) & ~1u;
+			if (r >= 16 && r < xr) xr = r;
+		}
+		if (xr < vmode->xfbHeight)
+		{
+			static u32 blanked[4] = { 0, 0, 0, 0 };
+			const u32 w = VI.which_fb & 3;
+			if (blanked[w] != xr)
+			{	// first reduced copy into this XFB (or a new height): black out the rows the copy will not write
+				GX_DrawDone();
+				u32 *p = (u32*)VI.xfb[VI.which_fb] + (xr * vmode->fbWidth) / 2;
+				const u32 n = ((u32)vmode->xfbHeight - xr) * vmode->fbWidth / 2;
+				for (u32 i = 0; i < n; i++) p[i] = 0x10801080;	// YUY2 black
+				DCFlushRange(p, n * 4);
+				blanked[w] = xr;
+			}
+			const u32 er = (u32)((float)xr * (float)vmode->efbHeight / (float)vmode->xfbHeight + 0.5f);
+			GX_SetDispCopySrc( 0, 0, vmode->fbWidth, er );
+			GX_SetDispCopyDst( vmode->fbWidth, xr );
+			GX_SetDispCopyYScale( GX_GetYScaleFactor( er, xr ) );
+			GX_CopyDisp(VI.xfb[VI.which_fb], GX_FALSE);
+			GX_SetDispCopySrc( 0, 0, vmode->fbWidth, vmode->efbHeight );
+			GX_SetDispCopyDst( vmode->fbWidth, vmode->xfbHeight );
+			GX_SetDispCopyYScale( GX_GetYScaleFactor( vmode->efbHeight, vmode->xfbHeight ) );
+		}
+		else
+		{
+			GX_CopyDisp(VI.xfb[VI.which_fb], RDP_lleFrames ? GX_FALSE : GX_TRUE);
+		}
 	}
 	GX_SetDrawSync(VI.which_fb);
 	gSP.changed &= ~CHANGED_COLORBUFFER;
