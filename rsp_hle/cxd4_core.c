@@ -66,6 +66,7 @@ void export_SP_memory(void) {}
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #include "ff7_vtx.h"
+#include "ff7_strip.h"
 #endif
 
 static struct hle_t *g_h;
