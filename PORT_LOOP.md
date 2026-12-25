@@ -56,3 +56,6 @@ Run pepa's Final Fantasy VII N64 demo (libdragon preview + tiny3d, 8 MB Expansio
 
 ## 2026-12-25 session 59 - Stage 4: divide-group ops inlined in the native vertex loop (-6.7% ticks/call)
 - DOLs dols/ff7-gc_v359 (DIAG), v360 (VTXVERIFY). VTXNATIVE 19,700 vs 21,120 ticks/call; VTXVERIFY 0 mismatches (05 n=39,501, 04 n=11,001). Next: VCH/VCL flags in locals (fuse across independent vector loads/stores) and inline CFC2; then 0x814 matrix chain. NOT playable; Stage 4 unfinished.
+
+## 2026-12-25 session 62 - Stage 4: sign-split VCH lane macro in the native vertex loop (-3.8% ticks/call)
+- DOLs v365 (VTXVERIFY, 0 mismatches: 05 n=40,001, 04 n=12,001), v366 (DIAG). VTXNATIVE 17,733 vs 18,432 ticks/call. Offline harness tools/ff7/test_vch.c (200M cases, 0 diffs). Next: same for VCL, then the 0x814 matrix chain. NOT playable; Stage 4 unfinished.
