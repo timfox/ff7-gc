@@ -53,3 +53,6 @@ Run pepa's Final Fantasy VII N64 demo (libdragon preview + tiny3d, 8 MB Expansio
 - Verification (v357, Core=1, cpufb=1, ~200 s): VTXVERIFY 05 n=53,001 mismatches=0 skipped=0; 04 n=24,001 mismatches=0; 0 ASSERT/CRITICAL/Exception.
 - Measured (v358, 05, FF7_DIAG): VTXNATIVE 21,119-21,127 ticks/call vs 21,951-21,960 (v351): -3.8%. Screenshot v358_05.full.png shows the textured, shaded model.
 - Not done: scalar rewrite of the 0x8b8 block (VCH/VCL/NR), COP2() calls for VRCP/VRCPH/VMOV (still generic, 22 sites), audio real time (~55%), real hardware. 05 ~38-40 fps in Dolphin, NOT claimed playable; Stage 4 is not finished.
+
+## 2026-12-25 session 59 - Stage 4: divide-group ops inlined in the native vertex loop (-6.7% ticks/call)
+- DOLs dols/ff7-gc_v359 (DIAG), v360 (VTXVERIFY). VTXNATIVE 19,700 vs 21,120 ticks/call; VTXVERIFY 0 mismatches (05 n=39,501, 04 n=11,001). Next: VCH/VCL flags in locals (fuse across independent vector loads/stores) and inline CFC2; then 0x814 matrix chain. NOT playable; Stage 4 unfinished.
