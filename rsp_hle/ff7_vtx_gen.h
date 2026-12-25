@@ -5,7 +5,12 @@
 #define FF7_VTX_ENTRY 0x814
 #ifdef FF7_DIAG
 unsigned int ff7_vblk[256];
+#ifdef FF7_VTXPROF
+unsigned long long ff7_vtick[256]; unsigned int ff7_vlt; int ff7_vli;
+#define VBLK(i) do { unsigned int t_ = ff7_tb(); ff7_vblk[i]++; ff7_vtick[ff7_vli] += t_ - ff7_vlt; ff7_vli = (i); ff7_vlt = ff7_tb(); } while (0)
+#else
 #define VBLK(i) (ff7_vblk[i]++)
+#endif
 #else
 #define VBLK(i) ((void)0)
 #endif

@@ -67,10 +67,21 @@ int ff7_vtx_hook(u32 *pc)
 #else
 #ifdef FF7_DIAG
     { static unsigned long long acc; static unsigned int n; unsigned int t0 = ff7_tb();
+#ifdef FF7_VTXPROF
+      ff7_vli = 255; ff7_vlt = ff7_tb(); t0 = ff7_vlt;
+      ff7_vtx_native(); ff7_vtick[ff7_vli] += ff7_tb() - ff7_vlt; acc += (unsigned int)(ff7_tb() - t0);
+#else
       ff7_vtx_native(); acc += (unsigned int)(ff7_tb() - t0);
+#endif
       if (++n == 2000) { FF7_DIAG_CALL(ff7_diag_printf("VTXNATIVE %u calls avg %u timebase ticks, total calls %u", n, (unsigned)(acc / n), ff7_vtx_stat[0])); acc = 0; n = 0;
         { static int rep; if (++rep % 5 == 1) { char b[200]; int o = 0, i; static const int ix[] = {0,3,29,33,42,44,129,143,147,150,157,188,229,234};
-          for (i = 0; i < 14; i++) o += snprintf(b + o, sizeof b - o, "%x:%u ", 0x808 + ix[i] * 4, ff7_vblk[ix[i]]); FF7_DIAG_CALL(ff7_diag_printf("VBLK %s", b)); } } } }
+          for (i = 0; i < 14; i++) o += snprintf(b + o, sizeof b - o, "%x:%u ", 0x808 + ix[i] * 4, ff7_vblk[ix[i]]); FF7_DIAG_CALL(ff7_diag_printf("VBLK %s", b));
+#ifdef FF7_VTXPROF
+          { unsigned long long tot = 0; for (i = 0; i < 256; i++) tot += ff7_vtick[i]; o = 0;
+            for (i = 0; i < 256; i++) if (ff7_vtick[i] * 200ull > tot && o < 180) o += snprintf(b + o, sizeof b - o, "%x:%.1f%% ", i == 255 ? 0 : 0x808 + i * 4, 100.0 * ff7_vtick[i] / tot);
+            FF7_DIAG_CALL(ff7_diag_printf("VTXPROF tot=%llu %s", tot, b)); }
+#endif
+          } } } }
 #else
     ff7_vtx_native();
 #endif
