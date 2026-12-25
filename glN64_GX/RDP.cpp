@@ -771,6 +771,7 @@ static BOOL RDP_lleOffscreenTarget()
 // characters into them and blits them back). We cannot render into them (they would share the single EFB), so
 // anything that later reads from them would show whatever RDRAM held: solid blue/black boxes. Remember where they are
 // and drop texrects sourced from them.
+static BOOL s_lleFbLoad = FALSE;
 static u32 RDP_lleAuxLo[4], RDP_lleAuxHi[4];
 static unsigned int RDP_lleAuxN;
 static void RDP_lleNoteAux()
@@ -936,6 +937,21 @@ BOOL RDP_ProcessList()
 		if ((op == 0x24 || op == 0x25) && RDP_lleAuxN && RDP_lleReadsAux())
 		{
 			RDP_LLEBeginFrame();	// texrect sourced from a scratch image we never rendered into: draw nothing
+			cur += len;
+			continue;
+		}
+		// A texture loaded from the colour image the game is drawing into reads the frame being built. That frame lives in
+		// the EFB here; RDRAM only holds an old copy of it, so a texrect that samples it would composite stale pixels over
+		// the picture (bigtex builds its screen strip by strip like this). The EFB already holds the right pixels: draw nothing.
+		if (op == 0x30 || op == 0x33 || op == 0x34)
+		{
+			const u32 ta = gDP.textureImage.address, ca = gDP.colorImage.address;
+			if (RDP_lleFlips >= 8 && RDP_lleShownN >= 2 && RDP_lleIsShown( ca ) && ta >= ca && ta < ca + 0x25800) s_lleFbLoad = TRUE;
+		}
+		if ((op == 0x24 || op == 0x25) && s_lleFbLoad)
+		{
+			s_lleFbLoad = FALSE;
+			RDP_LLEBeginFrame();
 			cur += len;
 			continue;
 		}
