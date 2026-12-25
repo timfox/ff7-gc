@@ -705,12 +705,19 @@ BOOL RDP_ProcessList()
 			else ff7_diag_printf("RDPD %02x %08x %08x", op, w0, w1); }
 		  if (op == 0x29) dframe++; }
 #endif
-#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
-		{ static unsigned int ndraw[2]; int ti = gDP.colorImage.address == 0x498f80 ? 0 : gDP.colorImage.address == 0x518fc0 ? 1 : -1;
-		  if (ti >= 0 && (op == 0x24 || op == 0x25 || op == 0x36 || (op >= 0x08 && op <= 0x0F)) && ndraw[ti]++ < 70)
-			ff7_diag_printf("TGT%d op=%02x cyc=%d mux=%08x%08x timg=%06x f%u s%u tlut=%d scis=%.0f,%.0f-%.0f,%.0f w0=%08x w1=%08x", ti, op, (int)gDP.otherMode.cycleType,
-				(unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.textureImage.address, (unsigned)gDP.textureImage.format, (unsigned)gDP.textureImage.size,
-				(int)gDP.otherMode.textureLUT, gDP.scissor.ulx, gDP.scissor.uly, gDP.scissor.lrx, gDP.scissor.lry, w0, w1); }
+#ifdef FF7_DIAG
+		{ static unsigned int nc; u32 ta = gDP.textureImage.address;
+		  if (op == 0x36 && gDP.colorImage.width != VI.width && gDP.colorImage.width < 300 && gDP.colorImage.address != 0 && nc++ < 20)
+			ff7_diag_printf("FILLX img=%06x w=%u fill=%08x", (unsigned)gDP.colorImage.address, (unsigned)gDP.colorImage.width, (unsigned)gDP.fillColor.color);
+		  static unsigned int nu; if (nu < 60 && gDP.colorImage.width == VI.width && ta >= 0x53e600 && ta < 0x54d000 && (op == 0x24 || op == 0x25 || (op >= 0x08 && op <= 0x0F)) && RDP_lleFrames > 400) { nu++;
+			ff7_diag_printf("USEX op=%02x cyc=%d timg=%06x f%u s%u mux=%08x%08x om=%08x/%08x", op, (int)gDP.otherMode.cycleType, (unsigned)ta, (unsigned)gDP.textureImage.format, (unsigned)gDP.textureImage.size,
+				(unsigned)gDP.combine.muxs0, (unsigned)gDP.combine.muxs1, (unsigned)gDP.otherMode.h, (unsigned)gDP.otherMode.l); } }
+#endif
+#ifdef FF7_DIAG
+		{ static unsigned int nd2; if (gDP.colorImage.width != VI.width && gDP.colorImage.address != 0 && gDP.colorImage.size == 2 && RDP_lleFrames > 400 && gDP.colorImage.address != 0x498f80 && gDP.colorImage.address != 0x518fc0 &&
+		      (op == 0x24 || op == 0x25 || op == 0x36 || (op >= 0x08 && op <= 0x0F)) && nd2++ < 400)
+			ff7_diag_printf("TGTX img=%06x w=%u op=%02x cyc=%d tlut=%d tfmt=%u/%u timg=%06x w0=%08x w1=%08x", (unsigned)gDP.colorImage.address, (unsigned)gDP.colorImage.width, op, (int)gDP.otherMode.cycleType,
+				(int)gDP.otherMode.textureLUT, (unsigned)gSP.textureTile[0]->format, (unsigned)gSP.textureTile[0]->size, (unsigned)gDP.textureImage.address, w0, w1); }
 #endif
 #ifdef FF7_DIAG
 		if (op == 0x29) { static unsigned int hf; if ((hf++ & 31) == 0 && hf < 3000) { unsigned int h0 = 2166136261u, h1 = 2166136261u, h2 = 2166136261u, z = 0; u32 k;
