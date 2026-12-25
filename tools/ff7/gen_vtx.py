@@ -50,7 +50,8 @@ ALL_FLAGS = {(k, i) for k in FL for i in LANES}
 ALL_ACC = {(k, i) for k in ('aL', 'aM', 'aH') for i in LANES}
 ALLV = {('v', r, i) for r in range(32) for i in LANES}
 EXIT_ALL = ALLV | ALL_FLAGS | ALL_ACC | {('div',)}
-EXIT_RSPQ = ALL_FLAGS | ALL_ACC | {('div',)} | {('v', r, i) for r in (0, 30, 31) for i in LANES}
+RELAX = os.environ.get('FF7_VTX_RELAX', '1') == '1'  # ACC/flags/DIV are dead at RSPQ_Loop (every later command writes them before reading)
+EXIT_RSPQ = {('v', r, i) for r in (0, 30, 31) for i in LANES} | (set() if RELAX else ALL_FLAGS | ALL_ACC | {('div',)})
 BIT = {'v': 1, 'aL': 2, 'aM': 4, 'aH': 8, 'co': 16, 'ne': 32, 'comp': 64, 'clip': 128, 'vce': 256}
 def alu_items(name, e, vd, vs, vt, i):
     R = [('v', vs, i), ('v', vt, sel(e, i))]; Wr = [('v', vd, i)]
@@ -235,6 +236,7 @@ def cond(w):
     raise Exception('cond %08x' % w)
 def go(t, pc_at):
     if IN(t) and t in labels: return 'goto L%x;' % t
+    if RELAX and (t & 0xFFF) == 0x3c: return '{ ff7_vtx_exitpc = 0x3c; return; }'
     return '{ ACC_STORE_ALL(); ff7_vtx_exitpc = 0x%x; return; }' % (t & 0xFFF)
 a = BASE
 while a < END:
