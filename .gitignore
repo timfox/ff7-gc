@@ -2,3 +2,4 @@
 *.elf
 *.dol
 *.map
+rsp_hle/ff7_aot_gen.h

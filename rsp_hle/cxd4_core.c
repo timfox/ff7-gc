@@ -211,12 +211,15 @@ unsigned int cxd4_run(struct hle_t *h)
             o = 0; for (k = 0; k < 1024; k += 8) { unsigned int sm = 0; int q; for (q = 0; q < 8; q++) sm += ff7_rsp_pchist[k + q];
                 if (sm * 100ull > t2 && o < 200) o += snprintf(b + o, sizeof b - o, "%03x:%u%% ", k * 4, (unsigned)(sm * 100ull / t2)); }
             ff7_diag_printf("PCHIST %s", b);
-            { extern unsigned int ff7_ovl_pchist[8][256], ff7_ovl_sig[8], ff7_ovl_n; unsigned int ov;
+            { extern unsigned int ff7_ovl_pchist[12][1024], ff7_ovl_sig[12], ff7_ovl_n; unsigned int ov;
               for (ov = 0; ov < ff7_ovl_n; ov++) { unsigned int ot = 0, j;
-                for (j = 0; j < 256; j++) ot += ff7_ovl_pchist[ov][j];
-                o = snprintf(b, sizeof b, "OVL%u sig=%08x instr=%u(%u%%):", ov, ff7_ovl_sig[ov], ot, (unsigned)(ot * 100ull / (t2 ? t2 : 1)));
-                for (j = 0; j < 256; j++) if (ff7_ovl_pchist[ov][j] * 25ull > ot && o < 200) o += snprintf(b + o, sizeof b - o, " %03x:%u%%", j * 16, (unsigned)(ff7_ovl_pchist[ov][j] * 100ull / ot));
-                ff7_diag_printf("%s", b); } } }
+                for (j = 0; j < 1024; j++) ot += ff7_ovl_pchist[ov][j];
+                ff7_diag_printf("OVL%u sig=%08x instr=%u(%u%%)", ov, ff7_ovl_sig[ov], ot, (unsigned)(ot * 100ull / (t2 ? t2 : 1)));
+                /* interpreted-instruction counts per word PC: every word above 0.5% of the image, 8 per line */
+                for (j = 0, o = 0; j < 1024; j++) if (ff7_ovl_pchist[ov][j] * 200ull > ot) {
+                    o += snprintf(b + o, sizeof b - o, " %03x:%u", j * 4, ff7_ovl_pchist[ov][j]);
+                    if (o > 150) { ff7_diag_printf("PCW %08x%s", ff7_ovl_sig[ov], b); o = 0; } }
+                if (o) ff7_diag_printf("PCW %08x%s", ff7_ovl_sig[ov], b); } } }
     }
 #endif
     *h->sp_pc &= 0xFFC;

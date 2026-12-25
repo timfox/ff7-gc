@@ -5,6 +5,11 @@ CFLAGS += -DFF7_DIAG
 LDFLAGS += -Wl,--wrap=exit -Wl,--wrap=_exit -Wl,--wrap=abort -Wl,--wrap=SYS_ResetSystem -Wl,--wrap=__assert_func
 endif
 
+ifdef FF7_IMEMDUMP
+CXXFLAGS += -DFF7_IMEMDUMP
+CFLAGS += -DFF7_IMEMDUMP
+endif
+
 ifdef FF7_RDPDUMP
 CXXFLAGS += -DFF7_RDPDUMP=$(FF7_RDPDUMP)
 CFLAGS += -DFF7_RDPDUMP=$(FF7_RDPDUMP)
@@ -77,6 +82,16 @@ ifdef FF7_TEST_AUTORETURN
 CXXFLAGS += -DFF7_TEST_AUTORETURN
 endif
 
+# FF7_AOT=1: offline-translated RSP overlays (rsp_hle/ff7_aot_gen.h, tools/ff7/gen_ovl.py --imem); FF7_AOT_VERIFY=1 runs native vs interpreter and compares
+ifdef FF7_AOT_VERIFY
+FF7_MIXVERIFY=1
+FF7_AOT=1
+endif
+ifdef FF7_AOT
+CXXFLAGS += -DFF7_AOT -DFF7_AOT_ONLY
+CFLAGS += -DFF7_AOT -DFF7_AOT_ONLY
+FF7_MIX=1
+endif
 # FF7_MIX=1: native pre-decoded libdragon audio RSP overlays (rsp_hle/ff7_ovl.h; opt-in, see audio LOG)
 ifdef FF7_MIX
 ifndef FF7_MIXVERIFY

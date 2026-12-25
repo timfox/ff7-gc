@@ -244,6 +244,22 @@ static inline unsigned int ff7_ovt_tbr(void) { unsigned int t; __asm__ volatile(
 #define FF7_OVT_N 40
 unsigned long long ff7_ovt_tb[FF7_OVT_N]; unsigned int ff7_ovt_sig[FF7_OVT_N], ff7_ovt_w[FF7_OVT_N][4], ff7_ovt_kick[FF7_OVT_N], ff7_ovt_n, ff7_ovt_cur = FF7_OVT_N - 1, ff7_ovt_t0;
 static void ff7_ovt_charge(void) { unsigned int t = ff7_ovt_tbr(); ff7_ovt_tb[ff7_ovt_cur] += (unsigned int)(t - ff7_ovt_t0); ff7_ovt_t0 = t; }
+#ifdef FF7_IMEMDUMP
+extern void ff7_diag_printf(const char *fmt, ...);
+static unsigned int ff7_ovt_dumped[FF7_OVT_N], ff7_ovt_cursig;
+/* FF7_DIAG+FF7_IMEMDUMP only: print the whole IMEM once per image the first time it has run (offline AOT input; never committed) */
+static void ff7_ovt_dump(void)
+{
+    unsigned int k, j, o;
+    if (ff7_ovt_cur >= FF7_OVT_N - 1 || ff7_ovt_dumped[ff7_ovt_cur]) return;
+    ff7_ovt_dumped[ff7_ovt_cur] = 1;
+    for (k = 0; k < 0x1000; k += 32) {
+        char ln[80];
+        for (o = 0, j = 0; j < 32; j += 4) o += snprintf(ln + o, sizeof ln - o, "%08x", (unsigned)*(pi32)(IMEM + k + j));
+        ff7_diag_printf("IMEMD %08x %03x %s", ff7_ovt_sig[ff7_ovt_cur], k, ln);
+    }
+}
+#endif
 static void ff7_ovt_ident(void)
 {
     unsigned int sig = 0, k;
@@ -1977,16 +1993,16 @@ PROFILE_MODE void COP2(u32 inst)
 unsigned int ff7_rsp_hist[64], ff7_rsp_vhist[64], ff7_rsp_lshist[2][32], ff7_rsp_pchist[1024];
 /* per-overlay PC histogram: overlays share IMEM addresses, so bucket by an IMEM signature
    recomputed after each IMEM DMA (ids in order of first appearance, max 8) */
-unsigned int ff7_ovl_pchist[8][256], ff7_ovl_sig[8], ff7_ovl_n, ff7_ovl_cur, ff7_ovl_gen = ~0u;
+unsigned int ff7_ovl_pchist[12][1024], ff7_ovl_sig[12], ff7_ovl_n, ff7_ovl_cur, ff7_ovl_gen = ~0u;
 static void ff7_ovl_update(void)
 {
     unsigned int sig = 0, k;
     for (k = 0x400; k < 0x1000; k += 0x40) sig = (sig << 5 | sig >> 27) ^ *(pi32)(IMEM + k);
     for (k = 0; k < ff7_ovl_n; k++) if (ff7_ovl_sig[k] == sig) break;
-    if (k == ff7_ovl_n) { if (ff7_ovl_n < 8) ff7_ovl_sig[ff7_ovl_n++] = sig; else k = 7; }
+    if (k == ff7_ovl_n) { if (ff7_ovl_n < 12) ff7_ovl_sig[ff7_ovl_n++] = sig; else k = 11; }
     ff7_ovl_cur = k; ff7_ovl_gen = ff7_imem_gen;
 }
-#define FF7_HIST(w) do { if (ff7_ovl_gen != ff7_imem_gen) ff7_ovl_update(); ff7_ovl_pchist[ff7_ovl_cur][(PC >> 4) & 255]++; \
+#define FF7_HIST(w) do { if (ff7_ovl_gen != ff7_imem_gen) ff7_ovl_update(); ff7_ovl_pchist[ff7_ovl_cur][(PC >> 2) & 1023]++; \
     ff7_rsp_pchist[(PC >> 2) & 1023]++; unsigned int _o = (w) >> 26; ff7_rsp_hist[_o]++; \
     if (_o == 022) ff7_rsp_vhist[(w) & 63]++; \
     else if (_o == 062) ff7_rsp_lshist[0][((w) >> 11) & 31]++; \
@@ -1998,7 +2014,7 @@ static void ff7_ovl_update(void)
 extern int ff7_vtx_hook(u32 *pc);
 #endif
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
-extern int ff7_mix_hook(u32 pc, u32 *npc);
+extern int ff7_mix_hook(u32 pc, u32 *npc);   /* 0 not run, 1 ran (continue at *npc), 2 ran and the RSP is halted at *npc */
 unsigned short ff7_ovlx_entry[1024];         /* native program entry bitmask per IMEM word (rsp_hle/ff7_ovl.h) */
 unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native program matches IMEM */
 #endif
@@ -2023,7 +2039,7 @@ NOINLINE void run_task(void)
     for (;;) {
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
-        if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; if (ff7_mix_hook(PC, &npc)) { PC = npc; continue; } }
+        if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; int hr = ff7_mix_hook(PC, &npc); if (hr) { PC = npc; if (hr == 2) goto RSP_halted_CPU_exit_point; continue; } }
 #endif
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == t3d_hook_tri) { u32 npc; int r;
@@ -2188,6 +2204,9 @@ RSP_halted_CPU_exit_point:
     GET_RCP_REG(SP_PC_REG) = 0x04001000 | FIT_IMEM(PC);
 #ifdef FF7_OVT
     ff7_ovt_charge();
+#ifdef FF7_IMEMDUMP
+    ff7_ovt_dump();
+#endif
 #endif
 
     return;

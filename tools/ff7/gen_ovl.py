@@ -23,16 +23,23 @@ ap.add_argument('elf'); ap.add_argument('out'); ap.add_argument('P')
 ap.add_argument('--load', type=lambda x: int(x, 0), default=0x1000)
 ap.add_argument('--hi', type=lambda x: int(x, 0), default=0)
 ap.add_argument('--inline', action='store_true')
+ap.add_argument('--imem', nargs=2, type=lambda x: int(x, 0), metavar=('LO', 'HI'), help='ELF arg is a 4 KB IMEM dump (work/speed-v001/dumps, never in git): translate IMEM [LO,HI)')
+ap.add_argument('--cop0', action='store_true', help='run MFC0/MTC0 natively through the interpreter COP0() (stop after a DMA into IMEM or SP halt/yield)')
 ap.add_argument('--generic', default='', help='comma list of ls,sc,vu: emit the interpreter\'s generic decode calls for that class (debug)')
 A = ap.parse_args()
 GEN = set(x for x in A.generic.split(',') if x)
 elf, out, P = A.elf, A.out, A.P
 OBJCOPY = os.environ.get('OBJCOPY', 'mips64-elf-objcopy')
-with tempfile.TemporaryDirectory() as td:
-    b = os.path.join(td, 't.bin')
-    subprocess.check_call([OBJCOPY, '-O', 'binary', '-j', '.text', elf, b])
-    data = open(b, 'rb').read()
 LINK = 0x1000
+if A.imem:
+    data = open(elf, 'rb').read()
+    if len(data) != 0x1000: sys.exit('IMEM dump must be 4096 bytes')
+    data = data[A.imem[0]:A.imem[1]]; LINK = 0x1000 + A.imem[0]; A.load = LINK
+else:
+    with tempfile.TemporaryDirectory() as td:
+        b = os.path.join(td, 't.bin')
+        subprocess.check_call([OBJCOPY, '-O', 'binary', '-j', '.text', elf, b])
+        data = open(b, 'rb').read()
 n = len(data) & ~3
 if A.hi: n = min(n, A.hi - LINK)
 BASE = A.load
@@ -47,14 +54,17 @@ def f(w): return (w >> 26, (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31, (w >>
 def is_br(w):
     op, rs, rt, rd, sa, fn = f(w)
     return op in (1, 2, 3, 4, 5, 6, 7) or (op == 0 and fn in (8, 9))
-def no_native(w):
+def no_native_slot(w):
     op, rs, rt, rd, sa, fn = f(w)
     return op == 0x10 or (op == 0 and fn == 13)   # COP0, BREAK
+def no_native(w):
+    op, rs, rt, rd, sa, fn = f(w)
+    return (op == 0x10 and not A.cop0) or (op == 0 and fn == 13)
 if REL:
     for a, w in words.items():
         if f(w)[0] in (2, 3): sys.exit('absolute j/jal at %x in a relocated overlay' % a)
 delay = {a + 4 for a, w in words.items() if is_br(w)}
-bad_br = {a for a, w in words.items() if is_br(w) and (a + 4 not in words or no_native(words[a + 4]))}
+bad_br = {a for a, w in words.items() if is_br(w) and (a + 4 not in words or no_native_slot(words[a + 4]))}
 labels = {a for a, w in words.items() if a not in delay and not no_native(w) and a not in bad_br}
 LAT = {0: 'VMULF', 4: 'VMUDL', 5: 'VMUDM', 6: 'VMUDN', 7: 'VMUDH', 8: 'VMACF', 12: 'VMADL', 13: 'VMADM', 14: 'VMADN', 15: 'VMADH',
        16: 'VADD', 17: 'VSUB', 20: 'VADDC', 21: 'VSUBC', 32: 'VLT', 35: 'VGE', 39: 'VMRG', 42: 'VOR'}
@@ -182,6 +192,10 @@ while a < END:
             emit('  ff7_%s_exitpc = t; goto DISPATCH; }' % P)
         a += 8
         continue
+    if op == 0x10:
+        emit('/* %x */' % a)
+        emit('COP0(0x%08x); if (ff7_imem_gen != g0 || (GET_RCP_REG(SP_STATUS_REG) & SP_STATUS_HALT)) { ff7_aot_halt = (GET_RCP_REG(SP_STATUS_REG) & SP_STATUS_HALT) != 0; ff7_%s_exitpc = 0x%x; return; }' % (w, P, (a + 4) & 0xFFF))
+        a += 4; continue
     instr(a, w); a += 4
 L.append('    ' + EXIT(END))
 lbl = [0] * 1024
@@ -192,6 +206,6 @@ with open(out, 'w') as fh:
     fh.write('#define FF7_%s_SIG 0x%08xu\n#define FF7_%s_BASE 0x%x\n#define FF7_%s_END 0x%x\n' % (P.upper(), sig, P.upper(), BASE - 0x1000, P.upper(), END - 0x1000))
     fh.write('static const unsigned char ff7_%s_entry[1024] = {%s};\n' % (P, ','.join(map(str, lbl))))
     fh.write('static unsigned int ff7_%s_exitpc;\n' % P)
-    fh.write('static void ff7_%s_native(u32 pc)\n{\n    ff7_%s_exitpc = pc;\nDISPATCH:\n    switch (ff7_%s_exitpc) {\n%s\n    default: return;\n    }\n%s\n}\n'
+    fh.write('static void ff7_%s_native(u32 pc)\n{\n    u32 g0 = ff7_imem_gen; (void)g0;\n    ff7_%s_exitpc = pc;\nDISPATCH:\n    switch (ff7_%s_exitpc) {\n%s\n    default: return;\n    }\n%s\n}\n'
              % (P, P, P, cases, '\n'.join(L)))
 print('ok %s sig %08x imem %x..%x entries %d %s' % (P, sig, BASE - 0x1000, END - 0x1000, len(labels), stat))

@@ -9,15 +9,26 @@
  * FF7_MIXVERIFY: run native, then the interpreter from the same snapshot to the same exit PC, compare all.
  * Included in cxd4_core.c (same TU as the cxd4 interpreter). Enabled with FF7_MIX=1 / FF7_MIXVERIFY=1. */
 static ALIGNED i16 ff7_ovl_sh[8];
+int ff7_aot_halt;           /* a native COP0 left the RSP halted/yielded: the run loop must stop at the exit PC */
+#ifndef FF7_AOT_ONLY
 #include "ff7_ovl_gen.h"
+#endif
+#ifdef FF7_AOT
+#include "ff7_aot_gen.h"   /* tools/ff7/gen_ovl.py --imem ... --cop0 (FF7 demo overlays, translated offline) */
+#endif
 
 typedef struct { unsigned int base, end, sig; const unsigned char *entry; void (*fn)(u32); unsigned int *exitpc; const char *name; } ff7_ovl_prog;
 #define FF7_PROG(x, X) { FF7_##X##_BASE, FF7_##X##_END, FF7_##X##_SIG, ff7_##x##_entry, ff7_##x##_native, &ff7_##x##_exitpc, #x }
 static const ff7_ovl_prog ff7_ovl_progs[] = {
+#ifndef FF7_AOT_ONLY
     FF7_PROG(mix, MIX), FF7_PROG(imdct, IMDCT),
     FF7_PROG(bfly2, BFLY2), FF7_PROG(bfly3, BFLY3), FF7_PROG(bfly4, BFLY4), FF7_PROG(bfly4m1, BFLY4M1),
     FF7_PROG(bfly5, BFLY5), FF7_PROG(postrot, POSTROT),
-#ifdef FF7_MIX_PREROT   /* diverges from the interpreter under FF7_MIXVERIFY (open, see audio LOG) */
+#endif
+#ifdef FF7_AOT
+    FF7_AOT_PROGS
+#endif
+#if defined(FF7_MIX_PREROT) && !defined(FF7_AOT_ONLY)   /* diverges from the interpreter under FF7_MIXVERIFY (open, see audio LOG) */
     FF7_PROG(prerot, PREROT),
 #endif
 };
@@ -84,6 +95,7 @@ int ff7_mix_hook(u32 pc, u32 *npc)
     {
         int i, j, bad = 0; char b[160]; int o = 0;
         mix_save(&ms0);
+        ff7_aot_halt = 0;
         ff7_ovl_progs[p].fn(pc); e = *ff7_ovl_progs[p].exitpc; mix_save(&msN);
         if (e == pc) { ff7_ovl_stat[p][1]++; mix_restore(&ms0); return 0; }
         mix_restore(&ms0);
@@ -106,15 +118,16 @@ int ff7_mix_hook(u32 pc, u32 *npc)
         }
         mix_restore(&msI);
         *npc = e;
-        return 1;
+        { int h = ff7_aot_halt; ff7_aot_halt = 0; return h ? 2 : 1; }
     }
 #else
+    ff7_aot_halt = 0;
     ff7_ovl_progs[p].fn(pc);
     e = *ff7_ovl_progs[p].exitpc;
     if (e == pc) { ff7_ovl_stat[p][1]++; return 0; }   /* not an entry after all: interpreter executes it */
     ff7_ovl_stat[p][0]++;
     *npc = e;
-    return 1;
+    return ff7_aot_halt ? 2 : 1;
 #endif
 }
 #ifdef FF7_DIAG
