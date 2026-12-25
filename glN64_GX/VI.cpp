@@ -153,6 +153,22 @@ extern void RDP_LLEFlushTris();
 // next frame. Present it when the game flips the VI origin instead: at that point the buffer is complete.
 void RDP_lleNoteOrigin(u32 origin);	// RDP.cpp
 static unsigned int viSinceOrigin = 0, viOriginPeriod = 0, viOriginCount = 0;
+// Frame completion: the game finished a screen buffer when it starts drawing into a different one. Present then,
+// from the EFB, which holds exactly that finished frame. viSinceBoundary counts VIs since the last such present.
+static unsigned int viSinceBoundary = 0, viBoundaryCount = 0;
+static BOOL VI_GX_boundaryActive()
+{
+	return (viBoundaryCount >= 4 && viSinceBoundary < 40) ? TRUE : FALSE;
+}
+void VI_GX_frameDone()
+{
+	extern unsigned int RDP_lleFrames;
+	if (RDP_lleFrames == 0 || OGL.frameBufferTextures) return;
+	viBoundaryCount++;
+	viSinceBoundary = 0;
+	if (gSP.changed & CHANGED_COLORBUFFER)
+		VI_GX_presentEFB();
+}
 
 extern "C" void VI_GX_originWritten(unsigned int newOrigin)
 {
@@ -165,6 +181,10 @@ extern "C" void VI_GX_originWritten(unsigned int newOrigin)
 	else if (viOriginCount >= 4)
 		viOriginPeriod = (viOriginPeriod * 3 + viSinceOrigin) / 4;
 	viSinceOrigin = 0;
+	// Once frame completion is tracked (see VI_GX_frameDone), a flip must not present: the EFB may already hold the
+	// first part of the NEXT frame (a half-drawn picture, missing panel / characters).
+	if (VI_GX_boundaryActive())
+		return;
 	if (gSP.changed & CHANGED_COLORBUFFER)
 		VI_GX_presentEFB();
 }
@@ -175,6 +195,8 @@ static BOOL VI_GX_presentAtVI()
 	extern unsigned int RDP_lleFrames;
 	if (RDP_lleFrames == 0 || OGL.frameBufferTextures || viOriginCount < 2)
 		return TRUE;
+	if (VI_GX_boundaryActive())
+		return FALSE;
 	return (++viSinceOrigin > 2 * viOriginPeriod + 4) ? TRUE : FALSE;
 }
 
@@ -200,6 +222,9 @@ void VI_GX_presentEFB()
 void VI_UpdateScreen()
 {
 	RDP_LLEFlushTris();
+#ifdef __GX__
+	if (viSinceBoundary < 1000000) viSinceBoundary++;
+#endif
 	if (GBI.current && GBI.current->type == F3DGOLDEN) {
 		F3DGOLDEN_NewFrame();
 	}

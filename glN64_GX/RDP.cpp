@@ -396,9 +396,12 @@ unsigned int RDP_lleCmds, RDP_lleFrames, RDP_lleSkipped, RDP_lleTris;
 // 32-texel image), so reading 12 bits made the image 3104 texels wide and every LOAD_TILE row after
 // the first came from the wrong RDRAM address (02_rdpqdemo tile noise).
 static void RDP_LLEFlushSwTarget();
+BOOL RDP_lleSwTarget();
+static void RDP_lleScreenSwitch( u32 w0, u32 w1 );
 static void RDP_LLESetCImg( u32 w0, u32 w1 )
 {
 	if ((w1 & 0x00FFFFFF) != gDP.colorImage.address) RDP_LLEFlushSwTarget();
+	RDP_lleScreenSwitch( w0, w1 );
 	gDPSetColorImage( _SHIFTR( w0, 21, 3 ), _SHIFTR( w0, 19, 2 ), _SHIFTR( w0, 0, 10 ) + 1, w1 & 0x00FFFFFF );
 }
 
@@ -731,6 +734,21 @@ static BOOL RDP_lleIsShown( u32 address )
 	for (unsigned int i = 0; i < RDP_lleShownN; i++)
 		if (address >= RDP_lleShown[i] && address < RDP_lleShown[i] + 0x2000) return TRUE;
 	return FALSE;
+}
+static u32 RDP_lleLastScreen;
+void RDP_LLEFlushTris();
+static void RDP_lleScreenSwitch( u32 w0, u32 w1 )
+{
+	// The game starts drawing into a different screen buffer: the previous one is a finished frame. Present it now
+	// (the EFB holds exactly that frame), never at a VI origin flip / VI time while the next frame is half drawn.
+	// Screen buffers = 16b RGBA images of the VI width that the game has shown (never the arena / UI cache / depth).
+	const u32 a = w1 & 0x00FFFFFF;
+	if (_SHIFTR( w0, 19, 2 ) == G_IM_SIZ_16b && _SHIFTR( w0, 0, 10 ) + 1 == (u32)VI.width && a != gDP.depthImageAddress &&
+	    RDP_lleFlips >= 8 && RDP_lleShownN >= 2 && RDP_lleIsShown( a ))
+	{
+		if (RDP_lleLastScreen && RDP_lleLastScreen != a) { RDP_LLEFlushTris(); VI_GX_frameDone(); }
+		RDP_lleLastScreen = a;
+	}
 }
 // A 16-bit RGBA colour image the game never shows (an off-screen render target: the arena image, the UI/banner cache, ...).
 // Fills and texrects into it are rasterised straight into RDRAM, triangles are read back from the EFB (see below).

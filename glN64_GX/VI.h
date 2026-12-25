@@ -32,6 +32,7 @@ void VI_UpdateSize();
 void VI_UpdateScreen();
 #ifdef __GX__
 void VI_GX_presentEFB();
+void VI_GX_frameDone();
 #endif
 
 #ifdef __GX__
