@@ -68,6 +68,7 @@ void export_SP_memory(void) {}
 #include "ff7_vtx.h"
 #include "ff7_strip.h"
 #include "ff7_disp.h"
+#include "ff7_dma.h"
 #endif
 
 static struct hle_t *g_h;
