@@ -52,21 +52,21 @@ static void ovl_revalidate(void)
     if (!ovl_valid) ff7_ovlx_badgen = ff7_imem_gen;   /* run_task skips the hook until the next IMEM write */
 }
 #ifdef FF7_MIXVERIFY
-typedef struct { u8 dmem[0x1000]; u32 sr[32]; i16 vr[32][8]; i16 vacc[3][8]; i16 cf[5][8]; s32 divin, divout; int dph; u32 cr[16]; } mix_snap;
+typedef struct { u8 dmem[0x1000]; u32 sr[32]; i16 vr[32][N << VR_STATIC_WRAPAROUND]; i16 vacc[3][8]; i16 cf[5][8]; s32 divin, divout; int dph; u32 cr[16]; i16 vres[8]; } mix_snap;
 static mix_snap ms0, msI, msN;
 static void mix_save(mix_snap *s)
 {
     int i;
     memcpy(s->dmem, DMEM, 0x1000); memcpy(s->sr, SR, sizeof s->sr); memcpy(s->vr, VR, sizeof s->vr); memcpy(s->vacc, VACC, sizeof s->vacc);
     memcpy(s->cf[0], cf_ne, 16); memcpy(s->cf[1], cf_co, 16); memcpy(s->cf[2], cf_clip, 16); memcpy(s->cf[3], cf_comp, 16); memcpy(s->cf[4], cf_vce, 16);
-    s->divin = DivIn; s->divout = DivOut; s->dph = DPH; for (i = 0; i < 16; i++) s->cr[i] = *CR[i];
+    s->divin = DivIn; s->divout = DivOut; s->dph = DPH; for (i = 0; i < 16; i++) s->cr[i] = *CR[i]; memcpy(s->vres, V_result, 16);
 }
 static void mix_restore(const mix_snap *s)
 {
     int i;
     memcpy(DMEM, s->dmem, 0x1000); memcpy(SR, s->sr, sizeof s->sr); memcpy(VR, s->vr, sizeof s->vr); memcpy(VACC, s->vacc, sizeof s->vacc);
     memcpy(cf_ne, s->cf[0], 16); memcpy(cf_co, s->cf[1], 16); memcpy(cf_clip, s->cf[2], 16); memcpy(cf_comp, s->cf[3], 16); memcpy(cf_vce, s->cf[4], 16);
-    DivIn = s->divin; DivOut = s->divout; DPH = s->dph; for (i = 0; i < 16; i++) *CR[i] = s->cr[i];
+    DivIn = s->divin; DivOut = s->divout; DPH = s->dph; for (i = 0; i < 16; i++) *CR[i] = s->cr[i]; memcpy(V_result, s->vres, 16);
 }
 #endif
 /* pc: IMEM offset of the instruction the interpreter is about to execute. Returns 1 with *npc = the exit
@@ -83,22 +83,48 @@ int ff7_mix_hook(u32 pc, u32 *npc)
 #ifdef FF7_MIXVERIFY
     {
         int i, j, bad = 0; char b[160]; int o = 0;
-        mix_save(&ms0);
+        mix_save(&ms0); ff7_dj_n = 0; ff7_dj_on = 1; ff7_rj_n = 0; ff7_rj_on = 1;
         ff7_ovl_progs[p].fn(pc); e = *ff7_ovl_progs[p].exitpc; mix_save(&msN);
         if (e == pc) { ff7_ovl_stat[p][1]++; mix_restore(&ms0); return 0; }
+        ff7_dj_on = 0; while (ff7_dj_n > 0) { ff7_dj_n--; memcpy(DRAM + ff7_dj[ff7_dj_n].a, ff7_dj[ff7_dj_n].d, 8); }
         mix_restore(&ms0);
+        { static mix_snap msNb; static unsigned int nd; static struct ff7_rj_e rj1[FF7_DJ_MAX]; int rn1, rk;
+          memcpy(rj1, ff7_rj, sizeof rj1); rn1 = ff7_rj_n;
+          ff7_dj_n = 0; ff7_dj_on = 1; ff7_rj_n = 0; ff7_ovl_progs[p].fn(pc); mix_save(&msNb); ff7_dj_on = 0; ff7_rj_on = 0;
+          if (memcmp(msNb.dmem, msN.dmem, 0x1000)) { FF7_DIAG_CALL(ff7_diag_printf("MIXV DMAIN counts %d/%d djn=%d", rn1, ff7_rj_n, ff7_dj_n)); for (rk = 0; rk < rn1 && rk < ff7_rj_n; rk++) if (rj1[rk].a != ff7_rj[rk].a || memcmp(rj1[rk].d, ff7_rj[rk].d, 8)) { FF7_DIAG_CALL(ff7_diag_printf("MIXV DMAIN diff #%d addr %x/%x dm=%x/%x data %02x%02x%02x%02x/%02x%02x%02x%02x", rk, rj1[rk].a, ff7_rj[rk].a, rj1[rk].c, ff7_rj[rk].c, rj1[rk].d[0], rj1[rk].d[1], rj1[rk].d[2], rj1[rk].d[3], ff7_rj[rk].d[0], ff7_rj[rk].d[1], ff7_rj[rk].d[2], ff7_rj[rk].d[3])); break; } }
+          while (ff7_dj_n > 0) { ff7_dj_n--; memcpy(DRAM + ff7_dj[ff7_dj_n].a, ff7_dj[ff7_dj_n].d, 8); }
+          if (memcmp(msNb.dmem, msN.dmem, 0x1000)) { nd++; FF7_DIAG_CALL(ff7_diag_printf("MIXV NATIVE-TWICE differs (%u) pc=%x", nd, pc)); }
+          mix_restore(&ms0); }
         ff7_mix_nested = 1; ff7_stop_pc = e; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + pc; run_task(); ff7_mix_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
-        mix_save(&msI);
+        mix_save(&msI); ff7_dj_n = 0;
         ff7_mix_stat[3]++; ff7_ovl_stat[p][0]++;
         if (memcmp(msI.dmem, msN.dmem, 0x1000)) { bad = 1; for (i = 0; i < 0x1000 && o < 120; i++) if (msI.dmem[i] != msN.dmem[i]) o += snprintf(b + o, sizeof b - o, "d%03x:%02x/%02x ", i, msI.dmem[i], msN.dmem[i]); FF7_DIAG_CALL(ff7_diag_printf("MIXV %s dmem %s pc=%x exit=%x", ff7_ovl_progs[p].name, b, pc, e)); }
         for (i = 1, o = 0; i < 32; i++) if (msI.sr[i] != msN.sr[i]) { bad = 1; if (o < 120) o += snprintf(b + o, sizeof b - o, "r%d:%x/%x ", i, msI.sr[i], msN.sr[i]); }
         if (o) FF7_DIAG_CALL(ff7_diag_printf("MIXV %s sr %s pc=%x exit=%x", ff7_ovl_progs[p].name, b, pc, e));
-        if (memcmp(msI.vr, msN.vr, sizeof msI.vr)) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < 8; j++) if (msI.vr[i][j] != msN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, msI.vr[i][j] & 0xFFFF, msN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("MIXV %s vr %s pc=%x exit=%x", ff7_ovl_progs[p].name, b, pc, e)); }
+        if (memcmp(msI.vr, msN.vr, sizeof msI.vr)) { bad = 1; for (i = 0, o = 0; i < 32; i++) for (j = 0; j < (N << VR_STATIC_WRAPAROUND); j++) if (msI.vr[i][j] != msN.vr[i][j] && o < 120) o += snprintf(b + o, sizeof b - o, "v%d[%d]:%x/%x ", i, j, msI.vr[i][j] & 0xFFFF, msN.vr[i][j] & 0xFFFF); FF7_DIAG_CALL(ff7_diag_printf("MIXV %s vr %s pc=%x exit=%x", ff7_ovl_progs[p].name, b, pc, e)); }
         if (memcmp(msI.vacc, msN.vacc, sizeof msI.vacc)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("MIXV %s acc pc=%x exit=%x", ff7_ovl_progs[p].name, pc, e)); }
         if (memcmp(msI.cf, msN.cf, sizeof msI.cf)) { bad = 1; for (j = 0; j < 5; j++) if (memcmp(msI.cf[j], msN.cf[j], 16)) FF7_DIAG_CALL(ff7_diag_printf("MIXV %s cf%d pc=%x exit=%x", ff7_ovl_progs[p].name, j, pc, e)); }
         if (memcmp(msI.cr, msN.cr, sizeof msI.cr)) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("MIXV %s cr pc=%x exit=%x", ff7_ovl_progs[p].name, pc, e)); }
         if (msI.divin != msN.divin || msI.divout != msN.divout || msI.dph != msN.dph) { bad = 1; FF7_DIAG_CALL(ff7_diag_printf("MIXV %s div", ff7_ovl_progs[p].name)); }
-        if (bad) ff7_mix_stat[4]++;
+        if (bad) {
+            static mix_snap msI2, msN2; int dI, dN;
+            ff7_mix_stat[4]++;
+            /* determinism check: rerun both from the same pre-state (RDRAM journal undone first) */
+            ff7_dj_on = 1; ff7_dj_n = 0;
+            { /* native again right after restoring ms0, journal undone: do two in a row */
+              static mix_snap msN3; ff7_dj_on = 0; mix_restore(&ms0); ff7_dj_on = 1; ff7_dj_n = 0; ff7_ovl_progs[p].fn(pc); mix_save(&msN3);
+              ff7_dj_on = 0; while (ff7_dj_n > 0) { ff7_dj_n--; memcpy(DRAM + ff7_dj[ff7_dj_n].a, ff7_dj[ff7_dj_n].d, 8); }
+              FF7_DIAG_CALL(ff7_diag_printf("MIXV N3==N:%d N3==I:%d", !memcmp(msN3.dmem, msN.dmem, 0x1000), !memcmp(msN3.dmem, msI.dmem, 0x1000))); }
+            ff7_dj_n = 0; ff7_dj_on = 1;
+            mix_restore(&ms0); ff7_ovl_progs[p].fn(pc); mix_save(&msN2);
+            ff7_dj_on = 0; while (ff7_dj_n > 0) { ff7_dj_n--; memcpy(DRAM + ff7_dj[ff7_dj_n].a, ff7_dj[ff7_dj_n].d, 8); }
+            mix_restore(&ms0); ff7_dj_on = 1; ff7_dj_n = 0;
+            ff7_mix_nested = 1; ff7_stop_pc = e; *RSP_INFO_NAME.SP_PC_REG = 0x04001000 + pc; run_task(); ff7_mix_nested = 0; ff7_stop_pc = 0xFFFFFFFFu;
+            mix_save(&msI2); ff7_dj_on = 0; ff7_dj_n = 0;
+            dN = memcmp(msN.dmem, msN2.dmem, 0x1000) != 0; dI = memcmp(msI.dmem, msI2.dmem, 0x1000) != 0;
+            FF7_DIAG_CALL(ff7_diag_printf("MIXV repeat N2==I:%d N2sr==Nsr:%d N2vr==Nvr:%d N2acc==Nacc:%d native_differs=%d interp_differs=%d dmem0[450]=%02x%02x%02x%02x sr10=%x sr31=%x", !memcmp(msN2.dmem, msI.dmem, 0x1000), !memcmp(msN2.sr, msN.sr, sizeof msN.sr), !memcmp(msN2.vr, msN.vr, sizeof msN.vr), !memcmp(msN2.vacc, msN.vacc, sizeof msN.vacc), dN, dI, ms0.dmem[0x450], ms0.dmem[0x451], ms0.dmem[0x452], ms0.dmem[0x453], ms0.sr[10], ms0.sr[31]));
+            for (i = 0; i < 0x1000; i += 16) if (memcmp(msI.dmem + i, msN.dmem + i, 16)) FF7_DIAG_CALL(ff7_diag_printf("MIXV blk %03x pre %08x%08x I %08x%08x N %08x%08x", i, *(u32*)(ms0.dmem+i), *(u32*)(ms0.dmem+i+4), *(u32*)(msI.dmem+i), *(u32*)(msI.dmem+i+4), *(u32*)(msN.dmem+i), *(u32*)(msN.dmem+i+4)));
+        }
         if ((ff7_mix_stat[3] % 20000) == 1) {
             char s[200]; int q, k = 0;
             for (q = 0; q < FF7_NPROG; q++) k += snprintf(s + k, sizeof s - k, "%s=%u ", ff7_ovl_progs[q].name, ff7_ovl_stat[q][0]);

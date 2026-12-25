@@ -46,7 +46,12 @@ CXXFLAGS += -DFF7_VTXVERIFY
 CFLAGS += -DFF7_VTXVERIFY
 endif
 
-# FF7_MIX=1: native pre-decoded libdragon audio RSP overlays (rsp_hle/ff7_ovl.h; opt-in, see audio LOG)
+# Native pre-decoded libdragon audio RSP overlays (rsp_hle/ff7_ovl.h) are ON by default since session 43
+# (MIXVERIFY: 0 mismatches in 680k calls once the verify snapshot covered all 16 lanes of VR). FF7_NOMIX=1 disables.
+ifndef FF7_NOMIX
+FF7_MIX = 1
+FF7_MIX_PREROT = 1
+endif
 ifdef FF7_MIX
 ifndef FF7_MIXVERIFY
 CXXFLAGS += -DFF7_MIX

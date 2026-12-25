@@ -18,7 +18,7 @@ static int vtx_check_sig(void)
     return vtx_sig_ok;
 }
 #ifdef FF7_VTXVERIFY
-typedef struct { u8 dmem[0x1000]; u32 sr[32]; i16 vr[32][8]; i16 vacc[3][8]; i16 cf[5][8]; s32 divin, divout; int dph; u32 cr[16]; } vtx_snap;
+typedef struct { u8 dmem[0x1000]; u32 sr[32]; i16 vr[32][N << VR_STATIC_WRAPAROUND]; i16 vacc[3][8]; i16 cf[5][8]; s32 divin, divout; int dph; u32 cr[16]; } vtx_snap;
 static vtx_snap vs0, vsI, vsN;
 static void vtx_save(vtx_snap *s)
 {

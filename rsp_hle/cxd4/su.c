@@ -238,6 +238,13 @@ static void ff7_ovt_ident(void)
     ff7_ovt_cur = k;
 }
 #endif
+#ifdef FF7_MIXVERIFY
+#ifndef FF7_DJ_MAX
+#define FF7_DJ_MAX 4096
+#endif
+struct ff7_rj_e { unsigned int a, c; unsigned char d[8]; };
+struct ff7_rj_e ff7_rj[FF7_DJ_MAX]; int ff7_rj_n, ff7_rj_on;
+#endif
 void SP_DMA_READ(void)
 {
 #ifdef FF7_OVT
@@ -279,6 +286,9 @@ void SP_DMA_READ(void)
                 memset(DMEM + offC, 0x00, 8);
                 continue;
             }
+#ifdef FF7_MIXVERIFY
+            if (ff7_rj_on && ff7_rj_n < FF7_DJ_MAX) { ff7_rj[ff7_rj_n].a = offD; ff7_rj[ff7_rj_n].c = offC; memcpy(ff7_rj[ff7_rj_n].d, DRAM + offD, 8); ff7_rj_n++; }
+#endif
             memcpy(DMEM + offC, DRAM + offD, 8);
         } while (i < length);
     } while (count);
@@ -290,6 +300,11 @@ void SP_DMA_READ(void)
 #endif
     return;
 }
+#ifdef FF7_MIXVERIFY
+#define FF7_DJ_MAX 4096
+struct ff7_dj_e { unsigned int a; unsigned char d[8]; };
+struct ff7_dj_e ff7_dj[FF7_DJ_MAX]; int ff7_dj_n, ff7_dj_on;
+#endif
 void SP_DMA_WRITE(void)
 {
     unsigned int offC, offD; /* SP cache and dynamic DMA pointers */
@@ -319,6 +334,9 @@ void SP_DMA_WRITE(void)
             i += 0x000008;
             if (offD > su_max_address)
                 continue;
+#ifdef FF7_MIXVERIFY
+            if (ff7_dj_on && ff7_dj_n < FF7_DJ_MAX) { ff7_dj[ff7_dj_n].a = offD; memcpy(ff7_dj[ff7_dj_n].d, DRAM + offD, 8); ff7_dj_n++; }
+#endif
             memcpy(DRAM + offD, DMEM + offC, 8);
         } while (i < length);
     } while (count);
