@@ -263,6 +263,7 @@ static void dma_pi_write_impl()
 	*/
 	ROMCache_read(((unsigned char*)rdram + ((unsigned int)(pi_register.pi_dram_addr_reg)^S8)), 
 				  i, dma_length);
+	FF7_DIAG_CALL(ff7_diag_pi_crc(pi_register.pi_cart_addr_reg, ((unsigned char*)rdram + ((unsigned int)(pi_register.pi_dram_addr_reg)^S8)), dma_length));
 	
 	// Dynarec, invalidate any code we wrote over.
 	if(!interpcore)

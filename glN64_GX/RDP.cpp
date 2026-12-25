@@ -403,8 +403,13 @@ static void RDP_LLESetTImg( u32 w0, u32 w1 )
 	gDPSetTextureImage( _SHIFTR( w0, 21, 3 ), _SHIFTR( w0, 19, 2 ), _SHIFTR( w0, 0, 10 ) + 1, w1 & 0x00FFFFFF );
 }
 
+extern char glN64_useFrameBufferTextures;
 static void RDP_LLEInit()
 {
+	// LLE (rdpq/libdragon) games render into off-screen RGBA16 color images and read them back as textures
+	// (pepa's FF7 demo composes its field background in 512x64 chunks this way). Those images only exist in
+	// the EFB/glN64 FrameBuffer list, never in RDRAM, so textures must be resolved from them.
+	glN64_useFrameBufferTextures = 1;
 	for (int i = 0; i < 64; i++)
 		RDP_lle[i] = RDP_Unknown;
 	// real RDP opcode = bits 29..24 (bits 31..30 are ignored by the hardware)
@@ -658,6 +663,9 @@ static void RDP_LLEEndFrame()
 extern "C" void ff7_diag_printf(const char* fmt, ...);
 #endif
 extern int gDP_lleSync;
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+unsigned int ff7_rdpdump_on;	// 1 while the FF7_RDPDUMP-th list is processed: Textures.cpp/gDP.cpp then log loads
+#endif
 BOOL RDP_ProcessList()
 {
 	static BOOL inited = FALSE;
@@ -689,7 +697,8 @@ BOOL RDP_ProcessList()
 #endif
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 		// FF7_RDPDUMP=N: log every RDP command of the N-th SYNC_FULL-terminated list (debug only)
-		{ static unsigned int dframe, dlines; if (dframe == FF7_RDPDUMP && dlines < 3000) { dlines++;
+		{ static unsigned int dframe, dlines; ff7_rdpdump_on = (dframe == FF7_RDPDUMP);
+		  if (dframe == FF7_RDPDUMP && dlines == 0) { static const u32 ca[2] = { 0x55d020, 0x56d030 }; for (int ci = 0; ci < 2; ci++) for (u32 o = 0; o < 0x10000; o += 80) { char hb[170]; int q = 0; for (u32 b = 0; b < 80; b++) q += snprintf(hb + q, sizeof hb - q, "%02x", RDRAM[ca[ci] + o + b]); ff7_diag_printf("CH %06x %s", ca[ci] + o, hb); } } if (dframe == FF7_RDPDUMP && dlines < 3000) { dlines++;
 			if (len == 16) ff7_diag_printf("RDPD %02x %08x %08x %08x %08x", op, w0, w1, *(const u32*)&mem[cur + 8], *(const u32*)&mem[cur + 12]);
 			else ff7_diag_printf("RDPD %02x %08x %08x", op, w0, w1); }
 		  if (op == 0x29) dframe++; }

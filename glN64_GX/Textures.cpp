@@ -1443,6 +1443,9 @@ bool TextureCache_UseMirrorFixes()
 
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 extern "C" void ff7_diag_printf(const char* fmt, ...);
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+extern unsigned int ff7_rdpdump_on;
+#endif
 #endif
 void TextureCache_Load( CachedTexture *texInfo )
 {
@@ -1631,7 +1634,7 @@ void TextureCache_Load( CachedTexture *texInfo )
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 	{
 		static unsigned int ntex;
-		if (ntex < 40) {
+		if (ff7_rdpdump_on && ntex < 120) {
 			char b[160]; int o = 0; u16 r, c;
 			ntex++;
 			ff7_diag_printf("TEXLOAD fmt=%u siz=%u tlut=%u %ux%u real=%ux%u line=%u tmem=%u pal=%u cS=%u cT=%u mS=%u mT=%u clampW=%u clampH=%u crc=%08x cyc=%u",

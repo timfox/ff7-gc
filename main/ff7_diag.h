@@ -18,6 +18,7 @@ static inline int ff7_diag_gate(unsigned int n, unsigned int first, unsigned int
 { return n < first || (every && (n % every) == 0); }
 void ff7_diag_rom_boot(void);
 void ff7_diag_pi_dma(unsigned long cart, unsigned long dram, unsigned long len, unsigned long done);
+void ff7_diag_pi_crc(unsigned long cart, const unsigned char* data, unsigned long len);
 void ff7_diag_vi_write(unsigned int reg_off, unsigned long val);
 void ff7_diag_sp_status(unsigned long w);
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt);

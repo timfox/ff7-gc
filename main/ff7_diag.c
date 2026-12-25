@@ -142,6 +142,18 @@ void ff7_diag_pi_dma(unsigned long cart, unsigned long dram, unsigned long len, 
 			done != len ? " [CLAMPED]" : "");
 }
 
+/* FNV-1a of the bytes a cart DMA left in RDRAM: compare against the same slice of the ROM file on the host. */
+void ff7_diag_pi_crc(unsigned long cart, const unsigned char* data, unsigned long len)
+{
+	static unsigned int n;
+	unsigned int h = 2166136261u; unsigned long k;
+	unsigned long off = (cart - 0x10000000) & 0x3FFFFFE;
+	if (n >= 4000) return;
+	n++;
+	for (k = 0; k < len; k++) { h ^= data[k]; h *= 16777619u; }
+	ff7_diag_printf("PICRC off=%lx len=%lx fnv=%08x", off, len, h);
+}
+
 void ff7_diag_vi_write(unsigned int reg_off, unsigned long val)
 {
 	static unsigned int n;
@@ -164,7 +176,9 @@ void ff7_diag_sp_status(unsigned long w)
 
 void ff7_diag_sp_dma(int to_rsp, unsigned long mem, unsigned long dram, unsigned long len, unsigned long cnt)
 {
-	static unsigned int n, ni;
+	static unsigned int n, ni, nb;
+	if (!to_rsp && dram >= 0x55d000 && dram < 0x5a0000 && nb++ < 200)
+		ff7_diag_printf("BGCHUNK SP DMA RSP->RDRAM %s%04lx -> rdram=%06lx len=0x%lx x%lu", (mem & 0x1000) ? "IMEM+" : "DMEM+", mem & 0xFFF, dram, len, cnt);
 	if (ff7_diag_gate(n++, 48, 1024) || ((mem & 0x1000) && ni++ < 300))
 		ff7_diag_printf("SP DMA %s %s%04lx <-> rdram=%06lx len=0x%lx x%lu", to_rsp ? "RDRAM->RSP" : "RSP->RDRAM",
 			(mem & 0x1000) ? "IMEM+" : "DMEM+", mem & 0xFFF, dram, len, cnt);

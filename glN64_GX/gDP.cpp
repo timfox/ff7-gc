@@ -26,8 +26,10 @@ extern "C" {
 #include "RSP.h"
 #include "gDP.h"
 extern unsigned int RDP_lleCmds;
+extern unsigned int RDP_lleFrames;
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 extern "C" void ff7_diag_printf(const char* fmt, ...);
+extern unsigned int ff7_rdpdump_on;
 #endif
 #include "Config.h"
 #include "gSP.h"
@@ -451,6 +453,14 @@ static void _gDPWriteRDRAM( u32 dst, const u8 *src, u32 fill, u32 numBytes );
 
 void gDPSetColorImage( u32 format, u32 size, u32 width, u32 address )
 {
+#if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
+	{
+		static unsigned int ncimg; static u32 last;
+		u32 pa = RSP_SegmentToPhysical( address );
+		if (pa != last && width != 320 && pa != 0 && ncimg < 400) { ncimg++; last = pa;
+			ff7_diag_printf("SETCIMG #%u frame=%u fmt=%u siz=%u w=%u addr=%06x", ncimg, RDP_lleFrames, format, size, width, pa); }
+	}
+#endif
 	if (enablegDPUpdateColorImage &&
 		gDP.colorImage.changed &&
 		(gDP.colorImage.address != gDP.depthImageAddress) &&
@@ -857,7 +867,7 @@ void gDPLoadTile( u32 tile, u32 uls, u32 ult, u32 lrs, u32 lrt )
 #if defined(FF7_DIAG) && defined(FF7_RDPDUMP)
 	{
 		static unsigned int nl;
-		if (nl < 12) {
+		if (ff7_rdpdump_on && nl < 60) {
 			nl++;
 			const u8 *r = &RDRAM[address];
 			ff7_diag_printf("LOADTILE tile=%u addr=%06x timg=%06x w=%u siz=%u bpl=%u uls=%u ult=%u lrs=%u lrt=%u line=%u tmem=%u h=%u",
