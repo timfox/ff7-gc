@@ -41,6 +41,7 @@ stat = dict(alu=0, inl=0, other=0, lanes=0, dead=0, unk=set())
 SPEC = os.environ.get('FF7_VTX_SPEC', '1') == '1'  # call the exact cxd4 LWC2/SWC2 handler with constant args (no table dispatch/decode)
 OPT = os.environ.get('FF7_VTX_OPT', '1') == '1'
 FLAGLOC = os.environ.get('FF7_VTX_FLAGLOC', '1') == '1'  # VCO/VCC/VCE flags in function-local arrays (stored to the globals at exits and around generic COP2)
+MOVINL = os.environ.get('FF7_VTX_MOVINL', '1') == '1'  # inline MTC2 / CFC2(VCC)
 DIVINL = os.environ.get('FF7_VTX_DIVINL', '1') == '1'  # inline the divide-group COP2 ops
 def sel(e, i):
     if e < 2: return i
@@ -222,6 +223,16 @@ def instr(a, w):
             if fn == 51: emit('VR[%d][%d] = VR[%d][%d];' % (vd, ln, vt, sel(e, ln)))
             elif fn in (50, 54): emit('VR[%d][%d] = (i16)(DivOut >> 16); DPH = SP_DIV_PRECISION_DOUBLE;' % (vd, ln))
             else: emit('VR[%d][%d] = (i16)DivOut; DPH = SP_DIV_PRECISION_SINGLE;' % (vd, ln))
+        elif c['cls'] == 'move' and MOVINL and rs == 4 and ((w >> 7) & 15) % 2 == 0:
+            # MTC2 touches only VR bytes: exact cxd4 handler with constant args (no COP2 dispatch, no flag spill)
+            stat['mtc2'] = stat.get('mtc2', 0) + 1
+            emit('MTC2(%d, %d, %d);' % (rt, rd, (w >> 7) & 15))
+        elif c['cls'] == 'move' and MOVINL and rs == 2 and (rd & 3) == 1:
+            # CFC2 VCC: same expression as cxd4 get_VCC (scalar build) but on the local flag arrays
+            stat['cfc2'] = stat.get('cfc2', 0) + 1
+            if rt:
+                bits = ' | '.join('(cf_%s[%d] << %d)' % ('clip' if k >= 8 else 'comp', k % 8, k) for k in range(15, -1, -1))
+                emit('SR[%d] = (s16)(u16)(%s);' % (rt, bits))
         else:
             stat['other'] += 1
             if c['cls'] == 'unk': emit('ACC_STORE_ALL();')

@@ -267,9 +267,7 @@ VBLK(44);
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 5, t); }
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 6, t); }
     { i16 t = VR[14][7]; LN_VCL(192, 29, 14, 7, t); }
-    CF_STORE();
-    inst_word = 0x484c0800; COP2(0x484c0800);
-    CF_RELOAD();
+    SR[12] = (s16)(u16)((cf_clip[7] << 15) | (cf_clip[6] << 14) | (cf_clip[5] << 13) | (cf_clip[4] << 12) | (cf_clip[3] << 11) | (cf_clip[2] << 10) | (cf_clip[1] << 9) | (cf_clip[0] << 8) | (cf_comp[7] << 7) | (cf_comp[6] << 6) | (cf_comp[5] << 5) | (cf_comp[4] << 4) | (cf_comp[3] << 3) | (cf_comp[2] << 2) | (cf_comp[1] << 1) | (cf_comp[0] << 0));
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 0, t); }
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 1, t); }
     { i16 t = VR[13][3]; LN_VCH(496, 29, 5, 2, t); }
@@ -332,9 +330,7 @@ VBLK(44);
     ACCLOC_MM[6] += ACCLOC_L[6] >> 16; ACCLOC_L[6] = (u16)VR[6][7];
     ACCLOC_MM[7] += ACCLOC_L[7] >> 16; ACCLOC_L[7] = (u16)VR[6][7];
     VR[8][7] = (i16)DivOut; DPH = SP_DIV_PRECISION_SINGLE;
-    CF_STORE();
-    inst_word = 0x484b0800; COP2(0x484b0800);
-    CF_RELOAD();
+    SR[11] = (s16)(u16)((cf_clip[7] << 15) | (cf_clip[6] << 14) | (cf_clip[5] << 13) | (cf_clip[4] << 12) | (cf_clip[3] << 11) | (cf_clip[2] << 10) | (cf_clip[1] << 9) | (cf_clip[0] << 8) | (cf_comp[7] << 7) | (cf_comp[6] << 6) | (cf_comp[5] << 5) | (cf_comp[4] << 4) | (cf_comp[3] << 3) | (cf_comp[2] << 2) | (cf_comp[1] << 1) | (cf_comp[0] << 0));
     LDV(13, 8, 0, 29);
     DivIn = VR[0][7] << 16;
     ACCLOC_MM[0] += ACCLOC_L[0] >> 16; ACCLOC_L[0] = (u16)VR[0][7];
@@ -943,13 +939,9 @@ VBLK(188);
     { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 6, t); }
     { i16 t = VR[26][6]; LN_VADDC(17, 22, 22, 7, t); }
     { i16 t = VR[25][6]; LN_VADD(49, 21, 21, 7, t); }
-    CF_STORE();
-    inst_word = 0x488fd300; COP2(0x488fd300);
-    CF_RELOAD();
+    MTC2(15, 26, 6);
     SPECIAL(0x000f0c02, 0);
-    CF_STORE();
-    inst_word = 0x4881cb00; COP2(0x4881cb00);
-    CF_RELOAD();
+    MTC2(1, 25, 6);
     DivIn = VR[21][0] << 16;
     ACCLOC_MM[0] += ACCLOC_L[0] >> 16; ACCLOC_L[0] = (u16)VR[21][0];
     ACCLOC_MM[1] += ACCLOC_L[1] >> 16; ACCLOC_L[1] = (u16)VR[21][0];
