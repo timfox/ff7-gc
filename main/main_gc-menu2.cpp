@@ -99,6 +99,9 @@ static CONTROL_INFO control_info;
 static RSP_INFO     rsp_info;
 
 extern char audioEnabled;
+#ifdef FF7_DIAG
+extern "C" char ff7_pad_script;
+#endif
 extern char printToScreen;
 extern char showFPSonScreen;
 extern char printToSD;
@@ -138,6 +141,9 @@ static struct {
 } OPTIONS[] =
 { { "MiniMenu", &miniMenuActive, MINIMENU_DISABLE, MINIMENU_ENABLE },
   { "Audio", &audioEnabled, AUDIO_DISABLE, AUDIO_ENABLE },
+#ifdef FF7_DIAG
+  { "PadScript", &ff7_pad_script, 0, 9 }, /* FF7_DIAG scripted input, see gc_input/controller-GC.c */
+#endif
   { "FPS", &showFPSonScreen, FPS_HIDE, FPS_SHOW },
 //  { "Debug", &printToScreen, DEBUG_HIDE, DEBUG_SHOW },
   { "CpuFB", &renderCpuFramebuffer, CPUFRAMEBUFFER_DISABLE, CPUFRAMEBUFFER_ENABLE },

@@ -67,6 +67,77 @@ VECTOR_OPERATION res_M(v16 vs, v16 vt)
 #endif
 }
 
+
+/*
+ * Ops cxd4 left as "reserved": VMULQ, VMACQ, VRNDP, VRNDN and the reserved
+ * funct slots (VZERO: ACC_L = vs + vt, vd = 0).  Semantics from the ares N64 RSP
+ * interpreter (ISC), which is checked against hardware test ROMs.
+ */
+#ifndef ARCH_MIN_SSE2
+static i16 ex_sclamp16(s32 x) { return (i16)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+VECTOR_OPERATION VMULQ(v16 vs, v16 vt)
+{
+    register unsigned int i;
+    for (i = 0; i < N; i++) {
+        s32 p = (s32)vs[i] * (s32)vt[i];
+        if (p < 0) p += 31;
+        VACC_H[i] = (i16)(p >> 16);
+        VACC_M[i] = (i16)p;
+        VACC_L[i] = 0;
+        V_result[i] = (i16)(ex_sclamp16(p >> 1) & ~15);
+    }
+}
+VECTOR_OPERATION VMACQ(v16 vs, v16 vt)
+{
+    register unsigned int i;
+    (void)vs; (void)vt;
+    for (i = 0; i < N; i++) {
+        s32 p = (s32)(((u32)(u16)VACC_H[i] << 16) | (u16)VACC_M[i]);
+        if (p < 0 && !(p & (1 << 5))) p += 32;
+        else if (p >= 32 && !(p & (1 << 5))) p -= 32;
+        VACC_H[i] = (i16)(p >> 16);
+        VACC_M[i] = (i16)p;
+        V_result[i] = (i16)(ex_sclamp16(p >> 1) & ~15);
+    }
+}
+static void ex_vrnd(v16 vt, int positive)
+{
+    register unsigned int i;
+    const int vs_odd = (inst_word >> 11) & 1;   /* VRND uses the vs field as a flag */
+    for (i = 0; i < N; i++) {
+        s64 prod = (s64)vt[i];
+        s64 acc;
+        if (vs_odd) prod <<= 16;
+        acc = (s64)(((u64)(u16)VACC_H[i] << 32) | ((u64)(u16)VACC_M[i] << 16) | (u16)VACC_L[i]);
+        acc = (acc << 16) >> 16;
+        if ((!positive && acc < 0) || (positive && acc >= 0)) {
+            acc += prod;
+            acc = (s64)((u64)acc << 16) >> 16;   /* sclip<48> */
+        }
+        VACC_H[i] = (i16)(acc >> 32);
+        VACC_M[i] = (i16)(acc >> 16);
+        VACC_L[i] = (i16)acc;
+        V_result[i] = ex_sclamp16((s32)(acc >> 16));
+    }
+}
+VECTOR_OPERATION VRNDP(v16 vs, v16 vt) { (void)vs; ex_vrnd(vt, 1); }
+VECTOR_OPERATION VRNDN(v16 vs, v16 vt) { (void)vs; ex_vrnd(vt, 0); }
+VECTOR_OPERATION VZERO(v16 vs, v16 vt)
+{
+    register unsigned int i;
+    for (i = 0; i < N; i++) {
+        VACC_L[i] = (i16)(vs[i] + vt[i]);
+        V_result[i] = 0;
+    }
+}
+#define EX_VZ VZERO
+#else
+#define VMULQ res_M
+#define VMACQ res_M
+#define VRNDP res_M
+#define VRNDN res_M
+#define EX_VZ res_V
+#endif
 /*
  * Op-code-accurate matrix of all the known RSP vector operations.
  * To do:  Either remove VMACQ, or add VRNDP, VRNDN, and VMULQ.
@@ -74,14 +145,14 @@ VECTOR_OPERATION res_M(v16 vs, v16 vt)
  * Note that these are not our literal function names, just macro names.
  */
 VECTOR_OPERATION (*COP2_C2[8 * 8])(v16, v16) = {
-    VMULF  ,VMULU  ,res_M  ,res_M  ,VMUDL  ,VMUDM  ,VMUDN  ,VMUDH  , /* 000 */
-    VMACF  ,VMACU  ,res_M  ,res_M  ,VMADL  ,VMADM  ,VMADN  ,VMADH  , /* 001 */
-    VADD   ,VSUB   ,res_V  ,VABS   ,VADDC  ,VSUBC  ,res_V  ,res_V  , /* 010 */
-    res_V  ,res_V  ,res_V  ,res_V  ,res_V  ,VSAW   ,res_V  ,res_V  , /* 011 */
+    VMULF  ,VMULU  ,VRNDP  ,VMULQ  ,VMUDL  ,VMUDM  ,VMUDN  ,VMUDH  , /* 000 */
+    VMACF  ,VMACU  ,VRNDN  ,VMACQ  ,VMADL  ,VMADM  ,VMADN  ,VMADH  , /* 001 */
+    VADD   ,VSUB   ,EX_VZ  ,VABS   ,VADDC  ,VSUBC  ,EX_VZ  ,EX_VZ  , /* 010 */
+    EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,VSAW   ,EX_VZ  ,EX_VZ  , /* 011 */
     VLT    ,VEQ    ,VNE    ,VGE    ,VCL    ,VCH    ,VCR    ,VMRG   , /* 100 */
-    VAND   ,VNAND  ,VOR    ,VNOR   ,VXOR   ,VNXOR  ,res_V  ,res_V  , /* 101 */
+    VAND   ,VNAND  ,VOR    ,VNOR   ,VXOR   ,VNXOR  ,EX_VZ  ,EX_VZ  , /* 101 */
     VRCP   ,VRCPL  ,VRCPH  ,VMOV   ,VRSQ   ,VRSQL  ,VRSQH  ,VNOP   , /* 110 */
-    res_V  ,res_V  ,res_V  ,res_V  ,res_V  ,res_V  ,res_V  ,res_V  , /* 111 */
+    EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,EX_VZ  ,VNOP   , /* 111 */
 }; /* 000     001     010     011     100     101     110     111 */
 
 #ifndef ARCH_MIN_SSE2
