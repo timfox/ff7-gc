@@ -129,6 +129,7 @@ EXPORT void CALL AiDacrateChanged(int SystemType)
 
 EXPORT void CALL AiLenChanged(void)
 {
+	FF7_PROF_BEGIN(pai);
 	if (audioEnabled) {
 #ifdef RVL_LIBWIIDRC
 		while(buffered > (DSP_STREAMBUFFER_SIZE * 24))
@@ -185,6 +186,7 @@ EXPORT void CALL AiLenChanged(void)
 			
 		IRQ_Restore(level);
 	}
+	FF7_PROF_END(FF7P_AUDIO, pai);
 }
 
 EXPORT void CALL CloseDLL(void)

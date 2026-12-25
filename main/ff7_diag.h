@@ -38,7 +38,7 @@ void ff7_diag_exception(unsigned long cause, unsigned long pc);
 #endif
 #define FF7_DIAG_CALL(x) x
 /* Guest-timebase profiling (Dolphin's timebase follows emulated Gekko cycles). Buckets: */
-enum { FF7P_RSP, FF7P_RDPLIST, FF7P_TRI, FF7P_TRIDRAW, FF7P_FRAME, FF7P_NTRI, FF7P_NVTX, FF7P_N };
+enum { FF7P_RSP, FF7P_RDPLIST, FF7P_TRI, FF7P_TRIDRAW, FF7P_FRAME, FF7P_NTRI, FF7P_NVTX, FF7P_PIDMA, FF7P_AUDIO, FF7P_VIPRES, FF7P_INTERP, FF7P_RDPIN, FF7P_N };
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -48,6 +48,10 @@ static inline unsigned int ff7_tb(void) { unsigned int t; __asm__ volatile("mftb
 #define FF7_PROF_BEGIN(v) unsigned int v = ff7_tb()
 #define FF7_PROF_END(b, v) do { ff7_prof[b] += (unsigned int)(ff7_tb() - (v)); ff7_prof_cnt[b]++; } while (0)
 void ff7_prof_report(void);
+#define FF7_IOP_NOTE(m, t) ff7_iop_note(m, t)
+extern int ff7_in_rsp;   /* 1 while the cxd4 interpreter runs (RDP lists processed meanwhile are inside the RSP bucket) */
+/* R4300 ops that the dynarec hands to the interpreter (decodeNInterpret): per-op count and guest time */
+void ff7_iop_note(unsigned int mips, unsigned int ticks);
 #ifdef __cplusplus
 }
 #endif
@@ -55,6 +59,7 @@ void ff7_prof_report(void);
 #define FF7_DIAG_CALL(x) ((void)0)
 #define FF7_PROF_BEGIN(v) ((void)0)
 #define FF7_PROF_END(b, v) ((void)0)
+#define FF7_IOP_NOTE(m, t) ((void)0)
 #endif
 
 #endif

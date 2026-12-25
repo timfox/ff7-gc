@@ -26,6 +26,28 @@ void ff7_diag_printf(const char* fmt, ...)
 
 unsigned long long ff7_prof[FF7P_N];
 unsigned int ff7_prof_cnt[FF7P_N];
+int ff7_in_rsp;
+/* interpreted R4300 ops: key = opcode (0..63), 64+funct (SPECIAL), 128+rt (REGIMM), 160+rs (COP0), 192+rs (COP1), 224+funct (SPECIAL2/other) */
+static unsigned int iop_cnt[256]; static unsigned long long iop_tb[256];
+void ff7_iop_note(unsigned int m, unsigned int ticks)
+{
+	unsigned int op = m >> 26, k = op;
+	if (op == 0) k = 64 + (m & 63); else if (op == 1) k = 128 + ((m >> 16) & 31);
+	else if (op == 0x10) k = 160 + ((m >> 21) & 31); else if (op == 0x11) k = 192 + ((m >> 21) & 31);
+	iop_cnt[k]++; iop_tb[k] += ticks;
+}
+static const char *iop_name(unsigned int k, char *b)
+{
+	static const char *sp[64] = { "SLL",0,"SRL","SRA","SLLV",0,"SRLV","SRAV","JR","JALR",0,0,"SYSCALL","BREAK",0,"SYNC","MFHI","MTHI","MFLO","MTLO","DSLLV",0,"DSRLV","DSRAV","MULT","MULTU","DIV","DIVU","DMULT","DMULTU","DDIV","DDIVU",
+		"ADD","ADDU","SUB","SUBU","AND","OR","XOR","NOR",0,0,"SLT","SLTU","DADD","DADDU","DSUB","DSUBU",0,0,0,0,0,0,0,0,"DSLL",0,"DSRL","DSRA","DSLL32",0,"DSRL32","DSRA32" };
+	static const char *pr[64] = { 0,0,"J","JAL","BEQ","BNE","BLEZ","BGTZ","ADDI","ADDIU","SLTI","SLTIU","ANDI","ORI","XORI","LUI","COP0","COP1","COP2","COP3","BEQL","BNEL","BLEZL","BGTZL","DADDI","DADDIU","LDL","LDR",0,0,0,0,
+		"LB","LH","LWL","LW","LBU","LHU","LWR","LWU","SB","SH","SWL","SW","SDL","SDR","SWR","CACHE","LL","LWC1","LWC2",0,"LLD","LDC1","LDC2","LD","SC","SWC1","SWC2",0,"SCD","SDC1","SDC2","SD" };
+	const char *n = 0;
+	if (k < 64) n = pr[k];
+	else if (k < 128) n = sp[k - 64];
+	if (n) return n;
+	sprintf(b, "grp%u/%u", k >> 5, k & 31); return b;
+}
 void ff7_prof_report(void)
 {
 	static unsigned int last_tb, n; static unsigned long long last[FF7P_N]; static unsigned int lastc[FF7P_N];
@@ -37,6 +59,26 @@ void ff7_prof_report(void)
 		100.0*(ff7_prof[2]-last[2])/dt, ff7_prof_cnt[2]-lastc[2], 100.0*(ff7_prof[3]-last[3])/dt, ff7_prof_cnt[3]-lastc[3],
 		100.0*(ff7_prof[4]-last[4])/dt, ff7_prof_cnt[4]-lastc[4]);
 	{ extern unsigned int ff7_idle_skips; static unsigned int lis; ff7_diag_printf("PROF2 native_tri=%.1f%%(%u) native_vtx=%.1f%%(%u) idle_skips=%u", 100.0*(ff7_prof[5]-last[5])/dt, ff7_prof_cnt[5]-lastc[5], 100.0*(ff7_prof[6]-last[6])/dt, ff7_prof_cnt[6]-lastc[6], ff7_idle_skips - lis); lis = ff7_idle_skips; }
+	{
+		/* where the emulated GameCube time went (all values are timebase ticks of the guest, not host wall time) */
+		static unsigned long long l2[FF7P_N]; unsigned long long d[FF7P_N]; int j; double rdp_out, other;
+		for (j = 0; j < FF7P_N; j++) d[j] = ff7_prof[j] - l2[j];
+		rdp_out = (double)(d[FF7P_RDPLIST] - d[FF7P_RDPIN]);
+		other = (double)dt - (double)d[FF7P_RSP] - rdp_out - (double)d[FF7P_PIDMA] - (double)d[FF7P_AUDIO] - (double)d[FF7P_VIPRES];
+		ff7_diag_printf("PROF3 rsp(incl rdp inside)=%.1f%% rdp_outside_rsp=%.1f%% pi_dma=%.1f%%(%u) audio_cb=%.1f%%(%u) vi_present=%.1f%%(%u) | cpu_other(dynarec+idle+irq)=%.1f%% of which interpreted_ops=%.1f%%(%u)",
+			100.0*d[FF7P_RSP]/dt, 100.0*rdp_out/dt, 100.0*d[FF7P_PIDMA]/dt, ff7_prof_cnt[FF7P_PIDMA]-lastc[FF7P_PIDMA], 100.0*d[FF7P_AUDIO]/dt, ff7_prof_cnt[FF7P_AUDIO]-lastc[FF7P_AUDIO],
+			100.0*d[FF7P_VIPRES]/dt, ff7_prof_cnt[FF7P_VIPRES]-lastc[FF7P_VIPRES], 100.0*other/dt, 100.0*d[FF7P_INTERP]/dt, ff7_prof_cnt[FF7P_INTERP]-lastc[FF7P_INTERP]);
+		for (j = 0; j < FF7P_N; j++) l2[j] = ff7_prof[j];
+		{ /* top interpreted R4300 ops by guest time since the last report */
+			static unsigned int lc[256]; static unsigned long long lt[256]; unsigned int best[5] = {0}, nb = 0, k, m; char nbuf[16], out[200]; int o = 0;
+			for (k = 0; k < 256; k++) { unsigned long long t = iop_tb[k] - lt[k]; if (!t) continue;
+				for (m = 0; m < nb && (iop_tb[best[m]] - lt[best[m]]) >= t; m++);
+				if (m < 5) { unsigned int q; for (q = (nb < 5 ? nb : 4); q > m; q--) best[q] = best[q-1]; best[m] = k; if (nb < 5) nb++; } }
+			for (m = 0; m < nb; m++) { k = best[m]; o += snprintf(out + o, sizeof out - o, "%s=%.2f%%(%u) ", iop_name(k, nbuf), 100.0*(iop_tb[k]-lt[k])/dt, iop_cnt[k]-lc[k]); }
+			if (nb) ff7_diag_printf("IOPS top interpreted R4300 ops: %s", out);
+			for (k = 0; k < 256; k++) { lc[k] = iop_cnt[k]; lt[k] = iop_tb[k]; }
+		}
+	}
 	{ extern void ff7_ovt_report(unsigned int dt); ff7_ovt_report(dt); }
 #ifdef FF7_RSPHIST
 	{

@@ -115,7 +115,7 @@ int deleteSram(fileBrowser_file* savepath){
 	pi_register.pi_cart_addr_reg = (pi_register.pi_cart_addr_reg + (len) + 1) & ~1UL; \
 } while (0)
 
-void dma_pi_read()
+static void dma_pi_read_impl()
 {
 	unsigned long dma_length;
 	unsigned long req_length;
@@ -190,7 +190,7 @@ void dma_pi_read()
 	add_interupt_event(PI_INT, (dma_length/8) + add_random_interupt_time());
 }
 
-void dma_pi_write()
+static void dma_pi_write_impl()
 {
 	unsigned long dma_length;
 	unsigned long req_length;
@@ -463,3 +463,7 @@ void dma_si_read()
 	update_count();
 	add_interupt_event(SI_INT, 0x900 + add_random_interupt_time());
 }
+
+/* guest-time accounting of PI DMA (includes ROM-cache streaming): zero cost unless built with FF7_DIAG */
+void dma_pi_read() { FF7_PROF_BEGIN(t); dma_pi_read_impl(); FF7_PROF_END(FF7P_PIDMA, t); }
+void dma_pi_write() { FF7_PROF_BEGIN(t); dma_pi_write_impl(); FF7_PROF_END(FF7P_PIDMA, t); }

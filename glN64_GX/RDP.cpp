@@ -730,6 +730,9 @@ BOOL RDP_ProcessList()
 	*REG.DPC_CURRENT = (cur < end) ? cur : *REG.DPC_END;
 	FF7_PROF_END(FF7P_RDPLIST, plist);
 #ifdef FF7_DIAG
+	if (ff7_in_rsp) ff7_prof[FF7P_RDPIN] += (unsigned int)(ff7_tb() - plist);
+#endif
+#ifdef FF7_DIAG
 	if (synced) { ff7_prof_cnt[FF7P_FRAME]++; ff7_prof_report(); }
 #endif
 	return synced;

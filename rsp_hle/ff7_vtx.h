@@ -10,7 +10,13 @@ typedef struct { u32 nhash, base, end, entry; int nslot, rspq_slot; const u16 *s
 #else
 #define T3D_VTX_EXTRA_LIST
 #endif
-static const t3d_vtx_desc *const t3d_vtx_all[] = { &t3d_vx_main_desc, T3D_VTX_EXTRA_LIST };
+#ifndef FF7_NOPEPAVTX
+#include "t3d_vtx_ff7_gen.h" /* pepa's FF7 demo tiny3d (class vtx14, imem sig 6b37f163): pointLight replaced by an RDP flush routine */
+#define T3D_VTX_PEPA_LIST &t3d_vx14_desc,
+#else
+#define T3D_VTX_PEPA_LIST
+#endif
+static const t3d_vtx_desc *const t3d_vtx_all[] = { &t3d_vx_main_desc, T3D_VTX_EXTRA_LIST T3D_VTX_PEPA_LIST };
 static const t3d_vtx_desc *t3d_vtx_cur = &t3d_vx_main_desc;
 unsigned int ff7_vtx_stat[8]; /* 0 calls 1 native 2 sig miss 3 verified 4 mismatches 5 verify skipped */
 static int vtx_nested;

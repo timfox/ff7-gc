@@ -364,7 +364,11 @@ void gen_interupt()
 			if (dpc_register.do_on_unfreeze & DELAY_DP_INT)
 				dpc_register.do_on_unfreeze |= DELAY_UPDATESCREEN;
 			else
+			{
+				FF7_PROF_BEGIN(pvi);
 				updateScreen();
+				FF7_PROF_END(FF7P_VIPRES, pvi);
+			}
 #ifdef PROFILE
       refresh_stat();
 #endif

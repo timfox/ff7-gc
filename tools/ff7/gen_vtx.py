@@ -157,6 +157,7 @@ def succs(a):
     w = words[a]; op, rs, rt, rd, sa, fn = f(w)
     def tg(t): return ('u', t) if (IN(t) and t in labels) else ('x', exitset(t))
     nxt = lambda n: ('u', n) if n < END else ('x', EXIT_ALL)
+    if op == 0x10: return [('x', EXIT_ALL)]   # cop0 (mfc0/mtc0): left to the interpreter
     if not is_br(w): return [nxt(a + 4)]
     if op in (4, 5, 6, 7) or op == 1: return [tg(a + 4 + (s16(w & 0xFFFF) << 2)), nxt(a + 8)]
     if op in (2, 3): return [tg(((w & 0x3FFFFFF) << 2) & 0xFFC | 0x1000)]
@@ -269,6 +270,8 @@ while a < END:
         if op in (2, 3) or (op == 0 and fn == 8):
             pass
         continue
+    if op == 0x10:   # cop0 is not decoded: hand this instruction to the interpreter with exact state
+        emit('{ ACC_STORE_ALL(); ff7_vtx_exitpc = %s; return; } /* cop0 at %x */' % (slot(4, a - BASE), a & 0xFFF)); a += 4; continue
     instr(a, w); a += 1 * 4
 L.append('    ACC_STORE_ALL(); ff7_vtx_exitpc = %s; return;' % slot(4, END - BASE))
 body = '\n'.join(L)

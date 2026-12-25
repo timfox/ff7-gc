@@ -228,7 +228,13 @@ static void run_interp(struct hle_t* hle)
 {
     /* reference path: run the real microcode (libdragon rspq etc.) in the vendored cxd4 RSP core */
     FF7_PROF_BEGIN(pt);
+#ifdef FF7_DIAG
+    ff7_in_rsp = 1;
+#endif
     unsigned int n = cxd4_run(hle);
+#ifdef FF7_DIAG
+    ff7_in_rsp = 0;
+#endif
     FF7_PROF_END(FF7P_RSP, pt);
     FF7_DIAG_CALL(ff7_diag_rsp_interp(n, *hle->sp_pc, 0, 0, *hle->sp_status));
     FF7_DIAG_CALL(ff7_prof_report());
