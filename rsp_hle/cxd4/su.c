@@ -2003,6 +2003,8 @@ unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native 
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
 #endif
+/* One lookup rejects ordinary instructions before testing the relocated hooks. */
+static unsigned char t3d_entry[1024];
 extern u32 t3d_hook_tri, t3d_hook_vtx; /* rsp_hle/t3d_match.h: entry PCs of the matched tiny3d variant */
 unsigned int ff7_stop_pc = 0xFFFFFFFFu;
 #ifdef FF7_TRIVERIFY
@@ -2022,6 +2024,7 @@ NOINLINE void run_task(void)
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
         if (ff7_ovlx_entry[PC >> 2] && ff7_ovlx_badgen != ff7_imem_gen) { u32 npc; if (ff7_mix_hook(PC, &npc)) { PC = npc; continue; } }
 #endif
+        if (t3d_entry[FIT_IMEM(PC) >> 2]) {
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
         if (PC == t3d_hook_tri) { u32 npc; int r;
 #ifdef FF7_DIAG
@@ -2044,7 +2047,10 @@ NOINLINE void run_task(void)
 #endif
             if (r) { PC = npc; continue; } }
 #endif
+        }
+#if defined(FF7_TRIVERIFY) || defined(FF7_FASTVERIFY) || defined(FF7_VTXVERIFY) || defined(FF7_MIXVERIFY)
         if (PC == ff7_stop_pc) goto RSP_halted_CPU_exit_point;
+#endif
 #ifdef FF7_TRIVERIFY
         if (ff7_trace_on) ff7_trace_step(PC);
 #endif

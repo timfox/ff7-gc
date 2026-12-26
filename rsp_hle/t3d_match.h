@@ -91,6 +91,8 @@ static void t3d_apply(const t3d_state *s)
 {
     const t3d_loc *t = &s->r[T3D_TRI], *x = &s->r[T3D_VTX];
     int p;
+    if (t3d_hook_tri < 4096) t3d_entry[t3d_hook_tri >> 2] = 0;
+    if (t3d_hook_vtx < 4096) t3d_entry[t3d_hook_vtx >> 2] = 0;
     t3d_st = *s;
     t3d_hook_tri = 0xFFFFFFFFu; t3d_hook_vtx = 0xFFFFFFFFu; t3d_tri_fast_ok = 0;
     if (t->cls >= 0) {
@@ -113,6 +115,8 @@ static void t3d_apply(const t3d_state *s)
 #else
     (void)x;
 #endif
+    if (t3d_hook_tri < 4096) t3d_entry[t3d_hook_tri >> 2] = 1;
+    if (t3d_hook_vtx < 4096) t3d_entry[t3d_hook_vtx >> 2] = 1;
     t3d_report();
 }
 
