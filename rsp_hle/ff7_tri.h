@@ -246,6 +246,8 @@ fv_done:
 }
 #endif
 
+#include "t3d_clip_tri.h"
+
 int ff7_tri_hook(u32 *pc)
 {
     u32 a0 = SR[4] & 0xFFF, a1 = SR[5] & 0xFFF, a2 = SR[6] & 0xFFF, cur, sent;
@@ -257,7 +259,12 @@ int ff7_tri_hook(u32 *pc)
     if (!native_ok && !t3d_tri_fast_ok) { ff7_tri_stat[2]++; return 0; }
     if ((a0 | a1 | a2) & 3u) { ff7_tri_stat[7]++; return 0; } /* odd/out-of-range vertex pointer: cxd4 loads then silently no-op (stale lanes) */
     clip = (*(u16 *)(DMEM + ((a0 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a1 + 6) & 0xFFF)) | *(u16 *)(DMEM + ((a2 + 6) & 0xFFF)));
-    if (clip & 0x1F00) { ff7_tri_stat[3]++; return 0; }
+    if (clip & 0x1F00) {
+        ff7_tri_stat[3]++;
+        if (!t3d_clip_prefix_ok || SR[0]) return 0;
+        t3d_clip_triangle(clip, pc);
+        return 1;
+    }
     cur = *(u32 *)(DMEM + t3d_tp[T3P_CUR]); sent = *(u32 *)(DMEM + t3d_tp[T3P_SENT]);
     if (!t3d_tri_fast_ok) { cur = *(u32 *)(DMEM + 0x1d0); sent = *(u32 *)(DMEM + 0x1d4); }
     if (cur + 176u < cur || cur + 176u > sent) { ff7_tri_stat[4]++; return 0; }

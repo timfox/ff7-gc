@@ -137,6 +137,8 @@ static inline void t3d_command_entries(void)
 #endif
 }
 
+/* Cached IMEM matches recheck the entire identified triangle span. */
+static int t3d_clip_prefix_ok;
 static void t3d_report(void);
 static void t3d_apply(const t3d_state *s)
 {
@@ -168,6 +170,9 @@ static void t3d_apply(const t3d_state *s)
 #endif
     if (t3d_hook_tri < 4096) t3d_entry[t3d_hook_tri >> 2] = 1;
     if (t3d_hook_vtx < 4096) t3d_entry[t3d_hook_vtx >> 2] = 1;
+    t3d_clip_prefix_ok = t3d_hook_tri == 0x280 &&
+        t->base <= 0x280 && t->end >= 0x2d8 &&
+        t3d_ehash(0x280, 0x2d8) == 0xba509b2du;
     t3d_command_entries();
     t3d_report();
 }

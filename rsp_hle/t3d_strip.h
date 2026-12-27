@@ -45,8 +45,8 @@ static int t3d_strip_hook(u32 pc, u32 *next)
             continue;
         }
         if (pc != 0x280) break;
-        /* Clipping, a full command buffer or an unknown triangle resumes
-         * in the interpreter after the index loads, at the triangle PC. */
+        /* A declined triangle resumes at its entry. A handled clip
+         * prefix resumes at the reject or clipper continuation. */
         if (!ff7_tri_hook(&pc) || pc != T3D_STRIP_NEXT + delta) break;
     }
     *next = pc;
