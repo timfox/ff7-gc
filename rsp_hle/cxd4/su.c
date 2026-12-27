@@ -1993,6 +1993,8 @@ static void ff7_ovl_update(void)
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
+enum { T3D_TEX_ROW = 0x2f0, T3D_TEX_DONE = 0x340 };
+static int t3d_tex_row(void);
 #endif
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
 extern int ff7_mix_hook(u32 pc, u32 *npc);
@@ -2046,6 +2048,7 @@ NOINLINE void run_task(void)
             { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[6] += tb1 - tb0; ff7_prof_cnt[6]++; } }
 #endif
             if (r) { PC = npc; continue; } }
+        if (PC == T3D_TEX_ROW && t3d_tex_row()) { PC = T3D_TEX_DONE; continue; }
 #endif
         }
 #if defined(FF7_TRIVERIFY) || defined(FF7_FASTVERIFY) || defined(FF7_VTXVERIFY) || defined(FF7_MIXVERIFY)

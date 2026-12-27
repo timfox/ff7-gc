@@ -5,6 +5,51 @@
  * Included at the end of cxd4_core.c (same TU, after ff7_tri.h). */
 typedef struct { u32 nhash, base, end, entry; int nslot, rspq_slot; const u16 *srel; const u8 *skind; u16 *v; s32 *cd; void (*fn)(void); } t3d_vtx_desc;
 
+/* Tiny3D bigtex FX_ApplyTex, one 320-pixel row. The command overlays
+ * share PCs, so validate all 20 instructions and the double-buffer layout
+ * before touching any state. The outer loop still transfers the rows. */
+static int t3d_tex_row(void)
+{
+    u32 src = SR[17], dst = SR[18], end = SR[19];
+    u32 tex = SR[16], cached = SR[23], shift, offset, color;
+    if ((src != 0x230 && src != 0x730) || dst != src || end != src + 1280 ||
+        SR[20] != 0xc30 || SR[8] != 15 || SR[29] != 0x00fffff0 ||
+        SR[0] != 0 || GET_RCP_REG(SP_DMA_BUSY_REG) ||
+        t3d_ehash(T3D_TEX_ROW, T3D_TEX_DONE) != 0xb97da3ddu)
+        return 0;
+
+    /* Every pixel sets the same SP address. A miss still runs the core
+     * DMA primitive, including its out-of-range and status semantics. */
+    MT_DMA_CACHE(20);
+    do {
+        shift = (tex & 15) * 2;
+        tex &= 0x00fffff0;
+        if (tex != cached) {
+            cached = SR[16] = tex;
+            MT_DMA_DRAM(16);
+            MT_DMA_READ_LENGTH(8);
+            SR[27] = 0; /* synchronous DMA, both busy reads return zero */
+        }
+        offset = (*(const u32 *)(DMEM + 0xc38) >> shift) & 6;
+        /* The unaligned prefetch precedes the in-place halfword store.
+         * The final prefetch can overlap the just-filled texture cache. */
+        src += 4;
+        tex = (u32)DMEM[src - 1] << 24 | (u32)DMEM[src] << 16 |
+              (u32)DMEM[src + 1] << 8 | DMEM[src + 2];
+        color = *(const u16 *)(DMEM + 0xc30 + offset);
+        *(u16 *)(DMEM + dst) = (u16)color;
+        dst += 2;
+    } while (src != end);
+    SR[16] = tex;
+    SR[17] = src;
+    SR[18] = dst;
+    SR[23] = cached;
+    SR[24] = color;
+    SR[25] = offset;
+    SR[26] = shift;
+    return 1;
+}
+
 /* The matched vertex loops read two positions, packed lighting inputs,
  * UVs and matrix rows, then scatter two 36-byte vertex records. Keep
  * accesses in command order because DMEM buffers may overlap. Cube64
