@@ -101,6 +101,12 @@ static inline void t3d_command_entries(void)
 {
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
     t3d_hint(T3D_TEX_ROW, 0x321a000f);
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
+    t3d_hint(T3D_STRIP_RESET, 0x90020418);
+    t3d_hint(T3D_STRIP_NEXT, 0x12920008);
+    t3d_hint(T3D_STRIP_RESET + 0xb0, 0x90020418);
+    t3d_hint(T3D_STRIP_NEXT + 0xb0, 0x12920008);
+#endif
     t3d_hint(T3D_MUL_A, 0xca611800);
     t3d_hint(T3D_MUL_B, 0xca611800);
     t3d_hint(T3D_NORMAL_A, 0xca821801);

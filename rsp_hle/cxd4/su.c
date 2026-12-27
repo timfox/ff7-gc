@@ -2007,6 +2007,10 @@ unsigned int ff7_ovlx_badgen = 0xFFFFFFFFu;  /* == ff7_imem_gen while no native 
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY) || defined(FF7_VTX) || defined(FF7_VTXVERIFY) || defined(FF7_MIX) || defined(FF7_MIXVERIFY)
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 extern int ff7_tri_hook(u32 *pc);
+#if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+enum { T3D_STRIP_RESET = 0xe40, T3D_STRIP_NEXT = 0xe48 };
+static int t3d_strip_hook(u32 pc, u32 *next);
+#endif
 #endif
 /* One lookup rejects ordinary instructions before testing the relocated hooks. */
 static unsigned char t3d_entry[1024];
@@ -2042,6 +2046,18 @@ NOINLINE void run_task(void)
             if (r) { PC = npc; continue; } }
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+#if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
+        if (PC == T3D_STRIP_RESET || PC == T3D_STRIP_NEXT ||
+            PC == T3D_STRIP_RESET + 0xb0 || PC == T3D_STRIP_NEXT + 0xb0) {
+            u32 next;
+            if (t3d_strip_hook(PC, &next)) {
+                PC = next;
+                /* The strip already tried the triangle hook. A rejected
+                 * triangle resumes here at its first guest instruction. */
+                if (PC != t3d_hook_tri) continue;
+            }
+        }
+#endif
         if (PC == t3d_hook_vtx) { u32 npc; int r;
 #ifdef FF7_DIAG
             unsigned int tb0; __asm__ volatile("mftb %0" : "=r"(tb0));
