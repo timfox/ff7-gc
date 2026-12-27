@@ -107,6 +107,20 @@ static inline void t3d_command_entries(void)
             (t3d_hook_tri == 0x280 ||
              (t3d_w(0x278) == 0x090005fe && t3d_w(0x758) == 0x32730fff)) &&
             t3d_ehash(T3D_QUEUE, 0xc4) == 0x58bf1e06u;
+    /* The RDP writer and the triangle overlay share address 0x280.
+     * Check the append, flush and transfer routines as a unit. */
+    {
+        static const u16 entries[] = { T3D_RDP_SHORT, T3D_RDP_LONG,
+                                       T3D_RDP_FLUSH, T3D_RDP_SEND };
+        unsigned i;
+        t3d_rdp_active = t3d_w(T3D_RDP_SHORT) == 0x090005fe &&
+            t3d_ehash(T3D_RDP_SHORT, 0x288) == 0xee49113fu &&
+            t3d_ehash(T3D_RDP_FLUSH, 0x830) == 0xdf0877c4u &&
+            t3d_ehash(0x1ec, 0x260) == 0x131c3c61u;
+        for (i = 0; i < sizeof entries / sizeof entries[0]; ++i)
+            if (entries[i] != t3d_hook_tri && entries[i] != t3d_hook_vtx)
+                t3d_entry[entries[i] >> 2] = t3d_rdp_active;
+    }
     t3d_hint(T3D_TEX_ROW, 0x321a000f);
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
     t3d_hint(T3D_STRIP_RESET, 0x90020418);

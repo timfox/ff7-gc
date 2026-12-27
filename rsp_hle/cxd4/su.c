@@ -1993,6 +1993,10 @@ static void ff7_ovl_update(void)
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
+enum { T3D_RDP_SHORT = 0x278, T3D_RDP_LONG = 0x280,
+       T3D_RDP_FLUSH = 0x758, T3D_RDP_SEND = 0x7e4 };
+static int t3d_rdp_active;
+static int t3d_rdp_emit(u32 pc);
 enum { T3D_TEX_ROW = 0x2f0, T3D_TEX_DONE = 0x340 };
 enum { T3D_MUL_A = 0xbbc, T3D_MUL_B = 0xc6c,
        T3D_NORMAL_A = 0xcc0, T3D_NORMAL_B = 0xd70 };
@@ -2075,6 +2079,9 @@ NOINLINE void run_task(void)
             u32 next;
             if (t3d_graphics_command(&next)) { PC = next; continue; }
         }
+        if (t3d_rdp_active && (PC == T3D_RDP_SHORT || PC == T3D_RDP_LONG ||
+            PC == T3D_RDP_FLUSH || PC == T3D_RDP_SEND) &&
+            t3d_rdp_emit(PC)) { PC = 0x1d0; continue; }
         if (PC == T3D_TEX_ROW && t3d_tex_row()) { PC = T3D_TEX_DONE; continue; }
         if ((PC == T3D_MTX_A || PC == T3D_MTX_B) &&
             t3d_matrix_command(PC)) { PC = 0x3c; continue; }

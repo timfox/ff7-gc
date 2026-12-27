@@ -85,6 +85,7 @@ char t3d_osd[64], t3d_osd_tag[16]; unsigned int t3d_osd_frames;
 #endif
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 #include "ff7_vtx.h"
+#include "t3d_rdp.h"
 #include "t3d_queue.h"
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
 #include "t3d_strip.h"
