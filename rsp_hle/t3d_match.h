@@ -86,13 +86,25 @@ static void t3d_scan(t3d_state *s)
 static void t3d_vtx_reloc(u32 base);  /* ff7_vtx.h: point the native loop's address slots at the matched copy */
 static int t3d_vtx_is_native(u32 nhash); /* ff7_vtx.h: the native loop was generated from this variant */
 #endif
-/* The deferred texture pass swaps a short overlay below 0x400. It can
- * change independently of all four routine matches, even on a cache hit. */
-static inline void t3d_tex_entry(void)
+/* Entry hints only. Each native command checks its complete instruction
+ * hash before writing any state. The short overlays may change on a cache
+ * hit independently of the main triangle and vertex routines. */
+#if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+static inline void t3d_hint(u32 pc, u32 word)
+{
+    if (pc != t3d_hook_tri && pc != t3d_hook_vtx)
+        t3d_entry[pc >> 2] = t3d_w(pc) == word;
+}
+#endif
+
+static inline void t3d_command_entries(void)
 {
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
-    if (t3d_hook_tri != T3D_TEX_ROW && t3d_hook_vtx != T3D_TEX_ROW)
-        t3d_entry[T3D_TEX_ROW >> 2] = (t3d_w(T3D_TEX_ROW) == 0x321a000f);
+    t3d_hint(T3D_TEX_ROW, 0x321a000f);
+    t3d_hint(T3D_MUL_A, 0xca611800);
+    t3d_hint(T3D_MUL_B, 0xca611800);
+    t3d_hint(T3D_NORMAL_A, 0xca821801);
+    t3d_hint(T3D_NORMAL_B, 0xca821801);
 #endif
 }
 
@@ -127,7 +139,7 @@ static void t3d_apply(const t3d_state *s)
 #endif
     if (t3d_hook_tri < 4096) t3d_entry[t3d_hook_tri >> 2] = 1;
     if (t3d_hook_vtx < 4096) t3d_entry[t3d_hook_vtx >> 2] = 1;
-    t3d_tex_entry();
+    t3d_command_entries();
     t3d_report();
 }
 
@@ -154,7 +166,7 @@ void t3d_imem_dma(u32 dram, u32 len, u32 mem)
             if (t3d_valid(&e->st)) {
                 t3d_stat[1]++;
                 if (memcmp(&e->st, &t3d_st, sizeof s)) t3d_apply(&e->st);
-                else t3d_tex_entry();
+                else t3d_command_entries();
                 return;
             }
             t3d_stat[3]++;

@@ -1994,6 +1994,9 @@ static void ff7_ovl_update(void)
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
 extern int ff7_vtx_hook(u32 *pc);
 enum { T3D_TEX_ROW = 0x2f0, T3D_TEX_DONE = 0x340 };
+enum { T3D_MUL_A = 0xbbc, T3D_MUL_B = 0xc6c,
+       T3D_NORMAL_A = 0xcc0, T3D_NORMAL_B = 0xd70 };
+static int t3d_matrix_hook(u32 pc);
 static int t3d_tex_row(void);
 #endif
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
@@ -2049,6 +2052,8 @@ NOINLINE void run_task(void)
 #endif
             if (r) { PC = npc; continue; } }
         if (PC == T3D_TEX_ROW && t3d_tex_row()) { PC = T3D_TEX_DONE; continue; }
+        if ((PC == T3D_MUL_A || PC == T3D_MUL_B || PC == T3D_NORMAL_A || PC == T3D_NORMAL_B) &&
+            t3d_matrix_hook(PC)) { PC = SR[31] & 0xffc; continue; }
 #endif
         }
 #if defined(FF7_TRIVERIFY) || defined(FF7_FASTVERIFY) || defined(FF7_VTXVERIFY) || defined(FF7_MIXVERIFY)

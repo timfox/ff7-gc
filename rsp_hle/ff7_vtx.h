@@ -138,6 +138,8 @@ static inline s32 t3d_fixed(i16 hi, i16 lo)
     return (s32)hi * 65536 + (u16)lo;
 }
 
+#include "t3d_matrix.h"
+
 /* VMUDL, VMADM, VMADN and VMADH multiply a pair of signed 16.16
  * coordinates. The low destination saturates BEFORE the high-by-high
  * term is added. Recover that partial sum from the full product. */
