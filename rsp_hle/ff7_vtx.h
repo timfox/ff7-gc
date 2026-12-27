@@ -139,6 +139,7 @@ static inline s32 t3d_fixed(i16 hi, i16 lo)
 }
 
 #include "t3d_matrix.h"
+#include "t3d_matrix_command.h"
 
 /* VMUDL, VMADM, VMADN and VMADH multiply a pair of signed 16.16
  * coordinates. The low destination saturates BEFORE the high-by-high

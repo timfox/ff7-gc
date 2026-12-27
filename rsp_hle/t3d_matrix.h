@@ -44,13 +44,9 @@ static inline void t3d_matrix_pair(unsigned dst)
     }
 }
 
-static int t3d_matrix_product(u32 pc)
+static void t3d_matrix_product_rows(void)
 {
     unsigned i;
-    if (!t3d_matrix_buffer(SR[19], 64) || !t3d_matrix_buffer(SR[20], 64) ||
-        !t3d_matrix_buffer(SR[18], 64) || t3d_ehash(pc, pc + 0x104) != 0x4e14a91bu)
-        return 0;
-
     /* Capture both matrices before storing anything. The destination
      * may be either source. Each row has four high then four low halves. */
     for (i = 0; i < 8; ++i) {
@@ -65,6 +61,14 @@ static int t3d_matrix_product(u32 pc)
     for (i = 0; i < 8; ++i)
         memcpy(DMEM + (SR[18] & 0xfff) + i * 8,
                VR[9 + (i & 1) + (i >> 2) * 2] + (i & 2) * 2, 8);
+}
+
+static int t3d_matrix_product(u32 pc)
+{
+    if (!t3d_matrix_buffer(SR[19], 64) || !t3d_matrix_buffer(SR[20], 64) ||
+        !t3d_matrix_buffer(SR[18], 64) || t3d_ehash(pc, pc + 0x104) != 0x4e14a91bu)
+        return 0;
+    t3d_matrix_product_rows();
     return 1;
 }
 
@@ -84,13 +88,9 @@ static inline void t3d_normal_sum(unsigned dst, unsigned src, unsigned component
     }
 }
 
-static int t3d_matrix_normal(u32 pc)
+static void t3d_matrix_normal_row(void)
 {
     unsigned i;
-    if (!t3d_matrix_buffer(SR[20], 16) || !t3d_matrix_buffer(SR[9], 8) ||
-        t3d_ehash(pc, pc + 0x64) != 0x3ee2dfbeu)
-        return 0;
-
     memcpy(VR[1], DMEM + (SR[20] & 0xfff), 8);
     memcpy(VR[2], DMEM + (SR[20] & 0xfff) + 8, 8);
     SR[20] += 16;
@@ -136,6 +136,14 @@ static int t3d_matrix_normal(u32 pc)
     }
     memcpy(DMEM + (SR[9] & 0xfff), VR[2], 8);
     SR[9] += 8;
+}
+
+static int t3d_matrix_normal(u32 pc)
+{
+    if (!t3d_matrix_buffer(SR[20], 16) || !t3d_matrix_buffer(SR[9], 8) ||
+        t3d_ehash(pc, pc + 0x64) != 0x3ee2dfbeu)
+        return 0;
+    t3d_matrix_normal_row();
     return 1;
 }
 

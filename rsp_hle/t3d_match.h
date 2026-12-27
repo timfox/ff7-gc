@@ -108,6 +108,8 @@ static inline void t3d_command_entries(void)
     t3d_hint(T3D_STRIP_NEXT + 0xb0, 0x12920008);
 #endif
     t3d_hint(T3D_MUL_A, 0xca611800);
+    t3d_hint(T3D_MTX_A, 0x3c0100ff);
+    t3d_hint(T3D_MTX_B, 0x3c0100ff);
     t3d_hint(T3D_MUL_B, 0xca611800);
     t3d_hint(T3D_NORMAL_A, 0xca821801);
     t3d_hint(T3D_NORMAL_B, 0xca821801);
