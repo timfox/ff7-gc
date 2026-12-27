@@ -187,6 +187,28 @@ for it in range(200):
 else: raise Exception('liveness did not converge')
 INFO = {}
 for a in units: unit_T(a, None, INFO)
+def vertex_io(w):
+    # Specialize only the two known Tiny3D layouts. Relocated offsets
+    # and any vector access outside their record formats stay generic.
+    op, base, v, kind, _, _ = f(w)
+    element = (w >> 7) & 15
+    offset = ((w + 64) & 127) - 64
+    if kind in (6, 7):
+        addr = 'SR[%d] + %d' % (base, 8 * offset)
+        if op == 0x32 and element == 0:
+            emit('t3d_vtx_unpack(%s, VR[%d], %d);' % (addr, v, 14 - kind))
+            return True
+        if op == 0x3a and kind == 7 and element in (0, 4):
+            emit('t3d_vtx_color(%s, VR[%d], %d);' % (addr, v, element))
+            return True
+    if (op == 0x32 and kind in (3, 4)) or (op == 0x3a and kind in (1, 2, 3)):
+        size = 1 << kind
+        if element % 2 == 0 and element + size <= 16:
+            emit('t3d_vtx_%s(SR[%d] + %d, &VR[%d][%d], %d, 0x%08x);' %
+                 ('read' if op == 0x32 else 'write', base, size * offset, v, element // 2, size, w))
+            return True
+    return False
+
 def instr(a, w):
     op, rs, rt, rd, sa, fn = f(w)
     inf = INFO.get(a, {})
@@ -200,6 +222,7 @@ def instr(a, w):
     elif op == 0x32 or op == 0x3a:
         if inf.get('dead'): stat['dead'] += 1; return
         if masked(a, w): emit(('MWC2_load(0x%08xu | %s);' if op == 0x32 else 'MWC2_store(0x%08xu | %s);') % (w & 0xFFFFFF80, slot(1, a - BASE)))
+        elif OPT and NHASH in (0xf06163ec, 0x3a9cd35c) and vertex_io(w): return
         else: emit(('MWC2_load(0x%08x);' if op == 0x32 else 'MWC2_store(0x%08x);') % w)
     elif op == 0x12:
         c = classify(w)
@@ -243,6 +266,32 @@ while a < END:
     w = words[a]
     if a in labels: L.append('L%x:' % a)
     if a in delay: a += 4; continue      # emitted with its branch (a label here would have been dropped)
+    # Class 14 has an unsigned light dot product. The interleaved LBU is
+    # independent of the vector result. No entry may bypass the first op.
+    if NHASH == 0xf06163ec and a == BASE + 0x8c:
+        assert [words[a + i] for i in range(0, 16, 4)] == [0x4a812741, 0x927a000f, 0x4aa12749, 0x4ac12749]
+        assert not any(a + i in labels for i in (4, 8, 12))
+        emit('t3d_light_dot(ACCLOC_L, ACCLOC_MM);')
+        instr(a + 4, words[a + 4])
+        a += 16
+        continue
+    # The paired clip sequence uses a VCH/VCL pair for each set of
+    # coordinates. Only the second set of flags survives the CFC2 reads.
+    # The next VMUDH resets ACC and no branch can skip into the block.
+    if OPT and NHASH in (0xf06163ec, 0x3a9cd35c) and w == 0x4aed6f65:
+        block = [0x4aed6f65, 0xeac51802, 0xca843802, 0x4aee7764,
+                 0x484c0800, 0x4aed2f65, 0xca831803, 0x4b655c32,
+                 0x4aee3764, 0xcbad1800, 0x4b665a31, 0x000c6902,
+                 0x318e070b, 0x4be55c32, 0x4be67a31, 0x484b0800,
+                 0xcbad1c00, 0x4be07c32, 0x4bfe6747]
+        assert all(words[a + 4*i] == x for i, x in enumerate(block))
+        assert not any(a + 4*i in labels for i in range(1, len(block)))
+        assert all(not (m & 3) for i in (0, 3, 5, 8) for m in INFO[a + 4*i]['mask'].values())
+        emit('t3d_clip_pair();')
+        for i in (1, 2, 6, 9, 11, 12, 16):
+            instr(a + 4*i, block[i])
+        a += 4 * (len(block) - 1)
+        continue
     op, rs, rt, rd, sa, fn = f(w)
     if is_br(w):
         ds = words.get(a + 4)

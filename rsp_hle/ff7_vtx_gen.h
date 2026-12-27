@@ -25,10 +25,10 @@ static void ff7_vtx_native(void)
     ACC_RELOAD_ALL();
     goto L1814;
 L1808:
-    MWC2_store(0xeac31003);
+    t3d_vtx_write(SR[22] + 12, &VR[3][0], 4, 0xeac31003);
     /* 180c */
     { u32 c = (SR[20] == SR[23]);
-    MWC2_store(0xeaa31203);
+    t3d_vtx_write(SR[21] + 12, &VR[3][2], 4, 0xeaa31203);
       if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[0]; return; } /* gen 3c */ }
 L1814:
     { i16 t0 = VR[8][0], t4 = VR[8][4];
@@ -73,7 +73,7 @@ L1814:
       LV_VMADH(14, 13, 25, 6, t5);
       LV_VMADH(14, 13, 25, 7, t5);
     }
-    MWC2_load(0xca623001);
+    t3d_vtx_unpack(SR[19] + 8, VR[2], 8);
     { i16 t2 = VR[8][2], t6 = VR[8][6];
       LV_VMADN(14, 14, 24, 0, t2);
       LV_VMADN(14, 14, 24, 1, t2);
@@ -129,7 +129,7 @@ L1814:
       LV_VMULF(14, 29, 20, 7, t4);
     }
     SPECIAL(0x02d1f021, 0);
-    MWC2_load(0xcb0b3800);
+    t3d_vtx_unpack(SR[24] + 0, VR[11], 7);
     { i16 t1 = VR[7][1], t5 = VR[7][5];
       LV_VMACF(15, 29, 19, 0, t1);
       LV_VMACF(15, 29, 19, 1, t1);
@@ -186,7 +186,7 @@ L1814:
     }
       if (c) goto L18b8; }
 L187c:
-    MWC2_load(0xca643800);
+    t3d_vtx_unpack(SR[19] + 0, VR[4], 7);
     { i16 t0 = VR[2][0], t1 = VR[2][1], t2 = VR[2][2], t3 = VR[2][3], t4 = VR[2][4], t5 = VR[2][5], t6 = VR[2][6], t7 = VR[2][7];
       LV_VMULF(1, 1, 7, 0, t0);
       LV_VMULF(1, 1, 7, 1, t1);
@@ -247,7 +247,7 @@ L188c:
     }
     /* 18a8 */
     { u32 c = (SR[25] == SR[19]);
-    MWC2_load(0xca623001);
+    t3d_vtx_unpack(SR[19] + 8, VR[2], 8);
       if (c) { ACC_STORE_ALL(); ff7_vtx_exitpc = T3V[5]; return; } /* gen bb4 */ }
 L18b0:
     /* 18b0 */
@@ -264,65 +264,14 @@ L18b0:
     }
       if (c) goto L187c; }
 L18b8:
-    { i16 t3 = VR[13][3], t7 = VR[13][7];
-      LN_VCH(496, 29, 13, 0, t3);
-      LN_VCH(496, 29, 13, 1, t3);
-      LN_VCH(496, 29, 13, 2, t3);
-      LN_VCH(496, 29, 13, 3, t3);
-      LN_VCH(496, 29, 13, 4, t7);
-      LN_VCH(496, 29, 13, 5, t7);
-      LN_VCH(496, 29, 13, 6, t7);
-      LN_VCH(496, 29, 13, 7, t7);
-    }
-    MWC2_store(0xeac51802);
-    MWC2_load(0xca843802);
-    { i16 t3 = VR[14][3], t7 = VR[14][7];
-      LN_VCL(192, 29, 14, 0, t3);
-      LN_VCL(192, 29, 14, 1, t3);
-      LN_VCL(192, 29, 14, 2, t3);
-      LN_VCL(192, 29, 14, 3, t3);
-      LN_VCL(192, 29, 14, 4, t7);
-      LN_VCL(192, 29, 14, 5, t7);
-      LN_VCL(192, 29, 14, 6, t7);
-      LN_VCL(192, 29, 14, 7, t7);
-    }
-    inst_word = 0x484c0800; COP2(0x484c0800);
-    { i16 t3 = VR[13][3], t7 = VR[13][7];
-      LN_VCH(496, 29, 5, 0, t3);
-      LN_VCH(496, 29, 5, 1, t3);
-      LN_VCH(496, 29, 5, 2, t3);
-      LN_VCH(496, 29, 5, 3, t3);
-      LN_VCH(496, 29, 5, 4, t7);
-      LN_VCH(496, 29, 5, 5, t7);
-      LN_VCH(496, 29, 5, 6, t7);
-      LN_VCH(496, 29, 5, 7, t7);
-    }
-    MWC2_load(0xca831803);
-    inst_word = 0x4b655c32; COP2(0x4b655c32);
-    ACC_RELOAD_L();
-    { i16 t3 = VR[14][3], t7 = VR[14][7];
-      LN_VCL(496, 29, 6, 0, t3);
-      LN_VCL(496, 29, 6, 1, t3);
-      LN_VCL(496, 29, 6, 2, t3);
-      LN_VCL(496, 29, 6, 3, t3);
-      LN_VCL(496, 29, 6, 4, t7);
-      LN_VCL(496, 29, 6, 5, t7);
-      LN_VCL(496, 29, 6, 6, t7);
-      LN_VCL(496, 29, 6, 7, t7);
-    }
-    MWC2_load(0xcbad1800);
-    inst_word = 0x4b665a31; COP2(0x4b665a31);
-    ACC_RELOAD_L();
+    t3d_clip_pair();
+    t3d_vtx_write(SR[22] + 16, &VR[5][0], 8, 0xeac51802);
+    t3d_vtx_unpack(SR[20] + 16, VR[4], 7);
+    t3d_vtx_read(SR[20] + 24, &VR[3][0], 8, 0xca831803);
+    t3d_vtx_read(SR[29] + 0, &VR[13][0], 8, 0xcbad1800);
     SPECIAL(0x000c6902, 0);
     ANDI(0x318e070b);
-    inst_word = 0x4be55c32; COP2(0x4be55c32);
-    ACC_RELOAD_L();
-    inst_word = 0x4be67a31; COP2(0x4be67a31);
-    ACC_RELOAD_L();
-    inst_word = 0x484b0800; COP2(0x484b0800);
-    MWC2_load(0xcbad1c00);
-    inst_word = 0x4be07c32; COP2(0x4be07c32);
-    ACC_RELOAD_L();
+    t3d_vtx_read(SR[29] + 0, &VR[13][4], 8, 0xcbad1c00);
     { i16 t7 = VR[30][7];
       LV_VMUDH(14, 29, 12, 0, t7);
       LV_VMUDH(14, 29, 12, 1, t7);
@@ -333,7 +282,7 @@ L18b8:
       LV_VMUDH(14, 29, 12, 6, t7);
       LV_VMUDH(14, 29, 12, 7, t7);
     }
-    MWC2_load(0xcbae1c01);
+    t3d_vtx_read(SR[29] + 8, &VR[14][4], 8, 0xcbae1c01);
     { i16 t2 = VR[5][2], t6 = VR[5][6];
       LV_VMADN(14, 29, 15, 0, t2);
       LV_VMADN(14, 29, 15, 1, t2);
@@ -404,7 +353,7 @@ L18b8:
       LN_VADDC(17, 2, 8, 3, t3);
       LN_VADDC(17, 2, 8, 7, t7);
     }
-    MWC2_store(0xeaa61c03);
+    t3d_vtx_write(SR[21] + 24, &VR[6][4], 8, 0xeaa61c03);
     { i16 t3 = VR[16][3], t7 = VR[16][7];
       LN_VADD(1, 11, 16, 3, t3);
       LN_VADD(1, 11, 16, 7, t7);
@@ -430,15 +379,15 @@ L18b8:
       LV_VMADM(15, 11, 11, 3, t2);
       LV_VMADM(15, 11, 11, 7, t6);
     }
-    MWC2_load(0xcbae1801);
-    MWC2_store(0xeaa51c02);
+    t3d_vtx_read(SR[29] + 8, &VR[14][0], 8, 0xcbae1801);
+    t3d_vtx_write(SR[21] + 16, &VR[5][4], 8, 0xeaa51c02);
     { i16 t3 = VR[0][3], t7 = VR[0][7];
       LV_VMADN(1, 2, 0, 3, t3);
       LV_VMADN(1, 2, 0, 7, t7);
     }
     SPECIAL(0x01aa6827, 0);
     SB(0xa2ce0007);
-    MWC2_store(0xeacb0b10);
+    t3d_vtx_write(SR[22] + 32, &VR[11][3], 2, 0xeacb0b10);
     { i16 t6 = VR[9][6];
       LV_VMUDH(1, 4, 4, 0, t6);
       LV_VMUDH(1, 4, 4, 1, t6);
@@ -459,7 +408,7 @@ L18b8:
       LV_VMUDL(14, 29, 6, 6, t7);
       LV_VMUDL(14, 29, 6, 7, t7);
     }
-    MWC2_store(0xeac20b11);
+    t3d_vtx_write(SR[22] + 34, &VR[2][3], 2, 0xeac20b11);
     { i16 t3 = VR[2][3], t7 = VR[2][7];
       LV_VMADM(15, 29, 5, 0, t3);
       LV_VMADM(15, 29, 5, 1, t3);
@@ -470,7 +419,7 @@ L18b8:
       LV_VMADM(15, 29, 5, 6, t7);
       LV_VMADM(15, 29, 5, 7, t7);
     }
-    MWC2_store(0xeaa20f11);
+    t3d_vtx_write(SR[21] + 34, &VR[2][7], 2, 0xeaa20f11);
     { i16 t3 = VR[11][3], t7 = VR[11][7];
       LV_VMADN(15, 2, 6, 0, t3);
       LV_VMADN(15, 2, 6, 1, t3);
@@ -481,8 +430,8 @@ L18b8:
       LV_VMADN(15, 2, 6, 6, t7);
       LV_VMADN(15, 2, 6, 7, t7);
     }
-    MWC2_store(0xeaab0f10);
-    MWC2_store(0xeaa43a01);
+    t3d_vtx_write(SR[21] + 32, &VR[11][7], 2, 0xeaab0f10);
+    t3d_vtx_color(SR[21] + 8, VR[4], 4);
     { i16 t3 = VR[11][3], t7 = VR[11][7];
       LV_VMADH(1, 11, 5, 0, t3);
       LV_VMADH(1, 11, 5, 1, t3);
@@ -493,7 +442,7 @@ L18b8:
       LV_VMADH(1, 11, 5, 6, t7);
       LV_VMADH(1, 11, 5, 7, t7);
     }
-    MWC2_load(0xca882000);
+    t3d_vtx_read(SR[20] + 0, &VR[8][0], 16, 0xca882000);
     SPECIAL(0x0346d025, 0);
     { i16 t0 = VR[14][0], t1 = VR[14][1], t2 = VR[14][2], t3 = VR[14][3], t4 = VR[14][4], t5 = VR[14][5], t6 = VR[14][6], t7 = VR[14][7];
       LV_VMUDL(14, 5, 2, 0, t0);
@@ -515,7 +464,7 @@ L18b8:
       LV_VMADM(14, 5, 11, 6, t6);
       LV_VMADM(14, 5, 11, 7, t7);
     }
-    MWC2_store(0xeac61803);
+    t3d_vtx_write(SR[22] + 24, &VR[6][0], 8, 0xeac61803);
     SB(0xa2ad0007);
     { i16 t0 = VR[13][0], t1 = VR[13][1], t2 = VR[13][2], t3 = VR[13][3], t4 = VR[13][4], t5 = VR[13][5], t6 = VR[13][6], t7 = VR[13][7];
       LV_VMADN(15, 6, 2, 0, t0);
@@ -527,7 +476,7 @@ L18b8:
       LV_VMADN(15, 6, 2, 6, t6);
       LV_VMADN(15, 6, 2, 7, t7);
     }
-    MWC2_store(0xeac43801);
+    t3d_vtx_color(SR[22] + 8, VR[4], 0);
     { i16 t0 = VR[13][0], t1 = VR[13][1], t2 = VR[13][2], t3 = VR[13][3], t4 = VR[13][4], t5 = VR[13][5], t6 = VR[13][6], t7 = VR[13][7];
       LV_VMADH(14, 5, 11, 0, t0);
       LV_VMADH(14, 5, 11, 1, t1);
@@ -572,7 +521,7 @@ L18b8:
       LN_VAND(1, 7, 17, 7, t7);
     }
     SB(0xa2da0006);
-    MWC2_store(0xeaa51400);
+    t3d_vtx_write(SR[21] + 0, &VR[5][4], 4, 0xeaa51400);
     { i16 t0 = VR[9][0], t1 = VR[9][1], t2 = VR[9][2], t3 = VR[9][3], t4 = VR[9][4], t5 = VR[9][5], t6 = VR[9][6], t7 = VR[9][7];
       LN_VADDC(49, 3, 3, 0, t0);
       LN_VADDC(49, 3, 3, 1, t1);
@@ -583,8 +532,8 @@ L18b8:
       LN_VADDC(49, 3, 3, 6, t6);
       LN_VADDC(49, 3, 3, 7, t7);
     }
-    MWC2_store(0xeaa50e02);
-    MWC2_store(0xeac50a02);
+    t3d_vtx_write(SR[21] + 4, &VR[5][6], 2, 0xeaa50e02);
+    t3d_vtx_write(SR[22] + 4, &VR[5][2], 2, 0xeac50a02);
     { i16 t0 = VR[16][0], t1 = VR[16][1], t2 = VR[16][2], t3 = VR[16][3], t4 = VR[16][4], t5 = VR[16][5], t6 = VR[16][6], t7 = VR[16][7];
       LV_VMUDN(15, 7, 7, 0, t0);
       LV_VMUDN(15, 7, 7, 1, t1);
@@ -598,7 +547,7 @@ L18b8:
     /* 1a04 */
     { u32 t = SR[27] & 0xFFC;
       SR[31] = T3V[6];
-    MWC2_store(0xeac51000);
+    t3d_vtx_write(SR[22] + 0, &VR[5][0], 4, 0xeac51000);
       switch ((t - t3d_vtx_cd) & 0xFFF) {
       case 0x808: goto L1808;
       case 0x814: goto L1814;
@@ -706,10 +655,10 @@ L1a0c:
       LN_VADDC(49, 3, 3, 6, t6);
       LN_VADDC(49, 3, 3, 7, t7);
     }
-    MWC2_store(0xeac31003);
+    t3d_vtx_write(SR[22] + 12, &VR[3][0], 4, 0xeac31003);
     /* 1a34 */
     { u32 c = (SR[20] != SR[23]);
-    MWC2_store(0xeaa31403);
+    t3d_vtx_write(SR[21] + 12, &VR[3][4], 4, 0xeaa31403);
       if (c) goto L1814; }
     /* 1a3c */
     { i16 t1 = VR[4][1], t5 = VR[4][5];
@@ -768,10 +717,10 @@ L1a60:
       LV_VMADH(14, 5, 5, 6, t7);
       LV_VMADH(14, 5, 5, 7, t7);
     }
-    MWC2_store(0xeac51000);
+    t3d_vtx_write(SR[22] + 0, &VR[5][0], 4, 0xeac51000);
     /* 1a6c */
     { u32 c = (SR[20] != SR[23]);
-    MWC2_store(0xeaa51400);
+    t3d_vtx_write(SR[21] + 0, &VR[5][4], 4, 0xeaa51400);
       if (c) goto L1814; }
     /* 1a74 */
     SPECIAL(0x00000000, 0);
@@ -782,18 +731,18 @@ L1a7c:
     LHU(0x966f000e);
       if (c) goto L1af8; }
     ORI(0x34010000u | T3V[9]);
-    MWC2_load(0xc83b1800);
-    MWC2_load(0xc83b1c00);
-    MWC2_load(0xc83c1801);
-    MWC2_load(0xc83c1c01);
-    MWC2_load(0xc8391802);
-    MWC2_load(0xc8391c02);
-    MWC2_load(0xc83a1803);
-    MWC2_load(0xc83a1c03);
-    MWC2_load(0xc8371c04);
-    MWC2_load(0xc8381c05);
-    MWC2_load(0xc8351c06);
-    MWC2_load(0xc8361c07);
+    t3d_vtx_read(SR[1] + 0, &VR[27][0], 8, 0xc83b1800);
+    t3d_vtx_read(SR[1] + 0, &VR[27][4], 8, 0xc83b1c00);
+    t3d_vtx_read(SR[1] + 8, &VR[28][0], 8, 0xc83c1801);
+    t3d_vtx_read(SR[1] + 8, &VR[28][4], 8, 0xc83c1c01);
+    t3d_vtx_read(SR[1] + 16, &VR[25][0], 8, 0xc8391802);
+    t3d_vtx_read(SR[1] + 16, &VR[25][4], 8, 0xc8391c02);
+    t3d_vtx_read(SR[1] + 24, &VR[26][0], 8, 0xc83a1803);
+    t3d_vtx_read(SR[1] + 24, &VR[26][4], 8, 0xc83a1c03);
+    t3d_vtx_read(SR[1] + 32, &VR[23][4], 8, 0xc8371c04);
+    t3d_vtx_read(SR[1] + 40, &VR[24][4], 8, 0xc8381c05);
+    t3d_vtx_read(SR[1] + 48, &VR[21][4], 8, 0xc8351c06);
+    t3d_vtx_read(SR[1] + 56, &VR[22][4], 8, 0xc8361c07);
     { i16 t0 = VR[8][0], t4 = VR[8][4];
       LV_VMUDN(14, 28, 28, 0, t0);
       LV_VMUDN(14, 28, 28, 1, t0);
@@ -804,7 +753,7 @@ L1a7c:
       LV_VMUDN(14, 28, 28, 6, t4);
       LV_VMUDN(14, 28, 28, 7, t4);
     }
-    MWC2_load(0xc8381805);
+    t3d_vtx_read(SR[1] + 40, &VR[24][0], 8, 0xc8381805);
     { i16 t0 = VR[8][0], t4 = VR[8][4];
       LV_VMADH(14, 27, 27, 0, t0);
       LV_VMADH(14, 27, 27, 1, t0);
@@ -815,7 +764,7 @@ L1a7c:
       LV_VMADH(14, 27, 27, 6, t4);
       LV_VMADH(14, 27, 27, 7, t4);
     }
-    MWC2_load(0xc8371804);
+    t3d_vtx_read(SR[1] + 32, &VR[23][0], 8, 0xc8371804);
     { i16 t1 = VR[8][1], t5 = VR[8][5];
       LV_VMADN(14, 28, 26, 0, t1);
       LV_VMADN(14, 28, 26, 1, t1);
@@ -826,8 +775,8 @@ L1a7c:
       LV_VMADN(14, 28, 26, 6, t5);
       LV_VMADN(14, 28, 26, 7, t5);
     }
-    MWC2_load(0xc8361807);
-    MWC2_load(0xc8351806);
+    t3d_vtx_read(SR[1] + 56, &VR[22][0], 8, 0xc8361807);
+    t3d_vtx_read(SR[1] + 48, &VR[21][0], 8, 0xc8351806);
     { i16 t1 = VR[8][1], t5 = VR[8][5];
       LV_VMADH(14, 27, 25, 0, t1);
       LV_VMADH(14, 27, 25, 1, t1);
@@ -910,8 +859,8 @@ L1a7c:
       LV_VMADN(1, 28, 0, 7, t7);
     }
 L1af8:
-    MWC2_load(0xca771801);
-    MWC2_load(0xca771c01);
+    t3d_vtx_read(SR[19] + 8, &VR[23][0], 8, 0xca771801);
+    t3d_vtx_read(SR[19] + 8, &VR[23][4], 8, 0xca771c01);
     { i16 t5 = VR[31][5];
       LV_VMUDM(15, 23, 23, 0, t5);
       LV_VMUDM(15, 23, 23, 1, t5);

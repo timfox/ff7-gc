@@ -4,6 +4,125 @@
  * FF7_VTXVERIFY: run native first, then the interpreter from the same snapshot to the same exit PC, compare everything.
  * Included at the end of cxd4_core.c (same TU, after ff7_tri.h). */
 typedef struct { u32 nhash, base, end, entry; int nslot, rspq_slot; const u16 *srel; const u8 *skind; u16 *v; s32 *cd; void (*fn)(void); } t3d_vtx_desc;
+
+/* The matched vertex loops read two positions, packed lighting inputs,
+ * UVs and matrix rows, then scatter two 36-byte vertex records. Keep
+ * accesses in command order because DMEM buffers may overlap. Cube64
+ * stores both vector registers and DMEM in big-endian order. */
+static inline void t3d_vtx_read(u32 addr, i16 *lanes, unsigned bytes, u32 word)
+{
+    addr &= 0xfff;
+    if (__builtin_expect((addr & (bytes - 1)) != 0, 0)) {
+        /* Includes partial quad loads and wrapping doublewords. */
+        MWC2_load(word);
+        return;
+    }
+    memcpy(lanes, __builtin_assume_aligned(DMEM + addr, 4), bytes);
+}
+
+static inline void t3d_vtx_write(u32 addr, const i16 *lanes, unsigned bytes, u32 word)
+{
+    addr &= 0xfff;
+    if (__builtin_expect((addr & (bytes - 1)) != 0, 0)) {
+        MWC2_store(word);
+        return;
+    }
+    memcpy(DMEM + addr, lanes, bytes);
+}
+
+static inline void t3d_vtx_unpack(u32 addr, i16 *lanes, unsigned shift)
+{
+    unsigned i;
+    for (i = 0; i < 8; ++i)
+        lanes[i] = (i16)((u32)DMEM[(addr + i) & 0xfff] << shift);
+}
+
+/* The second SUV begins at lane 4. Its last four bytes come from
+ * the high bytes of lanes 0..3, before the following UV store. */
+static inline void t3d_vtx_color(u32 addr, const i16 *lanes, unsigned first)
+{
+    unsigned i;
+    for (i = 0; i < 8; ++i) {
+        unsigned k = first + i;
+        DMEM[(addr + i) & 0xfff] = (u8)((u16)lanes[k & 7] >> (k < 8 ? 7 : 8));
+    }
+}
+
+/* The class 14 light loop multiplies each color lane by three components
+ * of the same normal. VMULU rounds once, then two VMACUs add without
+ * rounding. Only the final saturated color is read. Keep the full sum for
+ * the accumulator on exits to the interpreter. */
+static inline void t3d_light_dot(u32 low[8], u32 high[8])
+{
+    unsigned base, i;
+    for (base = 0; base < 8; base += 4) {
+        s32 weight = VR[1][base] + VR[1][base + 1] + VR[1][base + 2];
+        for (i = base; i < base + 4; i++) {
+            s64 acc = (s64)VR[4][i] * weight * 2 + 0x8000;
+            s32 mid = (s32)(acc >> 16);
+            low[i] = (u16)acc;
+            high[i] = (u32)mid;
+            VR[29][i] = mid < 0 ? 0 : mid > 32767 ? -1 : (i16)mid;
+        }
+    }
+}
+
+/* The clip pair compares signed 16.16 coordinates. VCH only enables the
+ * negative-plane comparison for opposite signs or a negative limit. */
+static inline u32 t3d_clip_lane(s32 x, s32 w)
+{
+    u32 lower = ((x | w) < 0) & ((s64)x + w <= 0);
+    return lower | ((u32)(x >= w) << 8);
+}
+
+/* Double-precision VRCPH/VRCPL, including the RSP's two negative ranges. */
+static inline s32 t3d_rcp(s32 x)
+{
+    u32 mag, shift, index, value;
+    if (x == 0) return 0x7fffffff;
+    if (x == -32768) return -65536;
+    mag = x < -32768 ? ~(u32)x : x < 0 ? -(u32)x : (u32)x;
+    shift = __builtin_clz(mag);
+    index = ((mag << shift) >> 22) & 511;
+    value = (0x40000000u | ((u32)div_ROM[index] << 14)) >> (31 - shift);
+    return (s32)(value ^ (u32)(x >> 31));
+}
+
+static inline s32 t3d_fixed(i16 hi, i16 lo)
+{
+    return (s32)hi * 65536 + (u16)lo;
+}
+
+/* Two 16.16 vertices. The first VCC goes to r12, the second to r11
+ * and the architectural flags. The following VMUDH replaces all ACC
+ * lanes before the next possible exit. */
+static inline void t3d_clip_pair(void)
+{
+    u32 a = 0, b = 0;
+    unsigned i, base;
+    for (base = 0; base < 8; base += 4) {
+        unsigned k = base + 3;
+        s32 w = t3d_fixed(VR[13][k], VR[14][k]);
+        s32 inv = t3d_rcp(t3d_fixed(VR[5][k], VR[6][k]));
+        for (i = base; i < base + 4; i++) {
+            u32 flags = t3d_clip_lane(t3d_fixed(VR[5][i], VR[6][i]), w);
+            a |= t3d_clip_lane(t3d_fixed(VR[13][i], VR[14][i]), w) << i;
+            b |= flags << i;
+            cf_comp[i] = flags & 1;
+            cf_clip[i] = flags >> 8;
+            cf_co[i] = cf_ne[i] = cf_vce[i] = 0;
+        }
+        VR[8][k] = (i16)inv;
+        VR[16][k] = (i16)(inv >> 16);
+        DivOut = inv;
+    }
+    DivIn = (s32)VR[0][7] * 65536;
+    DPH = SP_DIV_PRECISION_DOUBLE;
+    SR[12] = (s16)a;
+    SR[11] = (s16)b;
+    SR[0] = 0;
+}
+
 #include "ff7_vtx_gen.h"
 #ifdef T3D_VTX_EXTRA
 #include "t3d_vtx_extra_gen.h" /* more native vertex-loop variants (tools/t3d/gen_vtx_extra.sh), defines T3D_VTX_EXTRA_LIST */
