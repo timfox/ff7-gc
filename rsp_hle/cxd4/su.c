@@ -1999,6 +1999,8 @@ enum { T3D_MUL_A = 0xbbc, T3D_MUL_B = 0xc6c,
 static int t3d_matrix_hook(u32 pc);
 enum { T3D_MTX_A = 0xd58, T3D_MTX_B = 0xe08 };
 static int t3d_matrix_command(u32 pc);
+enum { T3D_QUEUE = 0x3c };
+static int t3d_graphics_command(u32 *next);
 static int t3d_tex_row(void);
 #endif
 #if defined(FF7_MIX) || defined(FF7_MIXVERIFY)
@@ -2069,6 +2071,10 @@ NOINLINE void run_task(void)
             { unsigned int tb1; extern unsigned long long ff7_prof[]; extern unsigned int ff7_prof_cnt[]; __asm__ volatile("mftb %0" : "=r"(tb1)); if (r) { ff7_prof[6] += tb1 - tb0; ff7_prof_cnt[6]++; } }
 #endif
             if (r) { PC = npc; continue; } }
+        if (PC == T3D_QUEUE && ff7_stop_pc != T3D_QUEUE) {
+            u32 next;
+            if (t3d_graphics_command(&next)) { PC = next; continue; }
+        }
         if (PC == T3D_TEX_ROW && t3d_tex_row()) { PC = T3D_TEX_DONE; continue; }
         if ((PC == T3D_MTX_A || PC == T3D_MTX_B) &&
             t3d_matrix_command(PC)) { PC = 0x3c; continue; }

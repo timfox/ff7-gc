@@ -100,6 +100,13 @@ static inline void t3d_hint(u32 pc, u32 word)
 static inline void t3d_command_entries(void)
 {
 #if defined(FF7_VTX) || defined(FF7_VTXVERIFY)
+    /* Revalidate the complete queue prologue on every IMEM DMA,
+     * including cache hits. Only enable it for graphics overlays. */
+    if (T3D_QUEUE != t3d_hook_tri && T3D_QUEUE != t3d_hook_vtx)
+        t3d_entry[T3D_QUEUE >> 2] =
+            (t3d_hook_tri == 0x280 ||
+             (t3d_w(0x278) == 0x090005fe && t3d_w(0x758) == 0x32730fff)) &&
+            t3d_ehash(T3D_QUEUE, 0xc4) == 0x58bf1e06u;
     t3d_hint(T3D_TEX_ROW, 0x321a000f);
 #if defined(FF7_TRI) || defined(FF7_TRIVERIFY)
     t3d_hint(T3D_STRIP_RESET, 0x90020418);
