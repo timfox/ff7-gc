@@ -138,6 +138,38 @@ static inline s32 t3d_fixed(i16 hi, i16 lo)
     return (s32)hi * 65536 + (u16)lo;
 }
 
+/* VMUDL, VMADM, VMADN and VMADH multiply a pair of signed 16.16
+ * coordinates. The low destination saturates BEFORE the high-by-high
+ * term is added. Recover that partial sum from the full product. */
+static inline s32 t3d_project_mul(s32 x, s32 scale, i16 *low)
+{
+    s64 product = (s64)x * scale;
+    s32 high = product >> 32;
+    s32 partial = high - (x >> 16) * (scale >> 16);
+    *low = fvu_cal(partial, (u32)product >> 16);
+    return high;
+}
+
+/* Project two vertices through reciprocal W, then viewport scale and
+ * offset. VMADM also leaves its intermediate high half in v29. The next
+ * VMUDN replaces the accumulator before the indirect branch. */
+static inline void t3d_project_pair(void)
+{
+    unsigned base, i;
+    for (base = 0; base < 8; base += 4) {
+        s32 inv = t3d_fixed(VR[11][base + 3], VR[2][base + 3]);
+        for (i = base; i < base + 4; ++i) {
+            s32 x = t3d_fixed(VR[5][i], VR[6][i]);
+            s32 scale = t3d_fixed(VR[13][i], VR[14][i]);
+            s32 bias = (s32)VR[12][i] * VR[30][7];
+            VR[29][i] = (i16)(((s64)x * (u16)inv) >> 32);
+            VR[11][i] = fvu_cam(t3d_project_mul(x, inv, &VR[2][i]));
+            x = t3d_fixed(VR[11][i], VR[2][i]);
+            VR[5][i] = fvu_cam((s32)((u32)t3d_project_mul(x, scale, &VR[6][i]) + (u32)bias));
+        }
+    }
+}
+
 /* Two 16.16 vertices. The first VCC goes to r12, the second to r11
  * and the architectural flags. The following VMUDH replaces all ACC
  * lanes before the next possible exit. */

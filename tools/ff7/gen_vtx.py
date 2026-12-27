@@ -275,6 +275,21 @@ while a < END:
         instr(a + 4, words[a + 4])
         a += 16
         continue
+    # The two products project one pair of vertices. All interleaved DMEM
+    # operations read the original vectors, and stay in their original order.
+    if OPT and NHASH in (0xf06163ec, 0x3a9cd35c) and w == 0x4ae23744:
+        block = [0x4ae23744, 0xeac20b11, 0x4ae22f4d, 0xeaa20f11,
+                 0x4aeb308e, 0xeaab0f10, 0xeaa43a01, 0x4aeb2acf,
+                 0xca882000, 0x0346d025, 0x4a0e1144, 0x4a0e594d,
+                 0xeac61803, 0xa2ad0007, 0x4a0d118e, 0xeac43801,
+                 0x4a0d594f, 0xebc107a4, 0x4bfe614f]
+        assert all(words[a + 4*i] == x for i, x in enumerate(block))
+        assert not any(a + 4*i in labels for i in range(1, len(block)))
+        for i in (1, 3, 5, 6, 8, 9, 12, 13, 15, 17):
+            instr(a + 4*i, block[i])
+        emit('t3d_project_pair();')
+        a += 4 * len(block)
+        continue
     # The paired clip sequence uses a VCH/VCL pair for each set of
     # coordinates. Only the second set of flags survives the CFC2 reads.
     # The next VMUDH resets ACC and no branch can skip into the block.
